@@ -1,0 +1,82 @@
+// FirstFix — contractor quality management for heat-pump / heating installers.
+// Data model is built to make two things measurable and enforceable:
+//   1. "First-time-fix rate" — jobs closed in a single visit (no Mehrfachanfahrten).
+//   2. A verification gate — a job cannot be closed until every required check passes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Subcontractor {
+  id          String @id @default(cuid())
+  name        String
+  region      String
+  contactName String
+  jobs        Job[]
+}
+
+model Building {
+  id          String @id @default(cuid())
+  street      String
+  city        String
+  postalCode  String
+  units       Int
+  heatingType String // e.g. "Gasheizung (Bestand)" / "Wärmepumpe (neu)"
+  jobs        Job[]
+}
+
+// A job is one field visit's worth of work at a building, done by a subcontractor.
+// status flow: ASSIGNED -> IN_PROGRESS -> SUBMITTED -> (VERIFIED | REWORK) -> CLOSED
+model Job {
+  id              String        @id @default(cuid())
+  jobNumber       String        @unique
+  type            String // SURVEY | INSTALL | COMMISSION
+  status          String        @default("ASSIGNED")
+  scheduledDate   DateTime
+  installerName   String
+  buildingId      String
+  building        Building      @relation(fields: [buildingId], references: [id])
+  subcontractorId String
+  subcontractor   Subcontractor @relation(fields: [subcontractorId], references: [id])
+  checks          CheckItem[]
+  visits          Visit[]
+  reworkReason    String?
+  createdAt       DateTime      @default(now())
+  submittedAt     DateTime?
+  closedAt        DateTime?
+}
+
+// A single verification requirement on a job. The installer must satisfy every
+// required item before the job can be submitted. READING items are auto-validated
+// against an expected range, so a wrong measurement is caught on-site.
+model CheckItem {
+  id          String  @id @default(cuid())
+  jobId       String
+  job         Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label       String // English label (ops view)
+  labelDe     String // German label (installer view)
+  type        String // PHOTO | READING | BOOLEAN
+  required    Boolean @default(true)
+  unit        String? // for READING, e.g. "bar", "°C"
+  expectedMin Float?
+  expectedMax Float?
+  valueText   String? // reading value or note entered by installer
+  photoData   String? // data URL placeholder in the demo
+  done        Boolean @default(false)
+  order       Int     @default(0)
+}
+
+// Every time someone is dispatched to the building for this job. More than one
+// visit = a Mehrfachanfahrt (the costly thing PAUL Tech named in its FY2024 report).
+model Visit {
+  id     String   @id @default(cuid())
+  jobId  String
+  job    Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date   DateTime @default(now())
+  reason String // "Erstanfahrt" | "Nacharbeit: ..."
+}

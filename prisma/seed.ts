@@ -1,0 +1,169 @@
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+// ---- Checklist templates per job type --------------------------------------
+// Each item: [label(EN), labelDe, type, required, unit?, min?, max?]
+type Tpl = [string, string, "PHOTO" | "READING" | "BOOLEAN", boolean, string?, number?, number?];
+
+const TEMPLATES: Record<string, Tpl[]> = {
+  SURVEY: [
+    ["Photo: existing heating system", "Foto: Bestandsheizung", "PHOTO", true],
+    ["Photo: meter / connection point", "Foto: Zähler / Hausanschluss", "PHOTO", true],
+    ["Boiler room accessible", "Heizraum zugänglich", "BOOLEAN", true],
+    ["Flow temperature (existing)", "Vorlauftemperatur (Bestand)", "READING", true, "°C", 40, 80],
+  ],
+  INSTALL: [
+    ["Photo: heat pump unit installed", "Foto: Wärmepumpe installiert", "PHOTO", true],
+    ["Photo: hydraulic connections", "Foto: Hydraulische Anschlüsse", "PHOTO", true],
+    ["Photo: electrical connection", "Foto: Elektrischer Anschluss", "PHOTO", true],
+    ["Pipework insulated", "Rohrleitungen gedämmt", "BOOLEAN", true],
+    ["Condensate drain connected", "Kondensatablauf angeschlossen", "BOOLEAN", true],
+  ],
+  COMMISSION: [
+    ["System pressure", "Anlagendruck", "READING", true, "bar", 1.0, 2.0],
+    ["Flow temperature", "Vorlauftemperatur", "READING", true, "°C", 30, 55],
+    ["Photo: control unit display", "Foto: Reglerdisplay", "PHOTO", true],
+    ["Hydraulic balancing done", "Hydraulischer Abgleich erfolgt", "BOOLEAN", true],
+    ["Customer handover signed", "Kundenübergabe unterschrieben", "BOOLEAN", true],
+  ],
+};
+
+function checksFor(type: string, fill: "none" | "partial" | "full", badReading = false) {
+  const tpl = TEMPLATES[type];
+  return tpl.map((t, i) => {
+    const [label, labelDe, ctype, required, unit, min, max] = t;
+    let done = false;
+    let valueText: string | null = null;
+    let photoData: string | null = null;
+    const shouldFill = fill === "full" || (fill === "partial" && i < Math.floor(tpl.length / 2));
+    if (shouldFill) {
+      done = true;
+      if (ctype === "READING" && min != null && max != null) {
+        const mid = (min + max) / 2;
+        const val = badReading && i === 0 ? max + (max - min) : mid; // out-of-range when badReading
+        valueText = String(Number(val.toFixed(1)));
+        if (badReading && i === 0) done = true; // recorded but out of range -> gate should flag
+      }
+      if (ctype === "BOOLEAN") valueText = "true";
+      if (ctype === "PHOTO") photoData = "seed://photo-placeholder";
+    }
+    return {
+      label,
+      labelDe,
+      type: ctype,
+      required,
+      unit: unit ?? null,
+      expectedMin: min ?? null,
+      expectedMax: max ?? null,
+      valueText,
+      photoData,
+      done,
+      order: i,
+    };
+  });
+}
+
+async function main() {
+  // Clean slate
+  await prisma.visit.deleteMany();
+  await prisma.checkItem.deleteMany();
+  await prisma.job.deleteMany();
+  await prisma.building.deleteMany();
+  await prisma.subcontractor.deleteMany();
+
+  const subs = await Promise.all([
+    prisma.subcontractor.create({ data: { name: "Wärmetechnik Brandt GmbH", region: "Rhein-Neckar", contactName: "Stefan Brandt" } }),
+    prisma.subcontractor.create({ data: { name: "HeizProfi Montage UG", region: "Berlin-Brandenburg", contactName: "Katrin Loose" } }),
+    prisma.subcontractor.create({ data: { name: "Klima & Sanitär Yilmaz", region: "Rhein-Neckar", contactName: "Mehmet Yilmaz" } }),
+    prisma.subcontractor.create({ data: { name: "Nordwärme Service GmbH", region: "Nürnberg", contactName: "Andrea Pohl" } }),
+  ]);
+
+  const blds = await Promise.all([
+    prisma.building.create({ data: { street: "Augustaanlage 32", city: "Mannheim", postalCode: "68165", units: 18, heatingType: "Gasheizung (Bestand)" } }),
+    prisma.building.create({ data: { street: "Seckenheimer Str. 110", city: "Mannheim", postalCode: "68165", units: 24, heatingType: "Gasheizung (Bestand)" } }),
+    prisma.building.create({ data: { street: "Rudower Chaussee 54", city: "Berlin", postalCode: "12489", units: 40, heatingType: "Ölheizung (Bestand)" } }),
+    prisma.building.create({ data: { street: "Karl-Marx-Allee 90", city: "Berlin", postalCode: "10243", units: 32, heatingType: "Fernwärme (Bestand)" } }),
+    prisma.building.create({ data: { street: "Thurn-und-Taxis-Str. 24", city: "Nürnberg", postalCode: "90411", units: 12, heatingType: "Gasheizung (Bestand)" } }),
+    prisma.building.create({ data: { street: "Käfertaler Str. 190", city: "Mannheim", postalCode: "68167", units: 28, heatingType: "Gasheizung (Bestand)" } }),
+  ]);
+
+  const D = (s: string) => new Date(s);
+  let n = 1000;
+  const jobNo = (city: string) => `PNZ-${city.slice(0, 2).toUpperCase()}-${++n}`;
+
+  // Helper to create a job + its checks + visits
+  async function job(opts: {
+    type: string;
+    status: string;
+    bld: number;
+    sub: number;
+    installer: string;
+    scheduled: string;
+    fill: "none" | "partial" | "full";
+    visits: { date: string; reason: string }[];
+    reworkReason?: string;
+    submittedAt?: string;
+    closedAt?: string;
+    badReading?: boolean;
+  }) {
+    const b = blds[opts.bld];
+    return prisma.job.create({
+      data: {
+        jobNumber: jobNo(b.city),
+        type: opts.type,
+        status: opts.status,
+        scheduledDate: D(opts.scheduled),
+        installerName: opts.installer,
+        buildingId: b.id,
+        subcontractorId: subs[opts.sub].id,
+        reworkReason: opts.reworkReason ?? null,
+        submittedAt: opts.submittedAt ? D(opts.submittedAt) : null,
+        closedAt: opts.closedAt ? D(opts.closedAt) : null,
+        checks: { create: checksFor(opts.type, opts.fill, opts.badReading) },
+        visits: { create: opts.visits.map((v) => ({ date: D(v.date), reason: v.reason })) },
+      },
+    });
+  }
+
+  // ---- Sub 0 (Brandt): strong performer — mostly first-time-fix ----
+  await job({ type: "COMMISSION", status: "CLOSED", bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
+  await job({ type: "INSTALL", status: "CLOSED", bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
+  await job({ type: "COMMISSION", status: "VERIFIED", bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
+
+  // ---- Sub 1 (HeizProfi Berlin): problem performer — repeat visits / rework ----
+  await job({ type: "INSTALL", status: "CLOSED", bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
+  await job({ type: "COMMISSION", status: "CLOSED", bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
+  await job({ type: "COMMISSION", status: "REWORK", bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
+
+  // ---- Sub 2 (Yilmaz): average ----
+  await job({ type: "INSTALL", status: "CLOSED", bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
+  await job({ type: "COMMISSION", status: "CLOSED", bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
+  await job({ type: "SURVEY", status: "SUBMITTED", bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
+
+  // ---- Sub 3 (Nordwärme): strong ----
+  await job({ type: "INSTALL", status: "CLOSED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
+  await job({ type: "COMMISSION", status: "VERIFIED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
+
+  // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
+  await job({ type: "COMMISSION", status: "ASSIGNED", bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  await job({ type: "INSTALL", status: "ASSIGNED", bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  await job({ type: "SURVEY", status: "ASSIGNED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+
+  const counts = {
+    subcontractors: await prisma.subcontractor.count(),
+    buildings: await prisma.building.count(),
+    jobs: await prisma.job.count(),
+    checks: await prisma.checkItem.count(),
+    visits: await prisma.visit.count(),
+  };
+  console.log("Seeded:", counts);
+}
+
+main()
+  .then(() => prisma.$disconnect())
+  .catch(async (e) => {
+    console.error(e);
+    await prisma.$disconnect();
+    process.exit(1);
+  });
