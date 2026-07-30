@@ -2,10 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { EDITABLE_STATUSES, TYPE_LABEL, type CheckLike } from "@/lib/domain";
-import { StatusBadge } from "@/components/StatusBadge";
-import { InstallerJob } from "@/components/InstallerJob";
+import { JobStatus } from "@/lib/enums";
+import { StatusBadge } from "@/features/ops/components/StatusBadge";
+import { InstallerJob } from "@/features/installer/components/InstallerJob";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 10 seconds (job detail needs to update quickly)
+export const revalidate = 10;
 
 export default async function InstallerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,7 +17,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
   });
   if (!job) notFound();
 
-  const locked = !EDITABLE_STATUSES.includes(job.status);
+  const locked = !EDITABLE_STATUSES.includes(job.status as JobStatus);
 
   return (
     <div className="mx-auto max-w-md space-y-4">

@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { validateEnv } from "@/lib/env";
 import "./globals.css";
+
+if (typeof window === "undefined") {
+  validateEnv();
+}
 
 export const metadata: Metadata = {
   title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
@@ -30,7 +36,11 @@ export default function RootLayout({
             </nav>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+          <ErrorBoundary>
+            {children}
+          </ErrorBoundary>
+        </main>
         <footer className="border-t border-slate-200 bg-white">
           <div className="mx-auto max-w-6xl px-4 py-3 text-xs text-slate-400">
             FirstFix — demo build. Synthetic data only.

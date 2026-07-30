@@ -1,31 +1,32 @@
 import { PrismaClient } from "@prisma/client";
+import { JobStatus, JobType, CheckType } from "../src/lib/enums";
 
 const prisma = new PrismaClient();
 
 // ---- Checklist templates per job type --------------------------------------
 // Each item: [label(EN), labelDe, type, required, unit?, min?, max?]
-type Tpl = [string, string, "PHOTO" | "READING" | "BOOLEAN", boolean, string?, number?, number?];
+type Tpl = [string, string, CheckType, boolean, string?, number?, number?];
 
 const TEMPLATES: Record<string, Tpl[]> = {
-  SURVEY: [
-    ["Photo: existing heating system", "Foto: Bestandsheizung", "PHOTO", true],
-    ["Photo: meter / connection point", "Foto: Zähler / Hausanschluss", "PHOTO", true],
-    ["Boiler room accessible", "Heizraum zugänglich", "BOOLEAN", true],
-    ["Flow temperature (existing)", "Vorlauftemperatur (Bestand)", "READING", true, "°C", 40, 80],
+  [JobType.SURVEY]: [
+    ["Photo: existing heating system", "Foto: Bestandsheizung", CheckType.PHOTO, true],
+    ["Photo: meter / connection point", "Foto: Zähler / Hausanschluss", CheckType.PHOTO, true],
+    ["Boiler room accessible", "Heizraum zugänglich", CheckType.BOOLEAN, true],
+    ["Flow temperature (existing)", "Vorlauftemperatur (Bestand)", CheckType.READING, true, "°C", 40, 80],
   ],
-  INSTALL: [
-    ["Photo: heat pump unit installed", "Foto: Wärmepumpe installiert", "PHOTO", true],
-    ["Photo: hydraulic connections", "Foto: Hydraulische Anschlüsse", "PHOTO", true],
-    ["Photo: electrical connection", "Foto: Elektrischer Anschluss", "PHOTO", true],
-    ["Pipework insulated", "Rohrleitungen gedämmt", "BOOLEAN", true],
-    ["Condensate drain connected", "Kondensatablauf angeschlossen", "BOOLEAN", true],
+  [JobType.INSTALL]: [
+    ["Photo: heat pump unit installed", "Foto: Wärmepumpe installiert", CheckType.PHOTO, true],
+    ["Photo: hydraulic connections", "Foto: Hydraulische Anschlüsse", CheckType.PHOTO, true],
+    ["Photo: electrical connection", "Foto: Elektrischer Anschluss", CheckType.PHOTO, true],
+    ["Pipework insulated", "Rohrleitungen gedämmt", CheckType.BOOLEAN, true],
+    ["Condensate drain connected", "Kondensatablauf angeschlossen", CheckType.BOOLEAN, true],
   ],
-  COMMISSION: [
-    ["System pressure", "Anlagendruck", "READING", true, "bar", 1.0, 2.0],
-    ["Flow temperature", "Vorlauftemperatur", "READING", true, "°C", 30, 55],
-    ["Photo: control unit display", "Foto: Reglerdisplay", "PHOTO", true],
-    ["Hydraulic balancing done", "Hydraulischer Abgleich erfolgt", "BOOLEAN", true],
-    ["Customer handover signed", "Kundenübergabe unterschrieben", "BOOLEAN", true],
+  [JobType.COMMISSION]: [
+    ["System pressure", "Anlagendruck", CheckType.READING, true, "bar", 1.0, 2.0],
+    ["Flow temperature", "Vorlauftemperatur", CheckType.READING, true, "°C", 30, 55],
+    ["Photo: control unit display", "Foto: Reglerdisplay", CheckType.PHOTO, true],
+    ["Hydraulic balancing done", "Hydraulischer Abgleich erfolgt", CheckType.BOOLEAN, true],
+    ["Customer handover signed", "Kundenübergabe unterschrieben", CheckType.BOOLEAN, true],
   ],
 };
 
@@ -39,14 +40,14 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
     const shouldFill = fill === "full" || (fill === "partial" && i < Math.floor(tpl.length / 2));
     if (shouldFill) {
       done = true;
-      if (ctype === "READING" && min != null && max != null) {
+      if (ctype === CheckType.READING && min != null && max != null) {
         const mid = (min + max) / 2;
         const val = badReading && i === 0 ? max + (max - min) : mid; // out-of-range when badReading
         valueText = String(Number(val.toFixed(1)));
         if (badReading && i === 0) done = true; // recorded but out of range -> gate should flag
       }
-      if (ctype === "BOOLEAN") valueText = "true";
-      if (ctype === "PHOTO") photoData = "seed://photo-placeholder";
+      if (ctype === CheckType.BOOLEAN) valueText = "true";
+      if (ctype === CheckType.PHOTO) photoData = "seed://photo-placeholder";
     }
     return {
       label,
@@ -94,8 +95,8 @@ async function main() {
 
   // Helper to create a job + its checks + visits
   async function job(opts: {
-    type: string;
-    status: string;
+    type: JobType;
+    status: JobStatus;
     bld: number;
     sub: number;
     installer: string;
@@ -127,28 +128,28 @@ async function main() {
   }
 
   // ---- Sub 0 (Brandt): strong performer — mostly first-time-fix ----
-  await job({ type: "COMMISSION", status: "CLOSED", bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
-  await job({ type: "INSTALL", status: "CLOSED", bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
-  await job({ type: "COMMISSION", status: "VERIFIED", bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
+  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
 
   // ---- Sub 1 (HeizProfi Berlin): problem performer — repeat visits / rework ----
-  await job({ type: "INSTALL", status: "CLOSED", bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
-  await job({ type: "COMMISSION", status: "CLOSED", bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
-  await job({ type: "COMMISSION", status: "REWORK", bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
+  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
 
   // ---- Sub 2 (Yilmaz): average ----
-  await job({ type: "INSTALL", status: "CLOSED", bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
-  await job({ type: "COMMISSION", status: "CLOSED", bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
-  await job({ type: "SURVEY", status: "SUBMITTED", bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
+  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
+  await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
 
   // ---- Sub 3 (Nordwärme): strong ----
-  await job({ type: "INSTALL", status: "CLOSED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
-  await job({ type: "COMMISSION", status: "VERIFIED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
+  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
+  await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
 
   // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
-  await job({ type: "COMMISSION", status: "ASSIGNED", bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  await job({ type: "INSTALL", status: "ASSIGNED", bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  await job({ type: "SURVEY", status: "ASSIGNED", bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+  await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
 
   const counts = {
     subcontractors: await prisma.subcontractor.count(),

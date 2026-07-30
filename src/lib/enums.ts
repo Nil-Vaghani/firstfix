@@ -1,0 +1,84 @@
+/**
+ * TypeScript enums for type-safe constants.
+ * These replace hardcoded strings throughout the codebase.
+ * Using `as const` patterns for zero runtime overhead.
+ */
+
+/**
+ * Job status flow: ASSIGNED → IN_PROGRESS → SUBMITTED → (VERIFIED | REWORK) → CLOSED
+ */
+export const JobStatus = {
+  ASSIGNED: "ASSIGNED",
+  IN_PROGRESS: "IN_PROGRESS",
+  SUBMITTED: "SUBMITTED",
+  REWORK: "REWORK",
+  VERIFIED: "VERIFIED",
+  CLOSED: "CLOSED",
+} as const;
+
+export type JobStatus = (typeof JobStatus)[keyof typeof JobStatus];
+
+/**
+ * Job types - the kind of work being done.
+ */
+export const JobType = {
+  SURVEY: "SURVEY",
+  INSTALL: "INSTALL",
+  COMMISSION: "COMMISSION",
+} as const;
+
+export type JobType = (typeof JobType)[keyof typeof JobType];
+
+/**
+ * Check input types - what kind of data is being collected.
+ */
+export const CheckType = {
+  READING: "READING",
+  PHOTO: "PHOTO",
+  BOOLEAN: "BOOLEAN",
+} as const;
+
+export type CheckType = (typeof CheckType)[keyof typeof CheckType];
+
+/**
+ * Unit types for readings (temperature, pressure, etc).
+ */
+export const Unit = {
+  BAR: "bar",
+  CELSIUS: "°C",
+  PERCENT: "%",
+  PASCALS: "Pa",
+  NONE: "",
+} as const;
+
+export type Unit = (typeof Unit)[keyof typeof Unit];
+
+/**
+ * Statuses that allow job editing/submission.
+ * Extracted to a constant so it's used consistently everywhere.
+ */
+export const EDITABLE_JOB_STATUSES = [
+  JobStatus.ASSIGNED,
+  JobStatus.IN_PROGRESS,
+  JobStatus.SUBMITTED,
+] as const;
+
+export type EditableJobStatus = (typeof EDITABLE_JOB_STATUSES)[number];
+
+/**
+ * German labels for display (for the installer app UI).
+ */
+export const JobStatusLabels: Record<JobStatus, string> = {
+  [JobStatus.ASSIGNED]: "Zugewiesen",
+  [JobStatus.IN_PROGRESS]: "Läuft...",
+  [JobStatus.SUBMITTED]: "Eingereicht",
+  [JobStatus.REWORK]: "Nacharbeit nötig",
+  [JobStatus.VERIFIED]: "Verifiziert",
+  [JobStatus.CLOSED]: "Abgeschlossen",
+};
+
+export const JobTypeLabels: Record<JobType, string> = {
+  [JobType.SURVEY]: "Besichtigung",
+  [JobType.INSTALL]: "Installation",
+  [JobType.COMMISSION]: "Inbetriebnahme",
+};

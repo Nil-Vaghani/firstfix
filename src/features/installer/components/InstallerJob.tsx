@@ -4,6 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCheck, submitJob } from "@/app/actions";
 import { gateState, checkPasses, checkProblem, type CheckLike } from "@/lib/domain";
+import { CheckType } from "@/lib/enums";
+import { ReadingInput } from "./CheckInputs/ReadingInput";
+import { PhotoInput } from "./CheckInputs/PhotoInput";
+import { BooleanInput } from "./CheckInputs/BooleanInput";
 
 type Props = {
   jobId: string;
@@ -35,27 +39,25 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
     persist(c.id, { valueText: value, done: value != null });
   }
 
-  function onToggle(c: CheckLike) {
-    const next = c.valueText === "true" ? "false" : "true";
-    patchLocal(c.id, { valueText: next, done: true });
-    persist(c.id, { valueText: next, done: true });
+  function onBoolean(c: CheckLike, checked: boolean) {
+    const value = checked ? "true" : "false";
+    patchLocal(c.id, { valueText: value, done: checked });
+    persist(c.id, { valueText: value, done: checked });
   }
 
-  function onPhoto(c: CheckLike) {
-    const has = !!c.photoData;
-    const value = has ? null : `cam://${Date.now()}`;
-    patchLocal(c.id, { photoData: value, done: !has });
-    persist(c.id, { photoData: value, done: !has });
+  function onPhoto(c: CheckLike, photoData: string | null) {
+    patchLocal(c.id, { photoData, done: !!photoData });
+    persist(c.id, { photoData, done: !!photoData });
   }
 
   function onSubmit() {
     setSubmitMsg(null);
     start(async () => {
       const res = await submitJob(jobId);
-      if (res?.ok) {
+      if (res.success) {
         router.refresh();
       } else {
-        setSubmitMsg(res?.error ?? "Submission blocked.");
+        setSubmitMsg(res.message ?? "Submission blocked.");
       }
     });
   }
@@ -81,35 +83,30 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
               </div>
 
               <div className="mt-2">
-                {c.type === "READING" && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.1"
-                      disabled={locked}
-                      defaultValue={c.valueText ?? ""}
-                      onChange={(e) => onReading(c, e.target.value)}
-                      placeholder="Messwert"
-                      className="w-32 rounded-md border border-slate-300 p-2 text-sm"
-                    />
-                    <span className="text-sm text-slate-500">{c.unit}</span>
-                    <span className="text-xs text-slate-400">Soll: {c.expectedMin}–{c.expectedMax}</span>
-                  </div>
-                )}
-                {c.type === "PHOTO" && (
-                  <button
+                {c.type === CheckType.READING && (
+                  <ReadingInput
+                    value={c.valueText}
+                    unit={c.unit}
+                    min={c.expectedMin}
+                    max={c.expectedMax}
                     disabled={locked}
-                    onClick={() => onPhoto(c)}
-                    className={`rounded-md px-3 py-1.5 text-sm font-medium ${c.photoData ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-700"} disabled:opacity-50`}
-                  >
-                    {c.photoData ? "📷 Foto aufgenommen — entfernen" : "📷 Foto aufnehmen"}
-                  </button>
+                    onChange={(v) => onReading(c, v)}
+                  />
                 )}
-                {c.type === "BOOLEAN" && (
-                  <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input type="checkbox" disabled={locked} checked={c.valueText === "true"} onChange={() => onToggle(c)} className="h-4 w-4" />
-                    Bestätigt
-                  </label>
+                {c.type === CheckType.PHOTO && (
+                  <PhotoInput
+                    photoData={c.photoData}
+                    disabled={locked}
+                    onChange={(v) => onPhoto(c, v)}
+                  />
+                )}
+                {c.type === CheckType.BOOLEAN && (
+                  <BooleanInput
+                    checked={c.valueText === "true"}
+                    label={c.labelDe}
+                    disabled={locked}
+                    onChange={(v) => onBoolean(c, v)}
+                  />
                 )}
               </div>
             </li>

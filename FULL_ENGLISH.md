@@ -126,6 +126,14 @@ The architecture has three clean layers:
 └───────────────────────────────────────────────────────────────┘
 ```
 
+In the current implementation, the app is organized by route and feature:
+
+- `src/app/` holds route-level pages, layouts, and loading states.
+- `src/features/installer/` contains the installer experience and its check input components.
+- `src/features/ops/` contains the operations dashboard UI and review actions.
+- `src/components/ui/` contains shared UI primitives such as error boundaries and loading skeletons.
+- `src/lib/` now also contains environment validation, auth helpers, monitoring hooks, and validation utilities alongside the domain and Prisma logic.
+
 ### The single most important architectural decision
 
 The verification gate and all metrics live as **pure functions in
@@ -213,28 +221,43 @@ firstfix/
 │   └── index.html             # Standalone one-page printable pitch (open → Print → Save as PDF)
 │
 └── src/
-    ├── lib/
-    │   ├── db.ts              # ★ Prisma client singleton (survives dev hot-reload)
-    │   └── domain.ts         # ★★★ THE core: verification gate + all metrics (pure, shared)
+    ├── app/
+    │   ├── layout.tsx         # Root layout: header nav, footer, global CSS
+    │   ├── globals.css        # Tailwind import + base font
+    │   ├── page.tsx           # "/" landing/pitch page (reads metrics for live numbers)
+    │   ├── actions.ts         # ★★ All server actions (the write API): the 4 mutations
+    │   ├── favicon.ico
+    │   ├── install/
+    │   │   ├── page.tsx       # "/install" job list (German, mobile)
+    │   │   └── [id]/page.tsx  # "/install/:id" single-job checklist screen
+    │   └── ops/
+    │       ├── page.tsx       # "/ops" dashboard (KPIs, chart, scorecards, all-jobs table)
+    │       └── jobs/[id]/page.tsx  # "/ops/jobs/:id" job drill-down + review actions
+    │
+    ├── features/
+    │   ├── installer/
+    │   │   └── components/
+    │   │       ├── InstallerJob.tsx   # Interactive checklist + locked submit button
+    │   │       └── CheckInputs/       # Boolean / reading / photo input components
+    │   └── ops/
+    │       └── components/
+    │           ├── OpsJobActions.tsx  # Verify & close / Request rework buttons
+    │           ├── StatusBadge.tsx    # Colored status pill
+    │           └── ReworkChart.tsx    # Pure-SVG horizontal bar chart
     │
     ├── components/
-    │   ├── InstallerJob.tsx   # ★ Client: the interactive checklist + locked submit button
-    │   ├── OpsJobActions.tsx  # Client: Verify & close / Request rework buttons
-    │   ├── StatusBadge.tsx    # Server: colored status pill
-    │   └── ReworkChart.tsx    # Server: pure-SVG horizontal bar chart (no chart library)
+    │   └── ui/
+    │       ├── ErrorBoundary.tsx      # Global error fallback
+    │       └── Skeletons.tsx          # Loading skeletons for route-level pages
     │
-    └── app/
-        ├── layout.tsx         # Root layout: header nav, footer, global CSS
-        ├── globals.css        # Tailwind import + base font
-        ├── page.tsx           # "/" landing/pitch page (reads metrics for live numbers)
-        ├── actions.ts         # ★★ All server actions (the write API): the 4 mutations
-        ├── favicon.ico
-        ├── install/
-        │   ├── page.tsx       # "/install" job list (German, mobile)
-        │   └── [id]/page.tsx  # "/install/:id" single-job checklist screen
-        └── ops/
-            ├── page.tsx       # "/ops" dashboard (KPIs, chart, scorecards, all-jobs table)
-            └── jobs/[id]/page.tsx  # "/ops/jobs/:id" job drill-down + review actions
+    └── lib/
+        ├── db.ts              # ★ Prisma client singleton (survives dev hot-reload)
+        ├── domain.ts         # ★★★ THE core: verification gate + all metrics (pure, shared)
+        ├── auth.ts           # Authorization helpers and user-role checks
+        ├── env.ts            # Environment validation for startup safety
+        ├── errors.ts         # Shared app error types and result wrappers
+        ├── monitoring.ts     # Error reporting helper for server actions
+        └── validation.ts     # Input validation helpers
 ```
 
 ### Which files are most critical?

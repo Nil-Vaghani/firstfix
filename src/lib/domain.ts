@@ -1,6 +1,8 @@
 // Pure domain logic: the verification gate and the operational metrics.
 // Kept free of Prisma/React so it can run on server or client and be reasoned about.
 
+import { JobStatus, JobType, CheckType, EDITABLE_JOB_STATUSES } from "./enums";
+
 export type CheckLike = {
   id: string;
   label: string;
@@ -52,14 +54,14 @@ export const TYPE_LABEL: Record<string, string> = {
   COMMISSION: "Commissioning",
 };
 
-export const EDITABLE_STATUSES = ["ASSIGNED", "IN_PROGRESS", "REWORK"];
+export const EDITABLE_STATUSES: readonly JobStatus[] = EDITABLE_JOB_STATUSES;
 
 // Does a single check satisfy its requirement?
 export function checkPasses(c: CheckLike): boolean {
   if (!c.done) return false;
-  if (c.type === "BOOLEAN") return c.valueText === "true";
-  if (c.type === "PHOTO") return !!c.photoData;
-  if (c.type === "READING") {
+  if (c.type === CheckType.BOOLEAN) return c.valueText === "true";
+  if (c.type === CheckType.PHOTO) return !!c.photoData;
+  if (c.type === CheckType.READING) {
     const v = Number(c.valueText);
     if (c.valueText == null || Number.isNaN(v)) return false;
     if (c.expectedMin != null && v < c.expectedMin) return false;
@@ -73,13 +75,13 @@ export function checkPasses(c: CheckLike): boolean {
 export function checkProblem(c: CheckLike): string | null {
   if (checkPasses(c)) return null;
   if (!c.done) return "Not completed";
-  if (c.type === "READING") {
+  if (c.type === CheckType.READING) {
     const v = Number(c.valueText);
     if (c.valueText == null || Number.isNaN(v)) return "No reading entered";
     return `Out of range (${c.expectedMin}–${c.expectedMax} ${c.unit ?? ""})`;
   }
-  if (c.type === "PHOTO") return "Photo missing";
-  if (c.type === "BOOLEAN") return "Not confirmed";
+  if (c.type === CheckType.PHOTO) return "Photo missing";
+  if (c.type === CheckType.BOOLEAN) return "Not confirmed";
   return "Incomplete";
 }
 
@@ -102,7 +104,7 @@ export function gateState(checks: CheckLike[]): GateState {
 }
 
 // ---- Operational metrics --------------------------------------------------
-const COUNTED = ["VERIFIED", "CLOSED"]; // jobs that reached a finished state
+const COUNTED = [JobStatus.VERIFIED, JobStatus.CLOSED]; // jobs that reached a finished state
 const COST_PER_REVISIT_EUR = 280; // illustrative loaded cost of a Mehrfachanfahrt
 
 export type Metrics = {
@@ -117,7 +119,7 @@ export type Metrics = {
 };
 
 export function metrics(jobs: JobLike[]): Metrics {
-  const finished = jobs.filter((j) => COUNTED.includes(j.status));
+  const finished = jobs.filter((j) => (COUNTED as string[]).includes(j.status));
   const ftf = finished.filter((j) => j.visits.length <= 1).length;
   const reworkVisits = jobs.reduce(
     (sum, j) => sum + Math.max(0, j.visits.length - 1),
@@ -130,8 +132,8 @@ export function metrics(jobs: JobLike[]): Metrics {
     firstTimeFix: ftf,
     firstTimeFixRate: finished.length ? ftf / finished.length : 0,
     reworkVisits,
-    awaitingReview: jobs.filter((j) => j.status === "SUBMITTED").length,
-    reworkOpen: jobs.filter((j) => j.status === "REWORK").length,
+    awaitingReview: jobs.filter((j) => j.status === JobStatus.SUBMITTED).length,
+    reworkOpen: jobs.filter((j) => j.status === JobStatus.REWORK).length,
     estReworkCostEur: reworkVisits * COST_PER_REVISIT_EUR,
     reworkCostPer1000Units: Math.round(reworkPerFinished * 1000 * COST_PER_REVISIT_EUR),
   };

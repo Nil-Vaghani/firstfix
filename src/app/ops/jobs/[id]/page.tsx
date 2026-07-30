@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { TYPE_LABEL, checkPasses, checkProblem, type CheckLike } from "@/lib/domain";
-import { StatusBadge } from "@/components/StatusBadge";
-import { OpsJobActions } from "@/components/OpsJobActions";
+import { StatusBadge } from "@/features/ops/components/StatusBadge";
+import { OpsJobActions } from "@/features/ops/components/OpsJobActions";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 30 seconds (job detail for ops)
+export const revalidate = 30;
 
 export default async function OpsJobDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

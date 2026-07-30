@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -47,8 +47,15 @@ model Job {
   visits          Visit[]
   reworkReason    String?
   createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   submittedAt     DateTime?
   closedAt        DateTime?
+
+  // Indexes for common queries
+  @@index([status])
+  @@index([subcontractorId])
+  @@index([buildingId])
+  @@index([createdAt])
 }
 
 // A single verification requirement on a job. The installer must satisfy every
@@ -69,6 +76,8 @@ model CheckItem {
   photoData   String? // data URL placeholder in the demo
   done        Boolean @default(false)
   order       Int     @default(0)
+
+  @@index([jobId])
 }
 
 // Every time someone is dispatched to the building for this job. More than one
@@ -79,4 +88,7 @@ model Visit {
   job    Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
   date   DateTime @default(now())
   reason String // "Erstanfahrt" | "Nacharbeit: ..."
+
+  @@index([jobId])
+  @@index([date])
 }

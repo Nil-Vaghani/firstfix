@@ -2,7 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { metrics, fmtPct, fmtEur, type JobLike } from "@/lib/domain";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 60 seconds (show cached data, revalidate in background)
+export const revalidate = 60;
 
 export default async function Home() {
   const jobs = (await prisma.job.findMany({

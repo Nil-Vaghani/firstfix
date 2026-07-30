@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -43,5 +44,11 @@ next-env.d.ts
 # database
 prisma/dev.db
 prisma/dev.db-journal
+prisma/migrations/
+
+# local planning / session artifacts
+CODE_QUALITY_ANALYSIS.md
+CODE_REVIEW.md
+IMPROVEMENT_PLAN.md
 
 

@@ -9,10 +9,11 @@ import {
   TYPE_LABEL,
   type JobLike,
 } from "@/lib/domain";
-import { StatusBadge } from "@/components/StatusBadge";
-import { ReworkChart } from "@/components/ReworkChart";
+import { StatusBadge } from "@/features/ops/components/StatusBadge";
+import { ReworkChart } from "@/features/ops/components/ReworkChart";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 60 seconds (ops dashboard can show slightly stale data)
+export const revalidate = 60;
 
 export default async function OpsDashboard() {
   const jobs = await prisma.job.findMany({

@@ -1,15 +1,32 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { gateState, TYPE_LABEL, type CheckLike } from "@/lib/domain";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge } from "@/features/ops/components/StatusBadge";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 30 seconds (installer needs fresher data)
+export const revalidate = 30;
 
-export default async function InstallerList() {
+const JOBS_PER_PAGE = 50;
+
+interface InstallerListPageProps {
+  searchParams: Promise<{ page?: string }>;
+}
+
+export default async function InstallerList(props: InstallerListPageProps) {
+  const searchParams = await props.searchParams;
+  const pageNum = Math.max(1, parseInt(searchParams.page || "1"));
+
+  // Fetch paginated jobs
   const jobs = await prisma.job.findMany({
     include: { checks: true, building: true },
     orderBy: { scheduledDate: "asc" },
+    skip: (pageNum - 1) * JOBS_PER_PAGE,
+    take: JOBS_PER_PAGE,
   });
+
+  // Get total count for pagination
+  const total = await prisma.job.count();
+
   const todo = jobs.filter((j) => ["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));
   const done = jobs.filter((j) => !["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));
   const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit" });
@@ -58,6 +75,33 @@ export default async function InstallerList() {
           ))}
         </div>
       </section>
+
+      {/* Pagination */}
+      {total > JOBS_PER_PAGE && (
+        <nav className="flex items-center justify-between border-t border-slate-200 pt-4 text-sm">
+          <div className="text-slate-500">
+            Seite {pageNum} · {total} Aufträge
+          </div>
+          <div className="flex gap-2">
+            {pageNum > 1 && (
+              <Link
+                href={`?page=${pageNum - 1}`}
+                className="rounded bg-slate-100 px-3 py-1 hover:bg-slate-200"
+              >
+                ← Zurück
+              </Link>
+            )}
+            {pageNum * JOBS_PER_PAGE < total && (
+              <Link
+                href={`?page=${pageNum + 1}`}
+                className="rounded bg-slate-100 px-3 py-1 hover:bg-slate-200"
+              >
+                Weiter →
+              </Link>
+            )}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
