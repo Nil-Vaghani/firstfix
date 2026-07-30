@@ -1,10 +1,8 @@
 # FirstFix — Deploy to a public URL (Vercel + Neon Postgres)
 
-The local demo uses SQLite for zero setup. To put a **shareable link** in your outreach
-message, deploy to Vercel with a hosted Postgres (Neon's free tier is enough). ~15 minutes.
-
-The schema uses only Postgres-compatible types — the *only* code change is the datasource
-provider line below.
+For Vercel, use a hosted Postgres database. Neon's free tier is enough for this demo.
+The schema already uses Postgres-compatible types, so the deployment change is mostly
+about wiring the environment variable correctly.
 
 ## 1. Create a Postgres database (Neon — free)
 
@@ -14,16 +12,7 @@ provider line below.
 
 ## 2. Point Prisma at Postgres
 
-In `prisma/schema.prisma`, change the datasource block from:
-
-```prisma
-datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
-}
-```
-
-to:
+`prisma/schema.prisma` should use:
 
 ```prisma
 datasource db {
@@ -32,8 +21,8 @@ datasource db {
 }
 ```
 
-> Keep a `sqlite` copy on a local branch if you still want zero-setup local runs.
-> Prisma can't switch provider via env var, so this one line is the toggle.
+If you still want a zero-setup local branch, keep a separate branch or local copy with
+`sqlite`. Prisma cannot switch the provider via an env var.
 
 ## 3. Push the schema + seed the hosted DB (from your machine, once)
 

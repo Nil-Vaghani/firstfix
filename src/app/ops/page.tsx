@@ -14,6 +14,7 @@ import { ReworkChart } from "@/features/ops/components/ReworkChart";
 
 // Revalidate every 60 seconds (ops dashboard can show slightly stale data)
 export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function OpsDashboard() {
   const jobs = await prisma.job.findMany({

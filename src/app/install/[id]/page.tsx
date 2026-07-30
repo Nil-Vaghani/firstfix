@@ -8,6 +8,7 @@ import { InstallerJob } from "@/features/installer/components/InstallerJob";
 
 // Revalidate every 10 seconds (job detail needs to update quickly)
 export const revalidate = 10;
+export const dynamic = "force-dynamic";
 
 export default async function InstallerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

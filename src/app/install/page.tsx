@@ -5,6 +5,7 @@ import { StatusBadge } from "@/features/ops/components/StatusBadge";
 
 // Revalidate every 30 seconds (installer needs fresher data)
 export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 const JOBS_PER_PAGE = 50;
 

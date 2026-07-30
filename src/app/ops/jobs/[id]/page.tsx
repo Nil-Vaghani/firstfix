@@ -7,6 +7,7 @@ import { OpsJobActions } from "@/features/ops/components/OpsJobActions";
 
 // Revalidate every 30 seconds (job detail for ops)
 export const revalidate = 30;
+export const dynamic = "force-dynamic";
 
 export default async function OpsJobDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
