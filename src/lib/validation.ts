@@ -77,6 +77,7 @@ export function validateStringValue(value: unknown, maxLength = 500): string | n
  * Validate photo data (base64 encoded image).
  * Check that it looks like base64 and doesn't exceed size limits.
  * Max size: 500KB (base64 encoded)
+ * Legacy: for seed/demo data with seed:// placeholder
  */
 export function validatePhotoData(data: unknown): string | null {
   if (data === null || data === undefined) {
@@ -84,6 +85,10 @@ export function validatePhotoData(data: unknown): string | null {
   }
   if (typeof data !== "string") {
     throw new ValidationError("Photo data must be a string");
+  }
+  // Allow seed:// placeholder for demo data
+  if (data.startsWith("seed://")) {
+    return data;
   }
   if (!data.startsWith("data:image/")) {
     throw new ValidationError("Photo must be a valid image data URL");
@@ -93,6 +98,25 @@ export function validatePhotoData(data: unknown): string | null {
     throw new ValidationError("Photo is too large (max 500KB)");
   }
   return data;
+}
+
+/**
+ * Validate photo ID (CUID format)
+ */
+export function validatePhotoId(id: unknown): string | null {
+  if (id === null || id === undefined) {
+    return null;
+  }
+  if (typeof id !== "string") {
+    throw new ValidationError("Photo ID must be a string");
+  }
+  if (id.trim().length === 0) {
+    throw new ValidationError("Photo ID cannot be empty");
+  }
+  if (id.length > 25) {
+    throw new ValidationError("Invalid photo ID format");
+  }
+  return id;
 }
 
 /**
@@ -120,6 +144,7 @@ export function validateCheckPatch(patch: unknown): {
   done?: boolean;
   valueText?: string | null;
   photoData?: string | null;
+  photoId?: string | null;
 } {
   if (typeof patch !== "object" || patch === null) {
     throw new ValidationError("Patch must be an object");
@@ -144,8 +169,12 @@ export function validateCheckPatch(patch: unknown): {
     result.photoData = validatePhotoData(obj.photoData);
   }
 
+  if ("photoId" in obj && obj.photoId !== undefined) {
+    result.photoId = validatePhotoId(obj.photoId);
+  }
+
   // Don't allow other fields
-  const allowedFields = ["done", "valueText", "photoData"];
+  const allowedFields = ["done", "valueText", "photoData", "photoId"];
   const unknownFields = Object.keys(obj).filter((k) => !allowedFields.includes(k));
   if (unknownFields.length > 0) {
     throw new ValidationError(`Unknown fields: ${unknownFields.join(", ")}`);
@@ -155,5 +184,6 @@ export function validateCheckPatch(patch: unknown): {
     done?: boolean;
     valueText?: string | null;
     photoData?: string | null;
+    photoId?: string | null;
   };
 }

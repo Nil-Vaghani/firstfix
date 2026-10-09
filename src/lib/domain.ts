@@ -3,6 +3,8 @@
 
 import { JobStatus, JobType, CheckType, EDITABLE_JOB_STATUSES } from "./enums";
 
+export type PhotoStatus = "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED";
+
 export type CheckLike = {
   id: string;
   label: string;
@@ -13,7 +15,12 @@ export type CheckLike = {
   expectedMin: number | null;
   expectedMax: number | null;
   valueText: string | null;
+  // Legacy field for placeholder/demo data
   photoData: string | null;
+  // New: photo asset reference and status
+  photoId: string | null;
+  photoStatus: PhotoStatus | null;
+  photoViewUrl: string | null;
   done: boolean;
   order: number;
 };
@@ -60,7 +67,13 @@ export const EDITABLE_STATUSES: readonly JobStatus[] = EDITABLE_JOB_STATUSES;
 export function checkPasses(c: CheckLike): boolean {
   if (!c.done) return false;
   if (c.type === CheckType.BOOLEAN) return c.valueText === "true";
-  if (c.type === CheckType.PHOTO) return !!c.photoData;
+  if (c.type === CheckType.PHOTO) {
+    // Photo passes only if it has a confirmed photo asset
+    // Legacy fallback for seed/demo data: photoData with seed:// placeholder
+    if (c.photoId && c.photoStatus === "CONFIRMED") return true;
+    if (!c.photoId && c.photoData?.startsWith("seed://") && c.done) return true;
+    return false;
+  }
   if (c.type === CheckType.READING) {
     const v = Number(c.valueText);
     if (c.valueText == null || Number.isNaN(v)) return false;
@@ -80,7 +93,13 @@ export function checkProblem(c: CheckLike): string | null {
     if (c.valueText == null || Number.isNaN(v)) return "No reading entered";
     return `Out of range (${c.expectedMin}–${c.expectedMax} ${c.unit ?? ""})`;
   }
-  if (c.type === CheckType.PHOTO) return "Photo missing";
+  if (c.type === CheckType.PHOTO) {
+    if (!c.photoId && !c.photoData) return "Photo missing";
+    if (c.photoId && c.photoStatus === "PENDING") return "Photo upload pending";
+    if (c.photoId && c.photoStatus === "FAILED") return "Photo upload failed";
+    if (c.photoId && c.photoStatus === "UPLOADED") return "Photo awaiting confirmation";
+    return "Photo missing";
+  }
   if (c.type === CheckType.BOOLEAN) return "Not confirmed";
   return "Incomplete";
 }

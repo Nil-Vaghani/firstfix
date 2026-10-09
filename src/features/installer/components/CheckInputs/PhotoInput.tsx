@@ -3,21 +3,27 @@
 import { useEffect, useRef, useState } from "react";
 
 interface PhotoInputProps {
-  photoData: string | null;
+  photoId: string | null;
+  photoStatus: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null;
+  photoViewUrl: string | null;
   disabled: boolean;
-  onChange: (data: string | null) => void;
+  checkId: string;
+  onChange: (data: { photoId?: string | null; photoStatus?: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null; photoViewUrl?: string | null }) => void;
 }
 
-/**
- * Input component for photo capture (reference photos).
- * Captures image from device camera or file upload and converts to data URL.
- */
-export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
+const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+
+export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, checkId, onChange }: PhotoInputProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraRef = useRef<{ stream: MediaStream | null }>({ stream: null });
   const [showCameraPreview, setShowCameraPreview] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingPhotoId, setPendingPhotoId] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -44,7 +50,7 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
     }
   };
 
-  const capturePhoto = () => {
+  const capturePhoto = async () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (video && canvas && video.videoWidth) {
@@ -53,9 +59,12 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         ctx.drawImage(video, 0, 0);
-        const imageData = canvas.toDataURL("image/jpeg", 0.8);
-        onChange(imageData);
-        stopCamera();
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+        if (blob) {
+          await uploadPhoto(blob, "photo.jpg");
+        } else {
+          setError("Failed to capture photo");
+        }
       }
     }
   };
@@ -63,7 +72,6 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
   const stopCamera = () => {
     if (cameraRef.current.stream) {
       cameraRef.current.stream.getTracks().forEach((track) => track.stop());
-      cameraRef.current.stream = null;
     }
     if (videoRef.current) {
       videoRef.current.srcObject = null;
@@ -71,39 +79,200 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
     setShowCameraPreview(false);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const imageData = event.target?.result as string;
-        onChange(imageData);
-      };
-      reader.readAsDataURL(file);
+      await uploadPhoto(file, file.name);
+    }
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   };
 
-  if (photoData) {
+  const uploadPhoto = async (file: File | Blob, filename: string) => {
+    setError(null);
+    setUploading(true);
+    setUploadProgress(0);
+
+    try {
+      // 1. Request upload authorization
+      const authResponse = await fetch("/api/photos/upload-authorize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          checkId,
+          contentType: file.type || "image/jpeg",
+          fileSize: file.size,
+          filename,
+        }),
+      });
+
+      const authData = await authResponse.json();
+
+      if (!authResponse.ok) {
+        throw new Error(authData.error || "Failed to authorize upload");
+      }
+
+      const { uploadUrl, objectKey, photoId, expiresAt } = authData;
+      setPendingPhotoId(photoId);
+
+      // 2. Upload directly to R2 via presigned URL
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: {
+          "Content-Type": file.type || "image/jpeg",
+        },
+      });
+
+      if (!uploadResponse.ok) {
+        throw new Error("Upload to storage failed");
+      }
+
+      setUploadProgress(100);
+
+      // 3. Confirm upload
+      const confirmResponse = await fetch("/api/photos/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoId }),
+      });
+
+      const confirmData = await confirmResponse.json();
+
+      if (!confirmResponse.ok) {
+        throw new Error(confirmData.error || "Failed to confirm upload");
+      }
+
+      // 4. Fetch view URL
+      const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
+      const viewData = await viewResponse.json();
+
+      if (!viewResponse.ok) {
+        throw new Error("Failed to get view URL");
+      }
+
+      // Notify parent of successful upload
+      onChange({
+        photoId: confirmData.photoId,
+        photoStatus: "CONFIRMED",
+        photoViewUrl: viewData.viewUrl,
+      });
+
+      setPendingPhotoId(null);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Upload failed";
+      setError(message);
+      // Clean up pending photo if it was created
+      if (pendingPhotoId) {
+        try {
+          await fetch(`/api/photos/${pendingPhotoId}`, { method: "DELETE" });
+        } catch {}
+        setPendingPhotoId(null);
+      }
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const removePhoto = async () => {
+    if (!photoId) return;
+
+    try {
+      const response = await fetch(`/api/photos/${photoId}`, {
+        method: "DELETE",
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Failed to delete photo");
+      }
+
+      onChange({ photoId: null, photoStatus: null, photoViewUrl: null });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete photo");
+    }
+  };
+
+  const getViewUrl = () => {
+    // For demo placeholder photos
+    if (photoViewUrl) return photoViewUrl;
+    return null;
+  };
+
+  const isPending = photoStatus === "PENDING" || photoStatus === "UPLOADED";
+  const isConfirmed = photoStatus === "CONFIRMED";
+  const hasError = photoStatus === "FAILED";
+
+  // Display existing photo
+  if (isConfirmed) {
+    const viewUrl = getViewUrl();
     return (
       <div className="space-y-2">
         <div className="relative aspect-square max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
-          <img
-            src={photoData}
-            alt="Captured photo"
-            className="h-full w-full object-cover"
-          />
+          {viewUrl ? (
+            <img
+              src={viewUrl}
+              alt="Uploaded photo"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="h-full w-full flex items-center justify-center text-slate-400">
+              Photo confirmed
+            </div>
+          )}
         </div>
         <button
-          onClick={() => onChange(null)}
-          disabled={disabled}
+          onClick={removePhoto}
+          disabled={disabled || uploading}
           className="rounded bg-red-600 px-3 py-1 text-sm font-medium text-white hover:bg-red-700 disabled:bg-slate-300"
         >
-          Foto ersetzen
+          Foto entfernen
+        </button>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+      </div>
+    );
+  }
+
+  // Show upload progress for pending uploads
+  if (isPending) {
+    return (
+      <div className="space-y-2">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium text-amber-800">Hochladen...</span>
+            <span className="text-amber-700">{uploadProgress}%</span>
+          </div>
+          <div className="mt-2 h-2 bg-amber-100 rounded-full overflow-hidden">
+            <div className="h-full bg-amber-500 transition-all" style={{ width: `${uploadProgress}%` }} />
+          </div>
+        </div>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+      </div>
+    );
+  }
+
+  // Show error state
+  if (hasError) {
+    return (
+      <div className="space-y-2">
+        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          Upload fehlgeschlagen: {error}
+        </div>
+        <button
+          onClick={() => onChange({ photoId: null, photoStatus: null, photoViewUrl: null })}
+          disabled={disabled}
+          className="rounded bg-slate-600 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
+        >
+          Zurücksetzen
         </button>
       </div>
     );
   }
 
+  // No photo yet - show upload options
   return (
     <div className="space-y-2">
       {showCameraPreview ? (
@@ -118,12 +287,14 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
           <div className="flex gap-2">
             <button
               onClick={capturePhoto}
-              className="flex-1 rounded bg-green-600 px-3 py-1 font-medium text-white hover:bg-green-700"
+              disabled={disabled || uploading}
+              className="flex-1 rounded bg-green-600 px-3 py-1 font-medium text-white hover:bg-green-700 disabled:bg-slate-300"
             >
               Foto machen
             </button>
             <button
               onClick={stopCamera}
+              disabled={disabled}
               className="flex-1 rounded bg-slate-600 px-3 py-1 font-medium text-white hover:bg-slate-700"
             >
               Abbrechen
@@ -134,14 +305,14 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
         <div className="flex gap-2">
           <button
             onClick={startCamera}
-            disabled={disabled}
+            disabled={disabled || uploading}
             className="flex-1 rounded bg-blue-600 px-3 py-1 font-medium text-white hover:bg-blue-700 disabled:bg-slate-300"
           >
             📷 Kamera
           </button>
           <button
             onClick={() => fileInputRef.current?.click()}
-            disabled={disabled}
+            disabled={disabled || uploading}
             className="flex-1 rounded bg-slate-600 px-3 py-1 font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
           >
             📁 Datei
@@ -152,9 +323,12 @@ export function PhotoInput({ photoData, disabled, onChange }: PhotoInputProps) {
             accept="image/*"
             onChange={handleFileUpload}
             className="hidden"
+            disabled={disabled || uploading}
           />
         </div>
       )}
+
+      {error && <p className="text-xs text-red-600">{error}</p>}
     </div>
   );
 }

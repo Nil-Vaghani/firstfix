@@ -29,6 +29,7 @@ model Organization {
   buildings       Building[]
   jobs            Job[]
   auditLogs       AuditLog[]
+  photoAssets     PhotoAsset[]
 
   @@index([slug])
 }
@@ -52,6 +53,7 @@ model User {
   accounts       Account[]
   sessions       Session[]
   auditLogs      AuditLog[]
+  photoAssets    PhotoAsset[]
 
   @@index([email])
   @@index([organizationId])
@@ -161,6 +163,7 @@ model Job {
   subcontractor     Subcontractor @relation(fields: [subcontractorId], references: [id])
   checks            CheckItem[]
   visits            Visit[]
+  photoAssets       PhotoAsset[]
   reworkReason      String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -191,11 +194,16 @@ model CheckItem {
   expectedMin Float?
   expectedMax Float?
   valueText   String? // reading value or note entered by installer
+  // Legacy field for placeholder/demo data (to be removed after migration)
   photoData   String? // data URL placeholder in the demo
+  // New: reference to uploaded photo asset (foreign key on PhotoAsset side)
+  photoId     String?  @unique
+  photo       PhotoAsset? // Relation defined on PhotoAsset side
   done        Boolean @default(false)
   order       Int     @default(0)
 
   @@index([jobId])
+  @@index([photoId])
 }
 
 // Every time someone is dispatched to the building for this job. More than one
@@ -209,6 +217,52 @@ model Visit {
 
   @@index([jobId])
   @@index([date])
+}
+
+// ──────────────────────────────────────────────────────────────
+// SECURE OBJECT STORAGE (Photos)
+// ──────────────────────────────────────────────────────────────
+
+enum PhotoStatus {
+  PENDING
+  UPLOADED
+  CONFIRMED
+  FAILED
+}
+
+model PhotoAsset {
+  id              String     @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobId           String?
+  job             Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  checkItemId     String?    @unique
+  checkItem       CheckItem? @relation(fields: [checkItemId], references: [id], onDelete: SetNull)
+  uploadedById    String
+  uploadedBy      User       @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  // Storage metadata
+  objectKey       String     @unique // R2 object key: orgId/jobId/checkId/{uuid}.{ext}
+  filename        String     // Original filename
+  contentType     String     // Validated MIME type (image/jpeg, image/png, etc.)
+  sizeBytes       Int        // File size in bytes
+  width           Int?
+  height          Int?
+
+  // Upload state
+  status          PhotoStatus @default(PENDING)
+  uploadedAt      DateTime?
+  confirmedAt     DateTime?
+
+  // Timestamps
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([organizationId])
+  @@index([jobId])
+  @@index([checkItemId])
+  @@index([uploadedById])
+  @@index([status])
 }
 
 // ──────────────────────────────────────────────────────────────

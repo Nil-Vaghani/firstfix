@@ -66,7 +66,7 @@ async function verifyJobAssignment(jobId: string): Promise<void> {
  */
 export async function updateCheck(
   checkId: string,
-  patch: { done?: boolean; valueText?: string | null; photoData?: string | null },
+  patch: { done?: boolean; valueText?: string | null; photoData?: string | null; photoId?: string | null },
 ): Promise<ActionResult> {
   try {
     // Authorization
@@ -96,6 +96,22 @@ export async function updateCheck(
 
     if (!EDITABLE_STATUSES.includes(check.job.status as JobStatus)) {
       throw new InvalidStateError("Job is locked and cannot be edited");
+    }
+
+    // Handle photoId linking (for confirmed photos from R2)
+    if (validatedPatch.photoId !== undefined && validatedPatch.photoId !== null) {
+      // Verify the photo asset exists and belongs to this organization/check
+      const photoAsset = await prisma.photoAsset.findFirst({
+        where: {
+          id: validatedPatch.photoId,
+          organizationId: orgId,
+          checkItemId: validatedCheckId,
+          status: "CONFIRMED",
+        },
+      });
+      if (!photoAsset) {
+        throw new InvalidStateError("Invalid or unconfirmed photo");
+      }
     }
 
     // Update the check
@@ -150,12 +166,19 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
     await verifyJobAssignment(validatedJobId);
 
     // Fetch job with checks - scoped to organization
+    // Include photo asset to get photoStatus for verification gate
     const job = await prisma.job.findFirst({
       where: {
         id: validatedJobId,
         organizationId: orgId,
       },
-      include: { checks: true },
+      include: {
+        checks: {
+          include: {
+            photo: true, // Include photo asset for status check
+          },
+        },
+      },
     });
 
     if (!job) {
@@ -166,8 +189,15 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
       throw new InvalidStateError("Job is not open for submission");
     }
 
+    // Check verification gate with photo status
+    const checksForGate = job.checks.map((c) => ({
+      ...c,
+      photoId: c.photoId,
+      photoStatus: c.photo?.status || null,
+    })) as unknown as CheckLike[];
+
     // Check verification gate
-    const gate = gateState(job.checks as unknown as CheckLike[]);
+    const gate = gateState(checksForGate);
     if (!gate.canSubmit) {
       throw new InvalidStateError(
         `Cannot submit: ${gate.blocking.length} required check(s) failing or incomplete`,

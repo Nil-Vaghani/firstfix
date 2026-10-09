@@ -73,6 +73,7 @@ async function main() {
   await prisma.job.deleteMany();
   await prisma.building.deleteMany();
   await prisma.subcontractor.deleteMany();
+  await prisma.photoAsset.deleteMany();
   await prisma.user.deleteMany();
   await prisma.account.deleteMany();
   await prisma.session.deleteMany();
@@ -91,37 +92,37 @@ async function main() {
   // Create demo users
   const passwordHash = await hashPassword("DemoPass123!");
 
-const _adminUser = await prisma.user.create({
-  data: {
-    email: "admin@demo.firstfix.app",
-    passwordHash,
-    name: "Demo Admin",
-    role: "ORG_ADMIN",
-    organizationId: org.id,
-    status: "ACTIVE",
-    emailVerified: new Date(),
-  },
-});
+  const adminUser = await prisma.user.create({
+    data: {
+      email: "admin@demo.firstfix.app",
+      passwordHash,
+      name: "Demo Admin",
+      role: "ORG_ADMIN",
+      organizationId: org.id,
+      status: "ACTIVE",
+      emailVerified: new Date(),
+    },
+  });
 
-const _opsUser = await prisma.user.create({
-  data: {
-    email: "ops@demo.firstfix.app",
-    passwordHash,
-    name: "Demo Ops",
-    role: "OPS",
-    organizationId: org.id,
-    status: "ACTIVE",
-    emailVerified: new Date(),
-  },
-});
+  const opsUser = await prisma.user.create({
+    data: {
+      email: "ops@demo.firstfix.app",
+      passwordHash,
+      name: "Demo Ops",
+      role: "OPS",
+      organizationId: org.id,
+      status: "ACTIVE",
+      emailVerified: new Date(),
+    },
+  });
 
-const _installerUser = await prisma.user.create({
-  data: {
-    email: "installer@demo.firstfix.app",
-    passwordHash,
-    name: "Demo Installer",
-    role: "INSTALLER",
-    organizationId: org.id,
+  const installerUser = await prisma.user.create({
+    data: {
+      email: "installer@demo.firstfix.app",
+      passwordHash,
+      name: "Demo Installer",
+      role: "INSTALLER",
+      organizationId: org.id,
       status: "ACTIVE",
       emailVerified: new Date(),
     },
@@ -183,28 +184,70 @@ const _installerUser = await prisma.user.create({
   }
 
   // ---- Sub 0 (Brandt): strong performer — mostly first-time-fix ----
-  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
-  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
-  await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
+  const j1 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
+  const j2 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
+  const j3 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
 
   // ---- Sub 1 (HeizProfi Berlin): problem performer — repeat visits / rework ----
-  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
-  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
-  await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
+  const j4 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
+  const j5 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
+  const j6 = await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
 
   // ---- Sub 2 (Yilmaz): average ----
-  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
-  await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
-  await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
+  const j7 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
+  const j8 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
+  const j9 = await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
 
   // ---- Sub 3 (Nordwärme): strong ----
-  await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
-  await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
+  const j10 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
+  const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
 
   // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
-  await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+
+  // Create PhotoAsset records for demo PHOTO checks that have photoData (placeholder)
+  // These are marked CONFIRMED so the verification gate works, but with fake object keys
+  // since we're not actually uploading to R2 in seed.
+  const allJobs = [j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14];
+  
+  for (const j of allJobs) {
+    const photoChecks = await prisma.checkItem.findMany({
+      where: { jobId: j.id, type: "PHOTO" },
+      select: { id: true, photoData: true, done: true },
+    });
+
+    for (const check of photoChecks) {
+      if (check.photoData && check.done) {
+        // Create a fake PhotoAsset record for demo purposes
+        // Mark as CONFIRMED so verification gate works, but with fake object key
+        const photoAsset = await prisma.photoAsset.create({
+          data: {
+            organizationId: org.id,
+            jobId: j.id,
+            checkItemId: check.id,
+            uploadedById: installerUser.id,
+            objectKey: `demo/${org.id}/${j.id}/${check.id}/placeholder.jpg`,
+            filename: "placeholder.jpg",
+            contentType: "image/jpeg",
+            sizeBytes: 1024,
+            width: 800,
+            height: 600,
+            status: "CONFIRMED",
+            uploadedAt: new Date(),
+            confirmedAt: new Date(),
+          },
+        });
+
+        // Link the PhotoAsset to the CheckItem
+        await prisma.checkItem.update({
+          where: { id: check.id },
+          data: { photoId: photoAsset.id },
+        });
+      }
+    }
+  }
 
   const counts = {
     organizations: await prisma.organization.count(),
@@ -214,6 +257,7 @@ const _installerUser = await prisma.user.create({
     jobs: await prisma.job.count(),
     checks: await prisma.checkItem.count(),
     visits: await prisma.visit.count(),
+    photoAssets: await prisma.photoAsset.count(),
   };
   console.log("Seeded:", counts);
 }

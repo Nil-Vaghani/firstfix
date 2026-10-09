@@ -27,7 +27,7 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
     setChecks((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  function persist(id: string, patch: { done?: boolean; valueText?: string | null; photoData?: string | null }) {
+  function persist(id: string, patch: { done?: boolean; valueText?: string | null; photoData?: string | null; photoId?: string | null }) {
     start(async () => {
       await updateCheck(id, patch);
     });
@@ -45,9 +45,9 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
     persist(c.id, { valueText: value, done: checked });
   }
 
-  function onPhoto(c: CheckLike, photoData: string | null) {
-    patchLocal(c.id, { photoData, done: !!photoData });
-    persist(c.id, { photoData, done: !!photoData });
+  function onPhoto(c: CheckLike, data: { photoId?: string | null; photoStatus?: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null; photoViewUrl?: string | null }) {
+    patchLocal(c.id, { ...data, done: data.photoStatus === "CONFIRMED" });
+    persist(c.id, { photoId: data.photoId, done: data.photoStatus === "CONFIRMED" });
   }
 
   function onSubmit() {
@@ -95,8 +95,11 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
                 )}
                 {c.type === CheckType.PHOTO && (
                   <PhotoInput
-                    photoData={c.photoData}
+                    photoId={c.photoId}
+                    photoStatus={c.photoStatus}
+                    photoViewUrl={c.photoViewUrl}
                     disabled={locked}
+                    checkId={c.id}
                     onChange={(v) => onPhoto(c, v)}
                   />
                 )}

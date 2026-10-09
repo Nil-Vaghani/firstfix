@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getServerSession, getServerOrgId } from "@/lib/server-auth";
+import { createPresignedViewUrl, isR2Configured } from "@/lib/storage";
+
+export async function GET(request: NextRequest) {
+  try {
+    // Check R2 configuration
+    if (!isR2Configured()) {
+      return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
+    }
+
+    // Authentication
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const orgId = session.user.organizationId;
+    const userId = session.user.id;
+    const userRole = session.user.role;
+
+    // Get photo ID from query params
+    const searchParams = request.nextUrl.searchParams;
+    const photoId = searchParams.get("photoId");
+
+    if (!photoId) {
+      return NextResponse.json({ error: "Missing required parameter: photoId" }, { status: 400 });
+    }
+
+    // Find the photo asset
+    const photoAsset = await prisma.photoAsset.findFirst({
+      where: {
+        id: photoId,
+        organizationId: orgId,
+      },
+      include: {
+        checkItem: { include: { job: true } },
+      },
+    });
+
+    if (!photoAsset) {
+      return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+    }
+
+    // Verify photo is confirmed
+    if (photoAsset.status !== "CONFIRMED") {
+      return NextResponse.json({ error: "Photo not available" }, { status: 404 });
+    }
+
+    // Authorization: check if user can access this photo
+    // OPS, ORG_ADMIN, SUPER_ADMIN can view all photos in their organization
+    const canViewAll = ["OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER"].includes(session.user.role);
+
+    if (!canViewAll) {
+      // Installers can only view photos for jobs they're assigned to
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true },
+      });
+
+      const job = photoAsset.checkItem?.job;
+      if (!job || !user?.name || job.installerName !== user.name) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    // Generate presigned GET URL (10 minutes expiry)
+    const viewUrl = await createPresignedViewUrl(photoAsset.objectKey, 600);
+
+    return NextResponse.json({
+      viewUrl,
+      filename: photoAsset.filename,
+      contentType: photoAsset.contentType,
+      sizeBytes: photoAsset.sizeBytes,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+  } catch (error) {
+    console.error("[ViewPhoto] Error:", error);
+    return NextResponse.json({ error: "Failed to generate view URL" }, { status: 500 });
+  }
+}
