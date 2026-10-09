@@ -1,17 +1,6 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
-import { metrics, fmtPct, fmtEur, type JobLike } from "@/lib/domain";
 
-// Revalidate every 60 seconds (show cached data, revalidate in background)
-export const revalidate = 60;
-export const dynamic = "force-dynamic";
-
-export default async function Home() {
-  const jobs = (await prisma.job.findMany({
-    include: { checks: true, visits: true },
-  })) as unknown as JobLike[];
-  const m = metrics(jobs);
-
+export default function Home() {
   return (
     <div className="space-y-10">
       <section className="rounded-2xl border border-slate-200 bg-white p-8">
@@ -33,7 +22,7 @@ export default async function Home() {
             href="/ops"
             className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
           >
-            Open the ops dashboard →
+            Open the ops dashboard &rarr;
           </Link>
           <Link
             href="/install"
@@ -45,20 +34,19 @@ export default async function Home() {
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
-        <Stat label="First-time-fix rate" value={fmtPct(m.firstTimeFixRate)} sub={`${m.firstTimeFix} of ${m.finishedJobs} finished jobs`} />
-        <Stat label="Repeat visits (Mehrfachanfahrten)" value={String(m.reworkVisits)} sub="avoidable return trips" tone="rose" />
-        <Stat label="Est. rework cost" value={fmtEur(m.estReworkCostEur)} sub="@ €280 per return visit" tone="rose" />
+        <Stat label="First-time-fix rate" value="—" sub="Sign in to view metrics" />
+        <Stat label="Repeat visits (Mehrfachanfahrten)" value="—" sub="Sign in to view metrics" tone="rose" />
+        <Stat label="Est. rework cost" value="—" sub="Sign in to view metrics" tone="rose" />
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-slate-900 p-6 text-white sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400">The cost of scaling without a gate</p>
         <p className="mt-2 text-2xl font-bold sm:text-3xl">
-          {fmtEur(m.reworkCostPer1000Units)} in avoidable return visits <span className="text-slate-400">per 1,000 installs</span>
+          <span className="text-slate-400">Sign in to see projected rework costs per 1,000 installs</span>
         </p>
         <p className="mt-2 max-w-2xl text-sm text-slate-300">
-          At the current first-time-fix rate, every thousand units added to the rollout carries this much
-          rework cost. Lifting first-time-fix by ten points pays for the tool many times over — and the
-          curve only steepens as volume grows.
+          At scale, every percentage point of first-time-fix rate saves thousands in avoidable return visits.
+          FirstFix makes the gate enforceable and the metrics visible.
         </p>
       </section>
 

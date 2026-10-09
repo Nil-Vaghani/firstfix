@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { TYPE_LABEL, checkPasses, checkProblem, type CheckLike } from "@/lib/domain";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { OpsJobActions } from "@/features/ops/components/OpsJobActions";
+import { getServerOrgId, requireServerOpsOrAdmin } from "@/lib/server-auth";
 
 // Revalidate every 30 seconds (job detail for ops)
 export const revalidate = 30;
@@ -11,8 +12,11 @@ export const dynamic = "force-dynamic";
 
 export default async function OpsJobDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({
-    where: { id },
+  const orgId = await getServerOrgId();
+  await requireServerOpsOrAdmin();
+
+  const job = await prisma.job.findFirst({
+    where: { id, organizationId: orgId },
     include: { checks: { orderBy: { order: "asc" } }, visits: { orderBy: { date: "asc" } }, building: true, subcontractor: true },
   });
   if (!job) notFound();

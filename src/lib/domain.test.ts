@@ -1,0 +1,366 @@
+import { gateState, checkPasses, checkProblem, metrics, scorecards, topReworkDriver, type CheckLike, type JobLike } from "./domain";
+import { CheckType, JobStatus } from "./enums";
+
+describe("Domain Logic - Verification Gate", () => {
+  describe("checkPasses", () => {
+    it("should return false for incomplete BOOLEAN check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return true for completed BOOLEAN check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "true", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(true);
+    });
+
+    it("should return false for BOOLEAN check with valueText false", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "false", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return false for incomplete PHOTO check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return true for completed PHOTO check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: "data:image/jpeg;base64,abc", done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(true);
+    });
+
+    it("should return false for READING with no value", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return false for READING with non-numeric value", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "abc", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return false for READING below minimum", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "0.5", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return false for READING above maximum", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "2.5", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+
+    it("should return true for READING within range", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "1.5", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(true);
+    });
+
+    it("should return true for READING at exact minimum", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "1.0", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(true);
+    });
+
+    it("should return true for READING at exact maximum", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "2.0", photoData: null, done: true, order: 0,
+      };
+      expect(checkPasses(check)).toBe(true);
+    });
+
+    it("should return false for non-required incomplete check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: false, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkPasses(check)).toBe(false);
+    });
+  });
+
+  describe("checkProblem", () => {
+    it("should return 'Not completed' for incomplete required check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Not completed");
+    });
+
+    it("should return 'Not completed' for incomplete READING check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Not completed");
+    });
+
+    it("should return 'Not completed' for incomplete PHOTO check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Not completed");
+    });
+
+    it("should return 'Not completed' for incomplete BOOLEAN check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "false", photoData: null, done: false, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Not completed");
+    });
+
+    it("should return 'No reading entered' for READING with no value but done=true", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: null, photoData: null, done: true, order: 0,
+      };
+      expect(checkProblem(check)).toBe("No reading entered");
+    });
+
+    it("should return 'Out of range' for out-of-range reading", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
+        required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
+        valueText: "3.0", photoData: null, done: true, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Out of range (1–2 bar)");
+    });
+
+    it("should return 'Photo missing' for incomplete PHOTO check with done=true", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: true, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Photo missing");
+    });
+
+    it("should return 'Not confirmed' for incomplete BOOLEAN check with done=true", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "false", photoData: null, done: true, order: 0,
+      };
+      expect(checkProblem(check)).toBe("Not confirmed");
+    });
+
+    it("should return null for passing check", () => {
+      const check: CheckLike = {
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "true", photoData: null, done: true, order: 0,
+      };
+      expect(checkProblem(check)).toBeNull();
+    });
+  });
+
+  describe("gateState", () => {
+    it("should block submission when required check is incomplete", () => {
+      const checks: CheckLike[] = [{
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      }];
+      const gate = gateState(checks);
+      expect(gate.canSubmit).toBe(false);
+      expect(gate.requiredTotal).toBe(1);
+      expect(gate.requiredPassing).toBe(0);
+      expect(gate.blocking.length).toBe(1);
+    });
+
+    it("should allow submission when all required checks pass", () => {
+      const checks: CheckLike[] = [{
+        id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
+        required: true, unit: null, expectedMin: null, expectedMax: null,
+        valueText: "true", photoData: null, done: true, order: 0,
+      }];
+      const gate = gateState(checks);
+      expect(gate.canSubmit).toBe(true);
+      expect(gate.requiredTotal).toBe(1);
+      expect(gate.requiredPassing).toBe(1);
+      expect(gate.blocking.length).toBe(0);
+    });
+
+    it("should ignore non-required checks for blocking", () => {
+      const checks: CheckLike[] = [
+        { id: "1", label: "Req", labelDe: "Req", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, done: true, order: 0 },
+        { id: "2", label: "Opt", labelDe: "Opt", type: CheckType.BOOLEAN, required: false, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, done: false, order: 1 },
+      ];
+      const gate = gateState(checks);
+      expect(gate.canSubmit).toBe(true);
+      expect(gate.requiredTotal).toBe(1);
+      expect(gate.requiredPassing).toBe(1);
+    });
+
+    it("should block when any required check fails", () => {
+      const checks: CheckLike[] = [
+        { id: "1", label: "Req1", labelDe: "Req1", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, done: true, order: 0 },
+        { id: "2", label: "Req2", labelDe: "Req2", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, done: false, order: 1 },
+      ];
+      const gate = gateState(checks);
+      expect(gate.canSubmit).toBe(false);
+      expect(gate.blocking.length).toBe(1);
+    });
+
+    it("should return canSubmit false when no required checks exist", () => {
+      const checks: CheckLike[] = [{
+        id: "1", label: "Opt", labelDe: "Opt", type: CheckType.BOOLEAN,
+        required: false, unit: null, expectedMin: null, expectedMax: null,
+        valueText: null, photoData: null, done: false, order: 0,
+      }];
+      const gate = gateState(checks);
+      expect(gate.canSubmit).toBe(false);
+      expect(gate.requiredTotal).toBe(0);
+    });
+  });
+});
+
+describe("Domain Logic - Metrics", () => {
+  const createJob = (overrides: Partial<JobLike> = {}): JobLike => ({
+    id: `job-${Math.random()}`,
+    jobNumber: `JOB-${Math.random()}`,
+    type: JobStatus.INSTALL,
+    status: JobStatus.CLOSED,
+    checks: [],
+    visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }],
+    subcontractorId: "sub-1",
+    ...overrides,
+  });
+
+  describe("metrics", () => {
+    it("should calculate first-time-fix rate correctly", () => {
+      const jobs: JobLike[] = [
+        createJob({ status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ status: JobStatus.CLOSED, visits: [
+          { id: "v1", date: new Date(), reason: "Erstanfahrt" },
+          { id: "v2", date: new Date(), reason: "Nacharbeit" },
+        ] }),
+      ];
+      const m = metrics(jobs);
+      expect(m.finishedJobs).toBe(3);
+      expect(m.firstTimeFix).toBe(2);
+      expect(m.firstTimeFixRate).toBeCloseTo(2/3);
+    });
+
+    it("should count rework visits correctly", () => {
+      const jobs: JobLike[] = [
+        createJob({ visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ visits: [
+          { id: "v1", date: new Date(), reason: "Erstanfahrt" },
+          { id: "v2", date: new Date(), reason: "Nacharbeit" },
+        ] }),
+        createJob({ visits: [
+          { id: "v1", date: new Date(), reason: "Erstanfahrt" },
+          { id: "v2", date: new Date(), reason: "Nacharbeit 1" },
+          { id: "v3", date: new Date(), reason: "Nacharbeit 2" },
+        ] }),
+      ];
+      const m = metrics(jobs);
+      expect(m.reworkVisits).toBe(3); // 1 + 2 = 3
+    });
+
+    it("should handle zero finished jobs", () => {
+      const jobs: JobLike[] = [
+        createJob({ status: JobStatus.ASSIGNED }),
+        createJob({ status: JobStatus.IN_PROGRESS }),
+      ];
+      const m = metrics(jobs);
+      expect(m.finishedJobs).toBe(0);
+      expect(m.firstTimeFixRate).toBe(0);
+      expect(m.reworkVisits).toBe(0);
+    });
+  });
+
+  describe("scorecards", () => {
+    it("should group by subcontractor", () => {
+      const jobs: JobLike[] = [
+        createJob({ subcontractorId: "sub-1", status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ subcontractorId: "sub-1", status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ subcontractorId: "sub-2", status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+      ];
+      const cards = scorecards(jobs);
+      expect(cards.length).toBe(2);
+      expect(cards.find(c => c.subcontractorId === "sub-1")?.totalJobs).toBe(2);
+      expect(cards.find(c => c.subcontractorId === "sub-2")?.totalJobs).toBe(1);
+    });
+  });
+
+  describe("topReworkDriver", () => {
+    it("should identify subcontractor with most rework", () => {
+      const jobs: JobLike[] = [
+        createJob({ subcontractorId: "sub-1", status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+        createJob({ subcontractorId: "sub-2", status: JobStatus.CLOSED, visits: [
+          { id: "v1", date: new Date(), reason: "Erstanfahrt" },
+          { id: "v2", date: new Date(), reason: "Nacharbeit" },
+        ] }),
+        createJob({ subcontractorId: "sub-2", status: JobStatus.CLOSED, visits: [
+          { id: "v1", date: new Date(), reason: "Erstanfahrt" },
+          { id: "v2", date: new Date(), reason: "Nacharbeit" },
+        ] }),
+      ];
+      const driver = topReworkDriver(jobs);
+      expect(driver).not.toBeNull();
+      expect(driver?.subcontractorId).toBe("sub-2");
+      expect(driver?.reworkVisits).toBe(2);
+    });
+
+    it("should return null when no rework exists", () => {
+      const jobs: JobLike[] = [
+        createJob({ subcontractorId: "sub-1", status: JobStatus.CLOSED, visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }] }),
+      ];
+      const driver = topReworkDriver(jobs);
+      expect(driver).toBeNull();
+    });
+  });
+});

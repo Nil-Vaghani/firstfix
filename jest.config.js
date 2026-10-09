@@ -17,4 +17,6 @@ module.exports = {
     ],
   },
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
+  // Use SQLite database for tests
+  globalSetup: "<rootDir>/jest.global-setup.ts",
 };

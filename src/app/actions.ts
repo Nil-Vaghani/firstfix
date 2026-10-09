@@ -6,7 +6,7 @@ import { EDITABLE_STATUSES, gateState, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
 import { requireInstallerOrAbove, requireOpsOrAdmin, getSession } from "@/lib/auth";
 import { validateCheckId, validateCheckPatch, validateReason } from "@/lib/validation";
-import { NotFoundError, InvalidStateError, AppError, errorResult, successResult, type ActionResult } from "@/lib/errors";
+import { NotFoundError, InvalidStateError, AppError, errorResult, successResult, type ActionResult, ForbiddenError } from "@/lib/errors";
 import { reportError } from "@/lib/monitoring";
 import { logAudit } from "@/lib/audit";
 
@@ -16,6 +16,47 @@ async function getUserOrgId(): Promise<string> {
     throw new Error("Unauthorized");
   }
   return session.user.organizationId;
+}
+
+async function getUserName(): Promise<string> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+  return session.user.name || "";
+}
+
+async function getUserRole(): Promise<string> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+  return session.user.role;
+}
+
+/**
+ * Verify that the current user (installer) is assigned to the job.
+ * OPS and above roles bypass this check.
+ */
+async function verifyJobAssignment(jobId: string): Promise<void> {
+  const role = await getUserRole();
+  if (role === "OPS" || role === "ORG_ADMIN" || role === "SUPER_ADMIN" || role === "SUBCONTRACTOR_MANAGER") {
+    return; // Ops and admins can access all jobs in their org
+  }
+
+  const userName = await getUserName();
+  if (!userName) {
+    throw new ForbiddenError("User profile incomplete");
+  }
+
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, installerName: userName },
+    select: { id: true },
+  });
+
+  if (!job) {
+    throw new ForbiddenError("You are not assigned to this job");
+  }
 }
 
 /**
@@ -49,6 +90,9 @@ export async function updateCheck(
     if (!check) {
       throw new NotFoundError("Check");
     }
+
+    // Resource-level authorization: installer must be assigned to this job
+    await verifyJobAssignment(check.jobId);
 
     if (!EDITABLE_STATUSES.includes(check.job.status as JobStatus)) {
       throw new InvalidStateError("Job is locked and cannot be edited");
@@ -101,6 +145,9 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
     const validatedJobId = validateCheckId(jobId);
 
     const orgId = await getUserOrgId();
+
+    // Resource-level authorization: installer must be assigned to this job
+    await verifyJobAssignment(validatedJobId);
 
     // Fetch job with checks - scoped to organization
     const job = await prisma.job.findFirst({

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { gateState, TYPE_LABEL, type CheckLike } from "@/lib/domain";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
+import { requireServerInstallerOrAbove, getServerUserId } from "@/lib/server-auth";
 
 // Revalidate every 30 seconds (installer needs fresher data)
 export const revalidate = 30;
@@ -17,8 +18,30 @@ export default async function InstallerList(props: InstallerListPageProps) {
   const searchParams = await props.searchParams;
   const pageNum = Math.max(1, parseInt(searchParams.page || "1"));
 
-  // Fetch paginated jobs
+  const userId = await getServerUserId();
+  await requireServerInstallerOrAbove();
+
+  // Get current user's name for filtering assigned jobs
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true },
+  });
+
+  if (!user?.name) {
+    return (
+      <div className="mx-auto max-w-md space-y-6">
+        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+          User profile incomplete. Please contact your administrator.
+        </div>
+      </div>
+    );
+  }
+
+  // Fetch paginated jobs assigned to this installer within their organization
   const jobs = await prisma.job.findMany({
+    where: {
+      installerName: user.name,
+    },
     include: { checks: true, building: true },
     orderBy: { scheduledDate: "asc" },
     skip: (pageNum - 1) * JOBS_PER_PAGE,
@@ -26,7 +49,9 @@ export default async function InstallerList(props: InstallerListPageProps) {
   });
 
   // Get total count for pagination
-  const total = await prisma.job.count();
+  const total = await prisma.job.count({
+    where: { installerName: user.name },
+  });
 
   const todo = jobs.filter((j) => ["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));
   const done = jobs.filter((j) => !["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));

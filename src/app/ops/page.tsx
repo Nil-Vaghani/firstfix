@@ -11,13 +11,18 @@ import {
 } from "@/lib/domain";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { ReworkChart } from "@/features/ops/components/ReworkChart";
+import { requireServerOpsOrAdmin, getServerOrgId } from "@/lib/server-auth";
 
 // Revalidate every 60 seconds (ops dashboard can show slightly stale data)
 export const revalidate = 60;
 export const dynamic = "force-dynamic";
 
 export default async function OpsDashboard() {
+  const orgId = await getServerOrgId();
+  await requireServerOpsOrAdmin();
+
   const jobs = await prisma.job.findMany({
+    where: { organizationId: orgId },
     include: { checks: true, visits: true, building: true, subcontractor: true },
     orderBy: { scheduledDate: "desc" },
   });

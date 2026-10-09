@@ -5,6 +5,7 @@ import { EDITABLE_STATUSES, TYPE_LABEL, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { InstallerJob } from "@/features/installer/components/InstallerJob";
+import { getServerOrgId, getServerUserId, requireServerInstallerOrAbove } from "@/lib/server-auth";
 
 // Revalidate every 10 seconds (job detail needs to update quickly)
 export const revalidate = 10;
@@ -12,8 +13,26 @@ export const dynamic = "force-dynamic";
 
 export default async function InstallerJobPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const job = await prisma.job.findUnique({
-    where: { id },
+  const orgId = await getServerOrgId();
+  const userId = await getServerUserId();
+  await requireServerInstallerOrAbove();
+
+  // Get current user's name for assignment check
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true },
+  });
+
+  if (!user?.name) {
+    notFound();
+  }
+
+  const job = await prisma.job.findFirst({
+    where: {
+      id,
+      organizationId: orgId,
+      installerName: user.name,
+    },
     include: { checks: { orderBy: { order: "asc" } }, building: true },
   });
   if (!job) notFound();
