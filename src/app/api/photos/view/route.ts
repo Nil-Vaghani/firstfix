@@ -65,8 +65,11 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Confirmed photos have their final object key stored
+    const viewObjectKey = photoAsset.objectKey;
+
     // Generate presigned GET URL (10 minutes expiry)
-    const viewUrl = await createPresignedViewUrl(photoAsset.objectKey, 600);
+    const viewUrl = await createPresignedViewUrl(viewObjectKey, 600);
 
     return NextResponse.json({
       viewUrl,

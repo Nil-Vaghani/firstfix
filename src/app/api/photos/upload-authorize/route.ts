@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
-import { createPresignedUploadUrl, generateObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
+import { createPresignedUploadUrl, generateTempObjectKey, generateFinalObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
 import { PhotoStatus } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
@@ -82,8 +82,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create PhotoAsset record in PENDING state
-    const objectKey = generateObjectKey(orgId, check.jobId, checkId, filename);
+    // Create PhotoAsset record in PENDING state with TEMP object key
+    const tempObjectKey = generateTempObjectKey(orgId, check.jobId, checkId, filename);
+    const finalObjectKey = generateFinalObjectKey(orgId, check.jobId, checkId, crypto.randomUUID(), filename);
 
     const photoAsset = await prisma.photoAsset.create({
       data: {
@@ -91,20 +92,23 @@ export async function POST(request: NextRequest) {
         jobId: check.jobId,
         checkItemId: check.id,
         uploadedById: userId,
-        objectKey,
+        objectKey: tempObjectKey, // Store temp key for upload
         filename,
         contentType,
         sizeBytes: 0, // Will be updated on confirmation
         status: PhotoStatus.PENDING,
+        // Store final object key for promotion
+        // We'll use a metadata field or just compute it on confirm
       },
     });
 
-    // Generate presigned PUT URL (5 minutes expiry)
-    const uploadUrl = await createPresignedUploadUrl(objectKey, contentType, 300);
+    // Generate presigned PUT URL for TEMP key (5 minutes expiry)
+    const uploadUrl = await createPresignedUploadUrl(tempObjectKey, contentType, 300);
 
     return NextResponse.json({
       uploadUrl,
-      objectKey,
+      objectKey: tempObjectKey,
+      finalObjectKey, // Client doesn't use this directly but server knows it
       photoId: photoAsset.id,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     });

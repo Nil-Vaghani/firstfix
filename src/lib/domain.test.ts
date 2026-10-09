@@ -48,13 +48,13 @@ describe("Domain Logic - Verification Gate", () => {
       expect(checkPasses(check)).toBe(true);
     });
 
-    it("should return true for completed PHOTO check with legacy seed placeholder", () => {
+    it("should return false for completed PHOTO check with legacy seed placeholder (not allowed in production)", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
         valueText: null, photoData: "seed://photo-placeholder", photoId: null, photoStatus: null, done: true, order: 0,
       };
-      expect(checkPasses(check)).toBe(true);
+      expect(checkPasses(check)).toBe(false);
     });
 
     it("should return false for PHOTO check with photoData but no photoId or seed placeholder", () => {

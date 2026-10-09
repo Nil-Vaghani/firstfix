@@ -68,10 +68,9 @@ export function checkPasses(c: CheckLike): boolean {
   if (!c.done) return false;
   if (c.type === CheckType.BOOLEAN) return c.valueText === "true";
   if (c.type === CheckType.PHOTO) {
-    // Photo passes only if it has a confirmed photo asset
-    // Legacy fallback for seed/demo data: photoData with seed:// placeholder
+    // Photo passes ONLY if it has a confirmed photo asset with a valid R2 object
+    // Seed/demo placeholders (seed://) are NEVER valid for production verification
     if (c.photoId && c.photoStatus === "CONFIRMED") return true;
-    if (!c.photoId && c.photoData?.startsWith("seed://") && c.done) return true;
     return false;
   }
   if (c.type === CheckType.READING) {

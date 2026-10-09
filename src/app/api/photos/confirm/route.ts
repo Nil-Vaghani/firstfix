@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
-import { verifyUploadedObject, isR2Configured } from "@/lib/storage";
+import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured } from "@/lib/storage";
 import { PhotoStatus } from "@prisma/client";
 
 export async function POST(request: NextRequest) {
@@ -73,15 +73,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Verify the object exists in R2 and get its metadata
-    const metadata = await verifyUploadedObject(photoAsset.objectKey);
+    // The temp object key is stored in photoAsset.objectKey
+    const tempObjectKey = photoAsset.objectKey;
+    if (!tempObjectKey || !tempObjectKey.includes("/temp/")) {
+      return NextResponse.json({ error: "Invalid photo state" }, { status: 400 });
+    }
+
+    // Verify the object exists in R2 and get its metadata (includes magic bytes validation)
+    const metadata = await verifyUploadedObject(tempObjectKey);
     if (!metadata) {
       // Mark as failed
       await prisma.photoAsset.update({
         where: { id: photoId },
         data: { status: PhotoStatus.FAILED },
       });
-      return NextResponse.json({ error: "Uploaded object not found in storage" }, { status: 404 });
+      return NextResponse.json({ error: "Uploaded object not found in storage or invalid image format" }, { status: 404 });
     }
 
     // Validate size matches (within reasonable tolerance)
@@ -103,9 +109,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid file type after upload" }, { status: 400 });
     }
 
-    // Update photo asset with confirmed metadata
+    // Generate final immutable object key
+    // Use photoId as part of final key to ensure uniqueness and prevent replay
+    const checkId = photoAsset.checkItemId!;
+    const jobId = photoAsset.jobId!;
+    const filename = photoAsset.filename;
+    const finalObjectKey = `${orgId}/${jobId}/${checkId}/${photoId}.${filename.split(".").pop()?.toLowerCase() || "jpg"}`;
+
+    // Promote temp object to final immutable key (copy, not move)
+    // This prevents replay attacks - the presigned URL only works for the temp key
+    const promoted = await promoteToFinalKey(tempObjectKey, finalObjectKey);
+    if (!promoted) {
+      await prisma.photoAsset.update({
+        where: { id: photoId },
+        data: { status: PhotoStatus.FAILED },
+      });
+      return NextResponse.json({ error: "Failed to finalize upload" }, { status: 500 });
+    }
+
+    // Delete temp object after successful promotion
+    await deleteTempObject(tempObjectKey);
+
+    // Update photo asset with confirmed metadata and final object key
     const updatedPhoto = await prisma.$transaction(async (tx) => {
-      // Update photo asset
+      // Update photo asset with final key and confirmed metadata
       const updated = await tx.photoAsset.update({
         where: { id: photoId },
         data: {
@@ -114,6 +141,7 @@ export async function POST(request: NextRequest) {
           confirmedAt: new Date(),
           sizeBytes: metadata.sizeBytes,
           contentType: metadata.contentType,
+          objectKey: finalObjectKey, // Store final immutable key
         },
       });
 
@@ -144,7 +172,8 @@ export async function POST(request: NextRequest) {
           entityId: photoId,
           metadata: {
             checkItemId: photoAsset.checkItemId,
-            objectKey: photoAsset.objectKey,
+            tempObjectKey,
+            finalObjectKey,
             sizeBytes: metadata.sizeBytes,
             contentType: metadata.contentType,
           },

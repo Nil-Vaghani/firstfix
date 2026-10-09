@@ -208,8 +208,8 @@ async function main() {
   const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
 
   // Create PhotoAsset records for demo PHOTO checks that have photoData (placeholder)
-  // These are marked CONFIRMED so the verification gate works, but with fake object keys
-  // since we're not actually uploading to R2 in seed.
+  // These are marked PENDING (not CONFIRMED) since they are just placeholders
+  // and should not satisfy production verification gate
   const allJobs = [j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14];
   
   for (const j of allJobs) {
@@ -220,8 +220,9 @@ async function main() {
 
     for (const check of photoChecks) {
       if (check.photoData && check.done) {
-        // Create a fake PhotoAsset record for demo purposes
-        // Mark as CONFIRMED so verification gate works, but with fake object key
+        // Create a PhotoAsset record for demo purposes
+        // Mark as PENDING so it does NOT satisfy production verification gate
+        // The installer will need to actually upload a photo in the UI
         const photoAsset = await prisma.photoAsset.create({
           data: {
             organizationId: org.id,
@@ -234,9 +235,9 @@ async function main() {
             sizeBytes: 1024,
             width: 800,
             height: 600,
-            status: "CONFIRMED",
+            status: "PENDING",
             uploadedAt: new Date(),
-            confirmedAt: new Date(),
+            confirmedAt: null,
           },
         });
 
