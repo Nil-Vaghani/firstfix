@@ -4,10 +4,19 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { EDITABLE_STATUSES, gateState, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
-import { requireInstallerOrAdmin, requireAdmin } from "@/lib/auth";
+import { requireInstallerOrAbove, requireOpsOrAdmin, getSession } from "@/lib/auth";
 import { validateCheckId, validateCheckPatch, validateReason } from "@/lib/validation";
 import { NotFoundError, InvalidStateError, AppError, errorResult, successResult, type ActionResult } from "@/lib/errors";
 import { reportError } from "@/lib/monitoring";
+import { logAudit } from "@/lib/audit";
+
+async function getUserOrgId(): Promise<string> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error("Unauthorized");
+  }
+  return session.user.organizationId;
+}
 
 /**
  * Installer updates one check (mark done / enter reading / attach photo).
@@ -20,15 +29,20 @@ export async function updateCheck(
 ): Promise<ActionResult> {
   try {
     // Authorization
-    requireInstallerOrAdmin();
+    await requireInstallerOrAbove();
 
     // Input validation
     const validatedCheckId = validateCheckId(checkId);
     const validatedPatch = validateCheckPatch(patch);
 
-    // Fetch check with job
-    const check = await prisma.checkItem.findUnique({
-      where: { id: validatedCheckId },
+    const orgId = await getUserOrgId();
+
+    // Fetch check with job - scoped to organization
+    const check = await prisma.checkItem.findFirst({
+      where: {
+        id: validatedCheckId,
+        job: { organizationId: orgId },
+      },
       include: { job: true },
     });
 
@@ -54,6 +68,13 @@ export async function updateCheck(
       });
     }
 
+    await logAudit({
+      action: "UPDATE_CHECK",
+      entity: "CheckItem",
+      entityId: validatedCheckId,
+      metadata: { patch: validatedPatch },
+    });
+
     revalidatePath(`/install/${check.jobId}`);
     revalidatePath("/install");
 
@@ -74,14 +95,19 @@ export async function updateCheck(
 export async function submitJob(jobId: string): Promise<ActionResult> {
   try {
     // Authorization
-    requireInstallerOrAdmin();
+    await requireInstallerOrAbove();
 
     // Input validation
-    const validatedJobId = validateCheckId(jobId); // Reuse jobId validator
+    const validatedJobId = validateCheckId(jobId);
 
-    // Fetch job with checks
-    const job = await prisma.job.findUnique({
-      where: { id: validatedJobId },
+    const orgId = await getUserOrgId();
+
+    // Fetch job with checks - scoped to organization
+    const job = await prisma.job.findFirst({
+      where: {
+        id: validatedJobId,
+        organizationId: orgId,
+      },
       include: { checks: true },
     });
 
@@ -110,6 +136,13 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
       },
     });
 
+    await logAudit({
+      action: "SUBMIT_JOB",
+      entity: "Job",
+      entityId: validatedJobId,
+      metadata: { gateState: { requiredTotal: gate.requiredTotal, requiredPassing: gate.requiredPassing } },
+    });
+
     revalidatePath(`/install/${validatedJobId}`);
     revalidatePath("/install");
     revalidatePath("/ops");
@@ -126,19 +159,24 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
 
 /**
  * Ops verifies a submitted job and closes it.
- * Only admin users can verify jobs.
+ * Only admin/ops users can verify jobs.
  */
 export async function verifyJob(jobId: string): Promise<ActionResult> {
   try {
-    // Authorization check - only admins can verify
-    requireAdmin();
+    // Authorization check - only ops/admin can verify
+    await requireOpsOrAdmin();
 
     // Input validation
     const validatedJobId = validateCheckId(jobId);
 
-    // Fetch job
-    const job = await prisma.job.findUnique({
-      where: { id: validatedJobId },
+    const orgId = await getUserOrgId();
+
+    // Fetch job - scoped to organization
+    const job = await prisma.job.findFirst({
+      where: {
+        id: validatedJobId,
+        organizationId: orgId,
+      },
     });
 
     if (!job) {
@@ -160,6 +198,12 @@ export async function verifyJob(jobId: string): Promise<ActionResult> {
       },
     });
 
+    await logAudit({
+      action: "VERIFY_JOB",
+      entity: "Job",
+      entityId: validatedJobId,
+    });
+
     revalidatePath(`/ops/jobs/${validatedJobId}`);
     revalidatePath("/ops");
 
@@ -175,20 +219,25 @@ export async function verifyJob(jobId: string): Promise<ActionResult> {
 
 /**
  * Ops rejects a submitted job — this schedules a return visit (a Mehrfachanfahrt).
- * Only admin users can request rework.
+ * Only admin/ops users can request rework.
  */
 export async function requestRework(jobId: string, reason: string): Promise<ActionResult> {
   try {
-    // Authorization check - only admins can request rework
-    requireAdmin();
+    // Authorization check - only ops/admin can request rework
+    await requireOpsOrAdmin();
 
     // Input validation
     const validatedJobId = validateCheckId(jobId);
     const validatedReason = validateReason(reason);
 
-    // Fetch job
-    const job = await prisma.job.findUnique({
-      where: { id: validatedJobId },
+    const orgId = await getUserOrgId();
+
+    // Fetch job - scoped to organization
+    const job = await prisma.job.findFirst({
+      where: {
+        id: validatedJobId,
+        organizationId: orgId,
+      },
     });
 
     if (!job) {
@@ -217,6 +266,13 @@ export async function requestRework(jobId: string, reason: string): Promise<Acti
         },
       }),
     ]);
+
+    await logAudit({
+      action: "REQUEST_REWORK",
+      entity: "Job",
+      entityId: validatedJobId,
+      metadata: { reason: validatedReason },
+    });
 
     revalidatePath(`/ops/jobs/${validatedJobId}`);
     revalidatePath("/ops");

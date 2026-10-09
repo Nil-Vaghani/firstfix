@@ -1,100 +1,251 @@
-/**
- * Authorization and authentication utilities.
- * 
- * For now, this is a placeholder. A real implementation would check:
- * - Session tokens (from cookies or headers)
- * - User roles (admin, installer, ops)
- * - JWT claims or similar
- * 
- * TODO: Integrate with actual auth provider (e.g., Clerk, Auth0, NextAuth)
- */
-
+import { cookies } from "next/headers";
+import { prisma } from "./db";
+import { verifyPassword, hashPassword } from "./password";
 import { ForbiddenError, UnauthorizedError } from "./errors";
 
-/**
- * User role types.
- * - 'admin': Can verify and rework jobs (operations team)
- * - 'installer': Can update checks and submit jobs
- * - 'viewer': Read-only access (not yet used)
- */
-export type UserRole = "admin" | "installer" | "viewer";
+export type UserRole = "SUPER_ADMIN" | "ORG_ADMIN" | "OPS" | "INSTALLER" | "SUBCONTRACTOR_MANAGER" | "VIEWER";
 
-/**
- * User context extracted from request/session.
- */
-export interface User {
+export interface SessionUser {
   id: string;
+  email: string;
+  name: string | null;
   role: UserRole;
-  name?: string;
+  organizationId: string;
+  organizationSlug: string;
 }
 
-/**
- * Extract current user from request context.
- * 
- * Currently returns a mock admin user for development.
- * In production, this should check:
- * - Cookie-based sessions
- * - JWT in Authorization header
- * - Server session state
- * 
- * @returns User object with role information
- * @throws UnauthorizedError if no valid session found
- */
-export function getCurrentUser(): User {
-  // TODO: Replace with real auth check
-  // For now, return a mock admin (all operations allowed)
-  // This is intentional for demo purposes.
+export interface AuthSession {
+  user: SessionUser;
+  expiresAt: Date;
+}
 
-  // When integrating real auth:
-  // 1. Check for session cookie
-  // 2. Verify JWT or session token
-  // 3. Look up user from database
-  // 4. Return role and user info
+const SESSION_COOKIE_NAME = "firstfix_session";
+const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+const SESSION_MAX_AGE_REMEMBER = 60 * 60 * 24 * 365; // 1 year
+
+async function getSessionCookie(): Promise<string | undefined> {
+  const cookieStore = await cookies();
+  return cookieStore.get(SESSION_COOKIE_NAME)?.value;
+}
+
+export async function getSession(): Promise<AuthSession | null> {
+  const sessionToken = await getSessionCookie();
+  if (!sessionToken) return null;
+
+  const session = await prisma.session.findUnique({
+    where: { sessionToken },
+    include: {
+      user: {
+        include: {
+          organization: { select: { id: true, slug: true } },
+        },
+      },
+    },
+  });
+
+  if (!session) return null;
+  if (session.expires < new Date()) {
+    await prisma.session.delete({ where: { id: session.id } });
+    return null;
+  }
+  if (session.user.status !== "ACTIVE") return null;
 
   return {
-    id: "demo-admin-001",
-    role: "admin",
-    name: "Demo Admin",
+    user: {
+      id: session.user.id,
+      email: session.user.email,
+      name: session.user.name,
+      role: session.user.role as UserRole,
+      organizationId: session.user.organizationId,
+      organizationSlug: session.user.organization.slug,
+    },
+    expiresAt: session.expires,
   };
 }
 
-/**
- * Require admin role for an operation.
- * Use in server actions that modify critical data (verify, rework).
- * 
- * @throws ForbiddenError if user is not admin
- */
-export function requireAdmin(): User {
-  const user = getCurrentUser();
-  if (user.role !== "admin") {
-    throw new ForbiddenError("Only admin users can perform this action");
-  }
-  return user;
-}
-
-/**
- * Require installer or admin role.
- * Use in server actions for job submission and updates.
- * 
- * @throws ForbiddenError if user cannot perform installer actions
- */
-export function requireInstallerOrAdmin(): User {
-  const user = getCurrentUser();
-  if (user.role !== "installer" && user.role !== "admin") {
-    throw new ForbiddenError("Only installers and admins can perform this action");
-  }
-  return user;
-}
-
-/**
- * Require authenticated user (any role).
- * 
- * @throws UnauthorizedError if not authenticated
- */
-export function requireAuth(): User {
-  const user = getCurrentUser();
-  if (!user) {
+export async function requireAuth(): Promise<AuthSession> {
+  const session = await getSession();
+  if (!session) {
     throw new UnauthorizedError("You must be logged in");
   }
-  return user;
+  return session;
+}
+
+export async function requireRole(...allowedRoles: UserRole[]): Promise<AuthSession> {
+  const session = await requireAuth();
+  if (!allowedRoles.includes(session.user.role)) {
+    throw new ForbiddenError("Insufficient permissions");
+  }
+  return session;
+}
+
+export async function requireOrgAdminOrSuper(): Promise<AuthSession> {
+  return requireRole("ORG_ADMIN", "SUPER_ADMIN");
+}
+
+export async function requireOpsOrAdmin(): Promise<AuthSession> {
+  return requireRole("OPS", "ORG_ADMIN", "SUPER_ADMIN");
+}
+
+export async function requireInstallerOrAbove(): Promise<AuthSession> {
+  return requireRole("INSTALLER", "OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER");
+}
+
+export async function createSession(userId: string, rememberMe = false): Promise<string> {
+  const sessionToken = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + (rememberMe ? SESSION_MAX_AGE_REMEMBER : SESSION_MAX_AGE) * 1000);
+
+  await prisma.session.create({
+    data: {
+      sessionToken,
+      userId,
+      expires: expiresAt,
+    },
+  });
+
+  return sessionToken;
+}
+
+export async function deleteSession(sessionToken: string): Promise<void> {
+  await prisma.session.deleteMany({ where: { sessionToken } });
+}
+
+export async function deleteAllUserSessions(userId: string): Promise<void> {
+  await prisma.session.deleteMany({ where: { userId } });
+}
+
+export async function validateCredentials(email: string, password: string): Promise<SessionUser | null> {
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { organization: { select: { id: true, slug: true } } },
+  });
+
+  if (!user || !user.passwordHash) return null;
+  if (user.status !== "ACTIVE") return null;
+
+  const isValid = await verifyPassword(password, user.passwordHash);
+  if (!isValid) {
+    await handleFailedLogin(user.id);
+    return null;
+  }
+
+  if (user.failedLoginAttempts > 0 || user.lockedUntil) {
+    await resetFailedLoginAttempts(user.id);
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+  });
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role as UserRole,
+    organizationId: user.organizationId,
+    organizationSlug: user.organization.slug,
+  };
+}
+
+async function handleFailedLogin(userId: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return;
+
+  const attempts = user.failedLoginAttempts + 1;
+  const lockedUntil = attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null; // 15 min lockout
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      failedLoginAttempts: attempts,
+      lockedUntil,
+    },
+  });
+}
+
+async function resetFailedLoginAttempts(userId: string): Promise<void> {
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    },
+  });
+}
+
+export async function registerUser(data: {
+  email: string;
+  password: string;
+  name?: string;
+  organizationName: string;
+  organizationSlug: string;
+  role?: UserRole;
+}): Promise<SessionUser> {
+  const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
+  if (existingUser) {
+    throw new Error("Email already registered");
+  }
+
+  const existingOrg = await prisma.organization.findUnique({ where: { slug: data.organizationSlug } });
+  if (existingOrg) {
+    throw new Error("Organization slug already taken");
+  }
+
+  const passwordHash = await hashPassword(data.password);
+
+  const organization = await prisma.organization.create({
+    data: {
+      name: data.organizationName,
+      slug: data.organizationSlug,
+    },
+  });
+
+  const user = await prisma.user.create({
+    data: {
+      email: data.email,
+      passwordHash,
+      name: data.name,
+      role: data.role || "ORG_ADMIN",
+      organizationId: organization.id,
+      status: "ACTIVE",
+      emailVerified: new Date(),
+    },
+    include: { organization: { select: { id: true, slug: true } } },
+  });
+
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role as UserRole,
+    organizationId: user.organizationId,
+    organizationSlug: user.organization.slug,
+  };
+}
+
+export async function setSessionCookie(sessionToken: string, rememberMe = false): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: rememberMe ? SESSION_MAX_AGE_REMEMBER : SESSION_MAX_AGE,
+    path: "/",
+  });
+}
+
+export async function clearSessionCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(SESSION_COOKIE_NAME);
+}
+
+export function getSessionCookieOptions(rememberMe = false) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    maxAge: rememberMe ? SESSION_MAX_AGE_REMEMBER : SESSION_MAX_AGE,
+    path: "/",
+  };
 }

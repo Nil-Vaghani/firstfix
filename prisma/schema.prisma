@@ -12,50 +12,168 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model Subcontractor {
-  id          String @id @default(cuid())
+// ──────────────────────────────────────────────────────────────
+// AUTHENTICATION & MULTI-TENANCY
+// ──────────────────────────────────────────────────────────────
+
+model Organization {
+  id          String   @id @default(cuid())
   name        String
-  region      String
-  contactName String
-  jobs        Job[]
+  slug        String   @unique
+  domain      String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users           User[]
+  subcontractors  Subcontractor[]
+  buildings       Building[]
+  jobs            Job[]
+  auditLogs       AuditLog[]
+
+  @@index([slug])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  emailVerified  DateTime?
+  name           String?
+  passwordHash   String?
+  role           Role      @default(INSTALLER)
+  status         UserStatus @default(ACTIVE)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  lastLoginAt    DateTime?
+  failedLoginAttempts Int   @default(0)
+  lockedUntil    DateTime?
+
+  accounts       Account[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+
+  @@index([email])
+  @@index([organizationId])
+  @@index([role])
+}
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  OPS
+  INSTALLER
+  SUBCONTRACTOR_MANAGER
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  PENDING_VERIFICATION
+  LOCKED
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ──────────────────────────────────────────────────────────────
+// CORE BUSINESS MODELS (scoped to Organization)
+// ──────────────────────────────────────────────────────────────
+
+model Subcontractor {
+  id              String   @id @default(cuid())
+  name            String
+  region          String
+  contactName     String
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs            Job[]
+
+  @@index([organizationId])
+  @@index([name])
 }
 
 model Building {
-  id          String @id @default(cuid())
-  street      String
-  city        String
-  postalCode  String
-  units       Int
-  heatingType String // e.g. "Gasheizung (Bestand)" / "Wärmepumpe (neu)"
-  jobs        Job[]
+  id             String   @id @default(cuid())
+  street         String
+  city           String
+  postalCode     String
+  units          Int
+  heatingType    String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs           Job[]
+
+  @@index([organizationId])
+  @@index([city])
 }
 
 // A job is one field visit's worth of work at a building, done by a subcontractor.
 // status flow: ASSIGNED -> IN_PROGRESS -> SUBMITTED -> (VERIFIED | REWORK) -> CLOSED
 model Job {
-  id              String        @id @default(cuid())
-  jobNumber       String        @unique
-  type            String // SURVEY | INSTALL | COMMISSION
-  status          String        @default("ASSIGNED")
-  scheduledDate   DateTime
-  installerName   String
-  buildingId      String
-  building        Building      @relation(fields: [buildingId], references: [id])
-  subcontractorId String
-  subcontractor   Subcontractor @relation(fields: [subcontractorId], references: [id])
-  checks          CheckItem[]
-  visits          Visit[]
-  reworkReason    String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  submittedAt     DateTime?
-  closedAt        DateTime?
+  id                String        @id @default(cuid())
+  jobNumber         String        @unique
+  type              String        // SURVEY | INSTALL | COMMISSION
+  status            String        @default("ASSIGNED")
+  scheduledDate     DateTime
+  installerName     String
+  organizationId    String
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  buildingId        String
+  building          Building      @relation(fields: [buildingId], references: [id])
+  subcontractorId   String
+  subcontractor     Subcontractor @relation(fields: [subcontractorId], references: [id])
+  checks            CheckItem[]
+  visits            Visit[]
+  reworkReason      String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  submittedAt       DateTime?
+  closedAt          DateTime?
 
   // Indexes for common queries
   @@index([status])
   @@index([subcontractorId])
   @@index([buildingId])
   @@index([createdAt])
+  @@index([organizationId])
+  @@index([organizationId, status])
 }
 
 // A single verification requirement on a job. The installer must satisfy every
@@ -91,4 +209,28 @@ model Visit {
 
   @@index([jobId])
   @@index([date])
+}
+
+// ──────────────────────────────────────────────────────────────
+// AUDIT LOG
+// ──────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  organizationId String
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action        String
+  entity        String
+  entityId      String?
+  metadata      Json?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
 }

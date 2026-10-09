@@ -1,0 +1,219 @@
+// Temporary SQLite-compatible schema for local development
+// This file is used only for `prisma db push` with SQLite
+// The main schema.prisma uses PostgreSQL with enums for production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ──────────────────────────────────────────────────────────────
+// AUTHENTICATION & MULTI-TENANCY
+// ──────────────────────────────────────────────────────────────
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  domain      String?  @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users           User[]
+  subcontractors  Subcontractor[]
+  buildings       Building[]
+  jobs            Job[]
+  auditLogs       AuditLog[]
+
+  @@index([slug])
+}
+
+model User {
+  id                  String    @id @default(cuid())
+  email               String    @unique
+  emailVerified       DateTime?
+  name                String?
+  passwordHash        String?
+  role                String    @default("INSTALLER")
+  status              String    @default("ACTIVE")
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  lastLoginAt         DateTime?
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+
+  accounts       Account[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+
+  @@index([email])
+  @@index([organizationId])
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ──────────────────────────────────────────────────────────────
+// CORE BUSINESS MODELS (scoped to Organization)
+// ──────────────────────────────────────────────────────────────
+
+model Subcontractor {
+  id              String   @id @default(cuid())
+  name            String
+  region          String
+  contactName     String
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs            Job[]
+
+  @@index([organizationId])
+  @@index([name])
+}
+
+model Building {
+  id             String   @id @default(cuid())
+  street         String
+  city           String
+  postalCode     String
+  units          Int
+  heatingType    String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobs           Job[]
+
+  @@index([organizationId])
+  @@index([city])
+}
+
+// A job is one field visit's worth of work at a building, done by a subcontractor.
+// status flow: ASSIGNED -> IN_PROGRESS -> SUBMITTED -> (VERIFIED | REWORK) -> CLOSED
+model Job {
+  id                String        @id @default(cuid())
+  jobNumber         String        @unique
+  type              String        // SURVEY | INSTALL | COMMISSION
+  status            String        @default("ASSIGNED")
+  scheduledDate     DateTime
+  installerName     String
+  organizationId    String
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  buildingId        String
+  building          Building      @relation(fields: [buildingId], references: [id])
+  subcontractorId   String
+  subcontractor     Subcontractor @relation(fields: [subcontractorId], references: [id])
+  checks            CheckItem[]
+  visits            Visit[]
+  reworkReason      String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  submittedAt       DateTime?
+  closedAt          DateTime?
+
+  // Indexes for common queries
+  @@index([status])
+  @@index([subcontractorId])
+  @@index([buildingId])
+  @@index([createdAt])
+  @@index([organizationId])
+  @@index([organizationId, status])
+}
+
+// A single verification requirement on a job. The installer must satisfy every
+// required item before the job can be submitted. READING items are auto-validated
+// against an expected range, so a wrong measurement is caught on-site.
+model CheckItem {
+  id          String  @id @default(cuid())
+  jobId       String
+  job         Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  label       String // English label (ops view)
+  labelDe     String // German label (installer view)
+  type        String // PHOTO | READING | BOOLEAN
+  required    Boolean @default(true)
+  unit        String? // for READING, e.g. "bar", "°C"
+  expectedMin Float?
+  expectedMax Float?
+  valueText   String? // reading value or note entered by installer
+  photoData   String? // data URL placeholder in the demo
+  done        Boolean @default(false)
+  order       Int     @default(0)
+
+  @@index([jobId])
+}
+
+// Every time someone is dispatched to the building for this job. More than one
+// visit = a Mehrfachanfahrt (the costly thing PAUL Tech named in its FY2024 report).
+model Visit {
+  id     String   @id @default(cuid())
+  jobId  String
+  job    Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  date   DateTime @default(now())
+  reason String // "Erstanfahrt" | "Nacharbeit: ..."
+
+  @@index([jobId])
+  @@index([date])
+}
+
+// ──────────────────────────────────────────────────────────────
+// AUDIT LOG
+// ──────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  organizationId String
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action        String
+  entity        String
+  entityId      String?
+  metadata      Json?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

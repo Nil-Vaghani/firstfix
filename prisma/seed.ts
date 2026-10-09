@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { JobStatus, JobType, CheckType } from "../src/lib/enums";
+import { hashPassword } from "../src/lib/password";
 
 const prisma = new PrismaClient();
 
@@ -66,27 +67,80 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
 }
 
 async function main() {
-  // Clean slate
+  // Clean slate - delete in correct order (respecting foreign keys)
   await prisma.visit.deleteMany();
   await prisma.checkItem.deleteMany();
   await prisma.job.deleteMany();
   await prisma.building.deleteMany();
   await prisma.subcontractor.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.account.deleteMany();
+  await prisma.session.deleteMany();
+  await prisma.verificationToken.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.organization.deleteMany();
+
+  // Create demo organization
+  const org = await prisma.organization.create({
+    data: {
+      name: "FirstFix Demo",
+      slug: "demo",
+    },
+  });
+
+  // Create demo users
+  const passwordHash = await hashPassword("DemoPass123!");
+
+const _adminUser = await prisma.user.create({
+  data: {
+    email: "admin@demo.firstfix.app",
+    passwordHash,
+    name: "Demo Admin",
+    role: "ORG_ADMIN",
+    organizationId: org.id,
+    status: "ACTIVE",
+    emailVerified: new Date(),
+  },
+});
+
+const _opsUser = await prisma.user.create({
+  data: {
+    email: "ops@demo.firstfix.app",
+    passwordHash,
+    name: "Demo Ops",
+    role: "OPS",
+    organizationId: org.id,
+    status: "ACTIVE",
+    emailVerified: new Date(),
+  },
+});
+
+const _installerUser = await prisma.user.create({
+  data: {
+    email: "installer@demo.firstfix.app",
+    passwordHash,
+    name: "Demo Installer",
+    role: "INSTALLER",
+    organizationId: org.id,
+      status: "ACTIVE",
+      emailVerified: new Date(),
+    },
+  });
 
   const subs = await Promise.all([
-    prisma.subcontractor.create({ data: { name: "Wärmetechnik Brandt GmbH", region: "Rhein-Neckar", contactName: "Stefan Brandt" } }),
-    prisma.subcontractor.create({ data: { name: "HeizProfi Montage UG", region: "Berlin-Brandenburg", contactName: "Katrin Loose" } }),
-    prisma.subcontractor.create({ data: { name: "Klima & Sanitär Yilmaz", region: "Rhein-Neckar", contactName: "Mehmet Yilmaz" } }),
-    prisma.subcontractor.create({ data: { name: "Nordwärme Service GmbH", region: "Nürnberg", contactName: "Andrea Pohl" } }),
+    prisma.subcontractor.create({ data: { name: "Wärmetechnik Brandt GmbH", region: "Rhein-Neckar", contactName: "Stefan Brandt", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "HeizProfi Montage UG", region: "Berlin-Brandenburg", contactName: "Katrin Loose", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Klima & Sanitär Yilmaz", region: "Rhein-Neckar", contactName: "Mehmet Yilmaz", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Nordwärme Service GmbH", region: "Nürnberg", contactName: "Andrea Pohl", organizationId: org.id } }),
   ]);
 
   const blds = await Promise.all([
-    prisma.building.create({ data: { street: "Augustaanlage 32", city: "Mannheim", postalCode: "68165", units: 18, heatingType: "Gasheizung (Bestand)" } }),
-    prisma.building.create({ data: { street: "Seckenheimer Str. 110", city: "Mannheim", postalCode: "68165", units: 24, heatingType: "Gasheizung (Bestand)" } }),
-    prisma.building.create({ data: { street: "Rudower Chaussee 54", city: "Berlin", postalCode: "12489", units: 40, heatingType: "Ölheizung (Bestand)" } }),
-    prisma.building.create({ data: { street: "Karl-Marx-Allee 90", city: "Berlin", postalCode: "10243", units: 32, heatingType: "Fernwärme (Bestand)" } }),
-    prisma.building.create({ data: { street: "Thurn-und-Taxis-Str. 24", city: "Nürnberg", postalCode: "90411", units: 12, heatingType: "Gasheizung (Bestand)" } }),
-    prisma.building.create({ data: { street: "Käfertaler Str. 190", city: "Mannheim", postalCode: "68167", units: 28, heatingType: "Gasheizung (Bestand)" } }),
+    prisma.building.create({ data: { street: "Augustaanlage 32", city: "Mannheim", postalCode: "68165", units: 18, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "Seckenheimer Str. 110", city: "Mannheim", postalCode: "68165", units: 24, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "Rudower Chaussee 54", city: "Berlin", postalCode: "12489", units: 40, heatingType: "Ölheizung (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "Karl-Marx-Allee 90", city: "Berlin", postalCode: "10243", units: 32, heatingType: "Fernwärme (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "Thurn-und-Taxis-Str. 24", city: "Nürnberg", postalCode: "90411", units: 12, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "Käfertaler Str. 190", city: "Mannheim", postalCode: "68167", units: 28, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
   ]);
 
   const D = (s: string) => new Date(s);
@@ -116,6 +170,7 @@ async function main() {
         status: opts.status,
         scheduledDate: D(opts.scheduled),
         installerName: opts.installer,
+        organizationId: org.id,
         buildingId: b.id,
         subcontractorId: subs[opts.sub].id,
         reworkReason: opts.reworkReason ?? null,
@@ -152,6 +207,8 @@ async function main() {
   await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
 
   const counts = {
+    organizations: await prisma.organization.count(),
+    users: await prisma.user.count(),
     subcontractors: await prisma.subcontractor.count(),
     buildings: await prisma.building.count(),
     jobs: await prisma.job.count(),

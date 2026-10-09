@@ -71,7 +71,7 @@ export function successResult<T>(data: T): ActionResult<T> {
   return { success: true, data };
 }
 
-export function errorResult(error: AppError | Error): ActionResult {
+export function errorResult<T = never>(error: AppError | Error): ActionResult<T> {
   if (error instanceof AppError) {
     return {
       success: false,
