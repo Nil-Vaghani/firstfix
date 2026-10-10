@@ -1,4 +1,4 @@
-import NextAuth, { DefaultSession } from "next-auth";
+import NextAuth, { DefaultSession, type NextAuthConfig } from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/db";
@@ -23,10 +23,18 @@ declare module "next-auth" {
   }
 }
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
+// The JWT type extends `Record<string, unknown>`, so custom claims are read
+// back with explicit casts at the single place they are consumed below.
+
+export const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
   session: {
-    strategy: "database",
+    // Credentials sign-in is only supported with the JWT strategy: the
+    // database strategy throws `UnsupportedStrategy` on credentials login,
+    // which broke every authenticated page (e.g. /ops). Identity claims
+    // (id/role/organization) travel in the signed JWT via the callbacks
+    // below; server-side authorization still re-validates against the DB.
+    strategy: "jwt",
     maxAge: 60 * 60 * 24 * 30, // 30 days
   },
   pages: {
@@ -84,12 +92,24 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    async session({ session, user }) {
+    // First call after authorize(): persist the validated identity claims
+    // into the signed JWT. Only the non-sensitive claims needed for RBAC
+    // and tenancy travel here — never password hashes or secrets.
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+        token.role = user.role;
+        token.organizationId = user.organizationId;
+        token.organizationSlug = user.organizationSlug;
+      }
+      return token;
+    },
+    async session({ session, token }) {
       if (session.user) {
-        session.user.id = user.id;
-        session.user.role = user.role;
-        session.user.organizationId = user.organizationId;
-        session.user.organizationSlug = user.organizationSlug;
+        session.user.id = token.id as string;
+        session.user.role = token.role as string;
+        session.user.organizationId = token.organizationId as string;
+        session.user.organizationSlug = token.organizationSlug as string;
       }
       return session;
     },
@@ -103,4 +123,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
   debug: process.env.NODE_ENV === "development",
-});
+};
+
+export const { handlers, signIn, signOut, auth } = NextAuth(authConfig);
