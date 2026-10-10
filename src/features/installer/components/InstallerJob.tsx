@@ -96,11 +96,14 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
+      {/* Sidebar: transparent on mobile (children keep single-column order
+          via flex `order`), a sticky aside on desktop. */}
+      <div className="contents min-w-0 lg:col-start-2 lg:row-start-1 lg:block lg:space-y-4 lg:self-start lg:sticky lg:top-4">
       {!locked && (
         <Card
           padding="sm"
-          className={gate.canSubmit ? "border-emerald-300 bg-emerald-50/60" : "border-amber-300 bg-amber-50/60"}
+          className={`order-1 ${gate.canSubmit ? "border-emerald-300 bg-emerald-50/60" : "border-amber-300 bg-amber-50/60"}`}
         >
           {gate.blocking.length > 0 ? (
             <div>
@@ -131,7 +134,43 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
         </Card>
       )}
 
-      <ul className="space-y-3">
+      {!locked && (
+        <Card className="sticky bottom-3 order-3 lg:static">
+          <div className="mb-2 flex items-center justify-between text-sm">
+            <span className="text-slate-600">{deInstaller.checksDone}</span>
+            <span className={gate.canSubmit ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
+              {gate.requiredPassing}/{gate.requiredTotal}
+            </span>
+          </div>
+          <div
+            className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100"
+            role="progressbar"
+            aria-label={deInstaller.checksDone}
+            aria-valuemin={0}
+            aria-valuemax={gate.requiredTotal}
+            aria-valuenow={gate.requiredPassing}
+          >
+            <div className={`h-full ${gate.canSubmit ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${pct}%` }} />
+          </div>
+          <Button
+            size="field"
+            className="w-full"
+            disabled={!gate.canSubmit || pending}
+            onClick={onSubmit}
+          >
+            {pending ? "Wird gesendet …" : gate.canSubmit ? "Auftrag abschließen & abschicken" : formatStillOpen(gate.blocking.length)}
+          </Button>
+          {submitMsg && <p role="alert" className="mt-2 text-center text-sm text-rose-700">{submitMsg}</p>}
+          {!gate.canSubmit && (
+            <p className="mt-2 text-center text-xs text-slate-500">
+              {deInstaller.submitHint}
+            </p>
+          )}
+        </Card>
+      )}
+      </div>
+
+      <ul className="order-2 min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
         {checks.map((c) => {
           const pass = checkPasses(c);
           const hint = checkHintDe(c);
@@ -145,7 +184,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
               key={c.id}
               id={`check-${c.id}`}
               tabIndex={-1}
-              className={`scroll-mt-24 rounded-xl border bg-white p-4 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${pass ? "border-emerald-200" : "border-slate-200"}`}
+              className={`scroll-mt-24 scroll-mb-36 rounded-xl border bg-white p-4 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${pass ? "border-emerald-200" : "border-slate-200"}`}
             >
               {c.type === CheckType.BOOLEAN ? (
                 <div className="flex items-start justify-end">{statusNode}</div>
@@ -194,41 +233,6 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
           );
         })}
       </ul>
-
-      {!locked && (
-        <Card className="sticky bottom-3">
-          <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="text-slate-600">{deInstaller.checksDone}</span>
-            <span className={gate.canSubmit ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
-              {gate.requiredPassing}/{gate.requiredTotal}
-            </span>
-          </div>
-          <div
-            className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100"
-            role="progressbar"
-            aria-label={deInstaller.checksDone}
-            aria-valuemin={0}
-            aria-valuemax={gate.requiredTotal}
-            aria-valuenow={gate.requiredPassing}
-          >
-            <div className={`h-full ${gate.canSubmit ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${pct}%` }} />
-          </div>
-          <Button
-            size="field"
-            className="w-full"
-            disabled={!gate.canSubmit || pending}
-            onClick={onSubmit}
-          >
-            {pending ? "Wird gesendet …" : gate.canSubmit ? "Auftrag abschließen & abschicken" : formatStillOpen(gate.blocking.length)}
-          </Button>
-          {submitMsg && <p role="alert" className="mt-2 text-center text-sm text-rose-700">{submitMsg}</p>}
-          {!gate.canSubmit && (
-            <p className="mt-2 text-center text-xs text-slate-500">
-              {deInstaller.submitHint}
-            </p>
-          )}
-        </Card>
-      )}
     </div>
   );
 }

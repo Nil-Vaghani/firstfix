@@ -45,7 +45,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
   const storageAvailable = isR2Configured();
 
   return (
-    <div className="mx-auto w-full max-w-md space-y-4 md:max-w-2xl" lang="de">
+    <div className="mx-auto w-full max-w-md space-y-4 md:max-w-2xl lg:max-w-5xl" lang="de">
       <Link href="/install" className="inline-flex min-h-11 items-center rounded text-sm text-slate-500 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">← {deActions.allJobs}</Link>
 
       <Card>
