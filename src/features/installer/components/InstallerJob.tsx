@@ -135,7 +135,10 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
       )}
 
       {!locked && (
-        <Card className="sticky bottom-3 order-3 lg:static">
+        // Normal flow below lg: a sticky-bottom panel here would float over
+        // the checks while scrolling (its in-flow position is at the end of
+        // the form). On lg the aside itself is sticky, so this stays static.
+        <Card className="order-3">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="text-slate-600">{deInstaller.checksDone}</span>
             <span className={gate.canSubmit ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
