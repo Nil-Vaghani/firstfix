@@ -124,6 +124,67 @@ NEXTAUTH_URL=https://your-domain.vercel.app (Production, Preview)
 NEXT_PUBLIC_APP_URL=https://your-domain.vercel.app (Production, Preview)
 ```
 
+## 5b. Vercel Preview Deployment (Non-Production)
+
+Preview deployments verify migrations, R2, auth, and cron WITHOUT touching
+production. Do not promote to production until the readiness report recommends it.
+
+### Preview prerequisites (Vercel Dashboard → Project → Settings)
+
+1. **Separate Neon Preview database**: in the Neon Console create a dedicated
+   branch (e.g. `preview`) and use its pooled URL for Preview `DATABASE_URL`
+   and its direct URL for Preview `DIRECT_DATABASE_URL`. Never reuse the
+   production branch credentials. Verify the target before migrating:
+   `SELECT current_database(), inet_server_addr();` must NOT match production.
+2. **R2 test bucket**: create `firstfix-photos-test` (or equivalent) with its
+   own API token. Set Preview `R2_BUCKET_NAME` to the test bucket. Never reuse
+   production R2 credentials in Preview or integration tests.
+3. **Auth**: set Preview `NEXTAUTH_SECRET` (fresh `openssl rand -base64 32`;
+   Auth.js v5 also honours `AUTH_SECRET`) and `NEXTAUTH_URL` /
+   `NEXT_PUBLIC_APP_URL` to the Preview URL
+   (e.g. `https://firstfix-git-<branch>-<team>.vercel.app`).
+4. **Cron secret**: set Preview `VERCEL_CRON_SECRET` (`openssl rand -hex 32`).
+   `CRON_SECRET` is accepted as a fallback alias. Vercel Cron sends
+   `Authorization: Bearer <secret>` automatically; the route also accepts
+   `x-vercel-cron-secret`. Without a configured secret the route returns 503;
+   wrong/missing credentials return 401. Never pass the secret as a query param.
+5. **Email**: leave `RESEND_API_KEY` unset in Preview (password-reset delivery
+   is skipped with a warning) or use a sandbox sender. Do not send real mail
+   from Preview.
+6. **Cron schedule**: `vercel.json` schedules `GET /api/internal/cleanup` as
+   `0 2 * * *` (daily 02:00 UTC), valid on all Vercel plans including Hobby.
+   Sub-24h schedules require Pro — keep the daily default on Hobby.
+
+### Preview migration + verification procedure
+
+```bash
+# 1. Confirm the target is the Preview/disposable database (metadata only,
+#    never print connection strings):
+#    SELECT current_database(), inet_server_addr();
+# 2. Apply pending migrations with the documented workflow (never db push):
+npm run db:migrate:deploy
+# 3. Confirm:
+npm run db:migrate:status   # expect "Database schema is up to date!"
+npx prisma validate
+# 4. Live R2 check against the TEST bucket only:
+R2_ACCOUNT_ID=... R2_TEST_ACCESS_KEY_ID=... R2_TEST_SECRET_ACCESS_KEY=... \
+R2_TEST_BUCKET_NAME=firstfix-photos-test npx tsx scripts/r2-live-verify.ts
+# 5. Health + smoke tests:
+curl https://<preview-url>/api/health   # expect {"status":"healthy",...}
+#    /login, /ops, /install, photo upload → confirm → view, cron route 401/200
+```
+
+### Rollback and troubleshooting (Preview)
+
+- **Bad deploy**: Vercel Dashboard → Deployments → previous Preview deployment → Promote/Redeploy.
+- **Bad migration**: create a new Neon branch from the pre-migration point in
+  time, point Preview `DATABASE_URL` at it, redeploy. Never edit applied
+  migrations; add a follow-up migration instead.
+- **Cron 401/503**: 503 = secret not configured in Preview env; 401 = wrong or
+  missing `Authorization: Bearer` / `x-vercel-cron-secret` header.
+- **R2 503 from photo routes**: R2 env vars missing in Preview — set the TEST
+  bucket vars, redeploy, retry.
+
 ## 6. Connection Pooling (Neon PgBouncer)
 
 Neon provides built-in connection pooling via PgBouncer:
