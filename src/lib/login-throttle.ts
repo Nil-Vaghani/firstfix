@@ -42,8 +42,8 @@ export function hashAccountId(email: string): string {
   return createHash("sha256").update(normalizeAccountId(email)).digest("hex");
 }
 
-function windowStartFor(now: number, windowMs: number): number {
-  return Math.floor(now / windowMs) * windowMs;
+function windowStartFor(now: number, windowMs: number): bigint {
+  return BigInt(Math.floor(now / windowMs) * windowMs);
 }
 
 function toDenied(result: RateLimitResult): LoginThrottleVerdict {

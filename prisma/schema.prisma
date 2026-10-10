@@ -24,7 +24,9 @@ model RateLimitCounter {
   // Unique so concurrent increments serialize via atomic upsert.
   key         String    @unique // e.g. "login:192.168.1.1:1700000000000"
   count       Int       @default(0)
-  windowStart Int       // unix ms epoch start of window
+  // Unix-ms epoch start of window (~1.8e12). Must be BigInt: millisecond
+  // timestamps overflow PostgreSQL INTEGER (max 2147483647).
+  windowStart BigInt
   updatedAt   DateTime  @updatedAt
 
   @@index([windowStart])

@@ -70,8 +70,10 @@ export function getClientIpFromHeaders(headers: Headers): string {
  * This enables cross-instance rate limiting via a shared PostgreSQL store.
  * `key` has a UNIQUE constraint so concurrent increments are serialized
  * by the database (see checkRateLimit).
+ * windowStart is a bigint of unix-ms digits; template rendering emits the
+ * same decimal digits as before, so key format is unchanged.
  */
-function rateLimitKey(endpoint: string, ip: string, windowStart: number): string {
+function rateLimitKey(endpoint: string, ip: string, windowStart: bigint): string {
   return `${endpoint}:${ip}:${windowStart}`;
 }
 
@@ -89,7 +91,7 @@ function isUniqueViolation(error: unknown): boolean {
  * Best-effort: callers must not fail the request if pruning fails.
  */
 export async function pruneRateLimitCounters(): Promise<number> {
-  const cutoff = Date.now() - COUNTER_RETENTION_MS;
+  const cutoff = BigInt(Date.now() - COUNTER_RETENTION_MS);
   const result = await prisma.rateLimitCounter.deleteMany({
     where: { windowStart: { lt: cutoff } },
   });
@@ -112,11 +114,13 @@ export async function pruneRateLimitCounters(): Promise<number> {
  */
 export async function checkRateLimitWithKey(
   key: string,
-  windowStart: number,
+  windowStart: bigint,
   limit: number,
   windowMs: number = WINDOW_MS
 ): Promise<RateLimitResult> {
-  const resetAt = windowStart + windowMs;
+  // resetAt stays a plain number for the public result (headers/JSON):
+  // unix-ms is exactly representable as a double far beyond 2^53 limits.
+  const resetAt = Number(windowStart + BigInt(windowMs));
 
   try {
     let record: { count: number };
@@ -179,7 +183,7 @@ export async function checkRateLimit(
   const limit = customMax ?? getDefaultMaxRequests();
   const ip = getClientIp(request);
   const now = Date.now();
-  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const windowStart = BigInt(Math.floor(now / windowMs) * windowMs);
   const key = rateLimitKey(endpoint, ip, windowStart);
   return checkRateLimitWithKey(key, windowStart, limit, windowMs);
 }
