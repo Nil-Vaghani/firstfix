@@ -4,11 +4,13 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
+import { resolveCallbackUrl } from "@/lib/safe-redirect";
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  // Sanitized: only same-origin absolute paths (open-redirect hardening).
+  const callbackUrl = resolveCallbackUrl(searchParams.get("callbackUrl"));
   const error = searchParams.get("error");
   const reset = searchParams.get("reset");
 
