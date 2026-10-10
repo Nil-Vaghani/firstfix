@@ -135,10 +135,11 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
       )}
 
       {!locked && (
-        // Normal flow below lg: a sticky-bottom panel here would float over
-        // the checks while scrolling (its in-flow position is at the end of
-        // the form). On lg the aside itself is sticky, so this stays static.
-        <Card className="order-3">
+        // Normal flow below lg: this panel must never float over the checks
+        // while scrolling (its in-flow position is after all checks). The
+        // explicit `static` below lg guards against any sticky-bottom
+        // regression; on lg the aside itself is sticky, so this stays static.
+        <Card className="order-3 static">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span className="text-slate-600">{deInstaller.checksDone}</span>
             <span className={gate.canSubmit ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
@@ -187,7 +188,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
               key={c.id}
               id={`check-${c.id}`}
               tabIndex={-1}
-              className={`scroll-mt-24 scroll-mb-36 rounded-xl border bg-white p-4 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${pass ? "border-emerald-200" : "border-slate-200"}`}
+              className={`scroll-mt-24 scroll-mb-6 rounded-xl border bg-white p-4 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${pass ? "border-emerald-200" : "border-slate-200"}`}
             >
               {c.type === CheckType.BOOLEAN ? (
                 <div className="flex items-start justify-end">{statusNode}</div>
