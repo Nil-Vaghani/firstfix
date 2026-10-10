@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
           // - 'unsafe-inline' only for Tailwind CSS
           {
             key: "Content-Security-Policy",
+            // Collapse interior whitespace: HTTP header values must be a
+            // single line (a bare `.trim()` leaves newlines, which makes Node
+            // reject every response with ERR_INVALID_CHAR).
             value: `
               default-src 'self';
               script-src 'self' 'unsafe-inline' https://js.stripe.com;
@@ -23,7 +26,9 @@ const nextConfig: NextConfig = {
               frame-ancestors 'none';
               base-uri 'self';
               form-action 'self';
-            `.trim(),
+            `
+              .replace(/\s+/g, " ")
+              .trim(),
           },
           // HTTP Strict Transport Security
           {
