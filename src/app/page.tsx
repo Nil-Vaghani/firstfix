@@ -4,7 +4,7 @@ export default function Home() {
   return (
     <div className="space-y-10">
       <section className="rounded-2xl border border-slate-200 bg-white p-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-600">
+        <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">
           Contractor quality management for heat-pump rollouts
         </p>
         <h1 className="mt-2 max-w-3xl text-3xl font-bold leading-tight text-slate-900 sm:text-4xl">
@@ -20,13 +20,13 @@ export default function Home() {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href="/ops"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex min-h-11 items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
           >
             Open the ops dashboard &rarr;
           </Link>
           <Link
             href="/install"
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
           >
             Try the installer app
           </Link>

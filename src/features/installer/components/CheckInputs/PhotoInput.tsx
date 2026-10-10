@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { csrfHeaders } from "@/lib/csrf-client";
+import { deActions, dePhoto } from "@/lib/de";
+import { Button } from "@/components/ui/Button";
 
 interface PhotoInputProps {
   photoId: string | null;
@@ -9,20 +11,23 @@ interface PhotoInputProps {
   photoViewUrl: string | null;
   disabled: boolean;
   checkId: string;
+  /**
+   * False when the photo-storage backend (R2) is not configured.
+   * Uploads cannot succeed, so capture/file actions are hidden and an
+   * honest German explanation is shown instead. The check stays failing
+   * in the verification gate — nothing is faked.
+   */
+  storageAvailable: boolean;
   onChange: (data: { photoId?: string | null; photoStatus?: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null; photoViewUrl?: string | null }) => void;
 }
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
-
-export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, checkId, onChange }: PhotoInputProps) {
+export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, checkId, storageAvailable, onChange }: PhotoInputProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraRef = useRef<{ stream: MediaStream | null }>({ stream: null });
   const [showCameraPreview, setShowCameraPreview] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pendingPhotoId, setPendingPhotoId] = useState<string | null>(null);
 
@@ -35,7 +40,16 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     };
   }, []);
 
+  const cameraSupported =
+    typeof navigator !== "undefined" &&
+    !!navigator.mediaDevices?.getUserMedia;
+
   const startCamera = async () => {
+    setError(null);
+    if (!cameraSupported) {
+      setError(dePhoto.cameraUnsupported);
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
@@ -47,7 +61,14 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       }
     } catch (err) {
       console.error("Camera access denied:", err);
-      alert("Kamerazugriff nicht möglich. Bitte Datei auswählen.");
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotFoundError" || name === "OverconstrainedError") {
+        setError(dePhoto.cameraNotFound);
+      } else {
+        // NotAllowedError, AbortError (user cancelled), SecurityError and
+        // anything else: permission-gated, file remains the alternative.
+        setError(dePhoto.cameraDenied);
+      }
     }
   };
 
@@ -64,7 +85,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
         if (blob) {
           await uploadPhoto(blob, "photo.jpg");
         } else {
-          setError("Failed to capture photo");
+          setError(dePhoto.captureFailed);
         }
       }
     }
@@ -94,7 +115,6 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   const uploadPhoto = async (file: File | Blob, filename: string) => {
     setError(null);
     setUploading(true);
-    setUploadProgress(0);
 
     try {
       // 1. Request upload authorization (CSRF-protected session mutation)
@@ -112,13 +132,17 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       const authData = await authResponse.json();
 
       if (!authResponse.ok) {
-        throw new Error(authData.error || "Failed to authorize upload");
+        if (authResponse.status === 503) {
+          throw new Error(dePhoto.storageFailed);
+        }
+        console.error("Upload authorize failed:", authData.error);
+        throw new Error(dePhoto.authorizeFailed);
       }
 
-      const { uploadUrl, objectKey, photoId, expiresAt } = authData;
+      const { uploadUrl, photoId } = authData;
       setPendingPhotoId(photoId);
 
-      // 2. Upload directly to R2 via presigned URL
+      // 2. Upload directly to storage via presigned URL
       const uploadResponse = await fetch(uploadUrl, {
         method: "PUT",
         body: file,
@@ -128,10 +152,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       });
 
       if (!uploadResponse.ok) {
-        throw new Error("Upload to storage failed");
+        console.error("Storage upload failed:", uploadResponse.status);
+        throw new Error(dePhoto.uploadFailed);
       }
-
-      setUploadProgress(100);
 
       // 3. Confirm upload (CSRF-protected session mutation)
       const confirmResponse = await fetch("/api/photos/confirm", {
@@ -143,27 +166,38 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       const confirmData = await confirmResponse.json();
 
       if (!confirmResponse.ok) {
-        throw new Error(confirmData.error || "Failed to confirm upload");
+        console.error("Upload confirm failed:", confirmData.error);
+        throw new Error(dePhoto.confirmFailed);
       }
 
-      // 4. Fetch view URL
-      const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
-      const viewData = await viewResponse.json();
-
-      if (!viewResponse.ok) {
-        throw new Error("Failed to get view URL");
+      // 4. Fetch view URL (best effort: a missing preview must not undo
+      // a confirmed photo — the gate only cares about CONFIRMED status)
+      let viewUrl: string | null = null;
+      try {
+        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
+        const viewData = await viewResponse.json();
+        if (viewResponse.ok) {
+          viewUrl = viewData.viewUrl;
+        } else {
+          console.error("Photo view URL failed:", viewData.error);
+        }
+      } catch (viewErr) {
+        console.error("Photo view URL failed:", viewErr);
       }
 
       // Notify parent of successful upload
       onChange({
         photoId: confirmData.photoId,
         photoStatus: "CONFIRMED",
-        photoViewUrl: viewData.viewUrl,
+        photoViewUrl: viewUrl,
       });
 
       setPendingPhotoId(null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Upload failed";
+      const message = err instanceof Error ? err.message : dePhoto.uploadFailed;
+      if (!(err instanceof Error && (err.message === dePhoto.storageFailed || err.message === dePhoto.authorizeFailed || err.message === dePhoto.uploadFailed || err.message === dePhoto.confirmFailed))) {
+        console.error("Photo upload failed:", err);
+      }
       setError(message);
       // Clean up pending photo if it was created
       if (pendingPhotoId) {
@@ -174,7 +208,6 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       }
     } finally {
       setUploading(false);
-      setUploadProgress(0);
     }
   };
 
@@ -189,19 +222,15 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to delete photo");
+        console.error("Photo delete failed:", data.error);
+        throw new Error(dePhoto.deleteFailed);
       }
 
       onChange({ photoId: null, photoStatus: null, photoViewUrl: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete photo");
+      console.error("Photo delete failed:", err);
+      setError(err instanceof Error ? err.message : dePhoto.deleteFailed);
     }
-  };
-
-  const getViewUrl = () => {
-    // For demo placeholder photos
-    if (photoViewUrl) return photoViewUrl;
-    return null;
   };
 
   const isPending = photoStatus === "PENDING" || photoStatus === "UPLOADED";
@@ -210,48 +239,62 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
 
   // Display existing photo
   if (isConfirmed) {
-    const viewUrl = getViewUrl();
     return (
       <div className="space-y-2">
         <div className="relative aspect-square max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
-          {viewUrl ? (
+          {photoViewUrl ? (
             <img
-              src={viewUrl}
-              alt="Uploaded photo"
+              src={photoViewUrl}
+              alt={dePhoto.confirmedAlt}
               className="h-full w-full object-cover"
             />
           ) : (
-            <div className="h-full w-full flex items-center justify-center text-slate-400">
-              Photo confirmed
+            <div className="flex h-full w-full items-center justify-center p-4 text-center text-sm text-slate-500">
+              {dePhoto.confirmedNoPreview}
             </div>
           )}
         </div>
-        <button
+        <Button
+          variant="secondary"
+          size="field"
           onClick={removePhoto}
           disabled={disabled || uploading}
-          className="rounded bg-red-600 px-3 py-1 text-sm font-medium text-white hover:bg-red-700 disabled:bg-slate-300"
         >
-          Foto entfernen
-        </button>
-        {error && <p className="text-xs text-red-600">{error}</p>}
+          {deActions.removePhoto}
+        </Button>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     );
   }
 
-  // Show upload progress for pending uploads
+  // Honest storage-disabled state: uploads cannot succeed, so capture and
+  // file actions are hidden instead of failing with a raw exception.
+  // Applies to missing, pending and failed photos alike — the check
+  // remains failing in the verification gate either way.
+  if (!storageAvailable) {
+    return (
+      <div className="space-y-2">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-semibold text-amber-900">{dePhoto.storageDisabledTitle}</p>
+          <p className="mt-1 text-sm text-amber-800">{dePhoto.storageDisabledBody}</p>
+        </div>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      </div>
+    );
+  }
+
+  // Show indeterminate progress for pending uploads (no fabricated %)
   if (isPending) {
     return (
       <div className="space-y-2">
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-amber-800">Hochladen...</span>
-            <span className="text-amber-700">{uploadProgress}%</span>
+          <p className="text-sm font-medium text-amber-800">{dePhoto.uploading}</p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-amber-100" aria-hidden="true">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-amber-500" />
           </div>
-          <div className="mt-2 h-2 bg-amber-100 rounded-full overflow-hidden">
-            <div className="h-full bg-amber-500 transition-all" style={{ width: `${uploadProgress}%` }} />
-          </div>
+          <p className="mt-2 text-xs text-amber-800">{dePhoto.uploadStalled}</p>
         </div>
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     );
   }
@@ -260,16 +303,17 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (hasError) {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-          Upload fehlgeschlagen: {error}
+        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+          {dePhoto.failedPrefix}: {error}
         </div>
-        <button
+        <Button
+          variant="secondary"
+          size="field"
           onClick={() => onChange({ photoId: null, photoStatus: null, photoViewUrl: null })}
           disabled={disabled}
-          className="rounded bg-slate-600 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
         >
-          Zurücksetzen
-        </button>
+          {deActions.retry}
+        </Button>
       </div>
     );
   }
@@ -277,48 +321,59 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   // No photo yet - show upload options
   return (
     <div className="space-y-2">
+      <p className="text-xs text-slate-500">{dePhoto.cameraHint}</p>
       {showCameraPreview ? (
         <div className="space-y-2">
           <video
             ref={videoRef}
             autoPlay
             playsInline
+            aria-label="Kamera-Vorschau"
             className="aspect-square w-full rounded-lg border border-slate-300 bg-black"
           />
           <canvas ref={canvasRef} className="hidden" />
           <div className="flex gap-2">
-            <button
+            <Button
+              size="field"
+              className="flex-1"
               onClick={capturePhoto}
               disabled={disabled || uploading}
-              className="flex-1 rounded bg-green-600 px-3 py-1 font-medium text-white hover:bg-green-700 disabled:bg-slate-300"
             >
-              Foto machen
-            </button>
-            <button
+              {deActions.takePhoto}
+            </Button>
+            <Button
+              variant="secondary"
+              size="field"
+              className="flex-1"
               onClick={stopCamera}
               disabled={disabled}
-              className="flex-1 rounded bg-slate-600 px-3 py-1 font-medium text-white hover:bg-slate-700"
             >
-              Abbrechen
-            </button>
+              {deActions.cancel}
+            </Button>
           </div>
         </div>
       ) : (
         <div className="flex gap-2">
-          <button
-            onClick={startCamera}
-            disabled={disabled || uploading}
-            className="flex-1 rounded bg-blue-600 px-3 py-1 font-medium text-white hover:bg-blue-700 disabled:bg-slate-300"
-          >
-            📷 Kamera
-          </button>
-          <button
+          {cameraSupported && (
+            <Button
+              size="field"
+              className="flex-1"
+              onClick={startCamera}
+              disabled={disabled || uploading}
+            >
+              Kamera
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="field"
+            className="flex-1"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || uploading}
-            className="flex-1 rounded bg-slate-600 px-3 py-1 font-medium text-white hover:bg-slate-700 disabled:bg-slate-300"
+            aria-label="Bilddatei wählen"
           >
-            📁 Datei
-          </button>
+            {deActions.chooseFile}
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -326,11 +381,13 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
             onChange={handleFileUpload}
             className="hidden"
             disabled={disabled || uploading}
+            tabIndex={-1}
+            aria-hidden="true"
           />
         </div>
       )}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
     </div>
   );
 }

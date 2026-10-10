@@ -1,15 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { verifyJob, requestRework } from "@/app/actions";
 import { ensureCsrfToken } from "@/lib/csrf-client";
+import { Button } from "@/components/ui/Button";
 
 export function OpsJobActions({ jobId, status }: { jobId: string; status: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [reason, setReason] = useState("");
   const [showRework, setShowRework] = useState(false);
+  const reasonId = useId();
 
   if (status !== "SUBMITTED") {
     return (
@@ -22,39 +24,42 @@ export function OpsJobActions({ jobId, status }: { jobId: string; status: string
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <button
-          disabled={pending}
+        <Button
+          loading={pending}
           onClick={() => start(async () => { const t = await ensureCsrfToken(); if (t) { await verifyJob(jobId, t); } router.refresh(); })}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
         >
           ✓ Verify &amp; close
-        </button>
-        <button
-          disabled={pending}
+        </Button>
+        <Button
+          variant="secondary"
+          loading={pending}
           onClick={() => setShowRework((v) => !v)}
-          className="rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+          aria-expanded={showRework}
         >
           ✗ Request rework
-        </button>
+        </Button>
       </div>
 
       {showRework && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 p-3">
-          <label className="text-xs font-medium text-rose-800">Reason (sent to subcontractor — schedules a return visit)</label>
+          <label htmlFor={reasonId} className="text-xs font-medium text-rose-800">Reason (sent to subcontractor — schedules a return visit)</label>
           <textarea
+            id={reasonId}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={2}
-            placeholder="z. B. Vorlauftemperatur außerhalb des Sollbereichs"
-            className="mt-1 w-full rounded-md border border-rose-300 bg-white p-2 text-sm"
+            placeholder="e.g. supply temperature outside the target range"
+            className="mt-1 w-full rounded-md border border-rose-300 bg-white p-2 text-sm focus:border-rose-500 focus:ring-2 focus:ring-rose-200 focus:outline-none"
           />
-          <button
-            disabled={pending || !reason.trim()}
+          <Button
+            variant="danger"
+            loading={pending}
+            disabled={!reason.trim()}
             onClick={() => start(async () => { const t = await ensureCsrfToken(); if (t) { await requestRework(jobId, reason.trim(), t); } router.refresh(); })}
-            className="mt-2 rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+            className="mt-2"
           >
             Confirm rework &amp; schedule return visit
-          </button>
+          </Button>
         </div>
       )}
     </div>

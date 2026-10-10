@@ -4,8 +4,17 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCheck, submitJob } from "@/app/actions";
 import { ensureCsrfToken } from "@/lib/csrf-client";
-import { gateState, checkPasses, checkProblem, type CheckLike, PhotoStatus } from "@/lib/domain";
+import { gateState, checkPasses, type CheckLike, PhotoStatus } from "@/lib/domain";
 import { CheckType } from "@/lib/enums";
+import {
+  checkHintDe,
+  deInstaller,
+  formatStillOpen,
+  submitErrorDe,
+  CSRF_ERROR_DE,
+} from "@/lib/de";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { ReadingInput } from "./CheckInputs/ReadingInput";
 import { PhotoInput } from "./CheckInputs/PhotoInput";
 import { BooleanInput } from "./CheckInputs/BooleanInput";
@@ -14,15 +23,18 @@ type Props = {
   jobId: string;
   initialChecks: CheckLike[];
   locked: boolean;
+  /** False when photo storage (R2) is unavailable: photo uploads are hidden. */
+  storageAvailable: boolean;
 };
 
-export function InstallerJob({ jobId, initialChecks, locked }: Props) {
+export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }: Props) {
   const router = useRouter();
   const [checks, setChecks] = useState<CheckLike[]>(initialChecks);
   const [pending, start] = useTransition();
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
 
   const gate = gateState(checks);
+  const pct = gate.requiredTotal ? (gate.requiredPassing / gate.requiredTotal) * 100 : 0;
 
   function patchLocal(id: string, patch: Partial<CheckLike>) {
     setChecks((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -58,37 +70,94 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
     start(async () => {
       const csrfToken = await ensureCsrfToken();
       if (!csrfToken) {
-        setSubmitMsg("Could not verify request. Please reload and retry.");
+        setSubmitMsg(CSRF_ERROR_DE);
         return;
       }
       const res = await submitJob(jobId, csrfToken);
       if (res.success) {
         router.refresh();
       } else {
-        setSubmitMsg(res.message ?? "Submission blocked.");
+        // Raw server message stays in the console; the UI shows German copy.
+        console.error("Job submission blocked:", res.message);
+        setSubmitMsg(submitErrorDe());
       }
     });
   }
 
+  function scrollToCheck(id: string) {
+    const el = document.getElementById(`check-${id}`);
+    if (el) {
+      const reduceMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <ul className="space-y-2">
+      {!locked && (
+        <Card
+          padding="sm"
+          className={gate.canSubmit ? "border-emerald-300 bg-emerald-50/60" : "border-amber-300 bg-amber-50/60"}
+        >
+          {gate.blocking.length > 0 ? (
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800">
+                {deInstaller.openBlockersTitle} ({gate.blocking.length})
+              </h2>
+              <ul className="mt-2 space-y-1.5">
+                {gate.blocking.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => scrollToCheck(c.id)}
+                      className="flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-left text-sm hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
+                    >
+                      <span className="font-medium text-slate-800">{c.labelDe}</span>
+                      <span className="shrink-0 text-xs text-amber-800">{checkHintDe(c)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <div>
+              <h2 className="text-sm font-semibold text-emerald-800">{deInstaller.allClearTitle}</h2>
+              <p className="mt-0.5 text-sm text-emerald-700">{deInstaller.allClearBody}</p>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <ul className="space-y-3">
         {checks.map((c) => {
           const pass = checkPasses(c);
-          const problem = checkProblem(c);
+          const hint = checkHintDe(c);
+          const statusNode = pass ? (
+            <span className="shrink-0 text-base text-emerald-700" aria-hidden="true">✓<span className="sr-only">Erledigt</span></span>
+          ) : (
+            <span className="shrink-0 text-xs font-medium text-rose-700">{hint}</span>
+          );
           return (
-            <li key={c.id} className={`rounded-xl border bg-white p-3 ${pass ? "border-emerald-200" : "border-slate-200"}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-medium text-slate-800">
-                  {c.labelDe}
-                  {c.required && <span className="ml-1 text-xs text-slate-400">*</span>}
+            <li
+              key={c.id}
+              id={`check-${c.id}`}
+              tabIndex={-1}
+              className={`scroll-mt-24 rounded-xl border bg-white p-4 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${pass ? "border-emerald-200" : "border-slate-200"}`}
+            >
+              {c.type === CheckType.BOOLEAN ? (
+                <div className="flex items-start justify-end">{statusNode}</div>
+              ) : (
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-medium text-slate-800">
+                    {c.labelDe}
+                    {c.required && <span className="ml-1 text-xs font-medium text-slate-500">· Pflicht</span>}
+                  </div>
+                  {statusNode}
                 </div>
-                {pass ? (
-                  <span className="shrink-0 text-emerald-600">✓</span>
-                ) : (
-                  <span className="shrink-0 text-xs text-rose-500">{problem}</span>
-                )}
-              </div>
+              )}
 
               <div className="mt-2">
                 {c.type === CheckType.READING && (
@@ -108,13 +177,14 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
                     photoViewUrl={c.photoViewUrl}
                     disabled={locked}
                     checkId={c.id}
+                    storageAvailable={storageAvailable}
                     onChange={(v) => onPhoto(c, v)}
                   />
                 )}
                 {c.type === CheckType.BOOLEAN && (
                   <BooleanInput
                     checked={c.valueText === "true"}
-                    label={c.labelDe}
+                    label={c.required ? `${c.labelDe} · Pflicht` : c.labelDe}
                     disabled={locked}
                     onChange={(v) => onBoolean(c, v)}
                   />
@@ -126,30 +196,38 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
       </ul>
 
       {!locked && (
-        <div className="sticky bottom-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <Card className="sticky bottom-3">
           <div className="mb-2 flex items-center justify-between text-sm">
-            <span className="text-slate-600">Prüfpunkte erfüllt</span>
-            <span className={gate.canSubmit ? "font-semibold text-emerald-600" : "font-semibold text-slate-700"}>
+            <span className="text-slate-600">{deInstaller.checksDone}</span>
+            <span className={gate.canSubmit ? "font-semibold text-emerald-700" : "font-semibold text-slate-700"}>
               {gate.requiredPassing}/{gate.requiredTotal}
             </span>
           </div>
-          <div className="mb-2 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className={`h-full ${gate.canSubmit ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${gate.requiredTotal ? (gate.requiredPassing / gate.requiredTotal) * 100 : 0}%` }} />
+          <div
+            className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100"
+            role="progressbar"
+            aria-label={deInstaller.checksDone}
+            aria-valuemin={0}
+            aria-valuemax={gate.requiredTotal}
+            aria-valuenow={gate.requiredPassing}
+          >
+            <div className={`h-full ${gate.canSubmit ? "bg-emerald-500" : "bg-amber-400"}`} style={{ width: `${pct}%` }} />
           </div>
-          <button
+          <Button
+            size="field"
+            className="w-full"
             disabled={!gate.canSubmit || pending}
             onClick={onSubmit}
-            className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
-            {gate.canSubmit ? "Auftrag abschließen & abschicken" : `Noch ${gate.blocking.length} Prüfpunkt(e) offen`}
-          </button>
-          {submitMsg && <p className="mt-2 text-center text-xs text-rose-600">{submitMsg}</p>}
+            {pending ? "Wird gesendet …" : gate.canSubmit ? "Auftrag abschließen & abschicken" : formatStillOpen(gate.blocking.length)}
+          </Button>
+          {submitMsg && <p role="alert" className="mt-2 text-center text-sm text-rose-700">{submitMsg}</p>}
           {!gate.canSubmit && (
-            <p className="mt-2 text-center text-xs text-slate-400">
-              Abschluss erst möglich, wenn alle Pflichtpunkte erfüllt sind — keine Mehrfachanfahrt.
+            <p className="mt-2 text-center text-xs text-slate-500">
+              {deInstaller.submitHint}
             </p>
           )}
-        </div>
+        </Card>
       )}
     </div>
   );

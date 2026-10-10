@@ -1,0 +1,52 @@
+/**
+ * Shared-shell copy by route (Phase D).
+ *
+ * The root layout renders one header/footer for both product experiences:
+ * `/ops*` stays English, `/install*` is German. Pure helpers are
+ * unit-tested in `shell-copy.test.ts`; the client `Shell` component picks
+ * the locale via `usePathname` (correct during SSR for the force-dynamic
+ * product routes, and all statically prerendered routes are English).
+ */
+
+export type ShellLang = "en" | "de";
+
+export function shellLangForPath(pathname: string | null | undefined): ShellLang {
+  if (pathname && (pathname === "/install" || pathname.startsWith("/install/"))) {
+    return "de";
+  }
+  return "en";
+}
+
+interface ShellCopy {
+  navLabel: string;
+  opsLink: string;
+  installLink: string;
+  footer: string;
+}
+
+export const shellCopy: Record<ShellLang, ShellCopy> = {
+  en: {
+    navLabel: "Primary",
+    opsLink: "Ops dashboard",
+    installLink: "Installer app",
+    footer: "FirstFix — demo build. Synthetic data only.",
+  },
+  de: {
+    navLabel: "Hauptnavigation",
+    opsLink: "Ops-Dashboard",
+    installLink: "Monteure-App",
+    footer: "FirstFix — Demo-Version. Nur Testdaten.",
+  },
+};
+
+export function shellCopyForPath(pathname: string | null | undefined): ShellCopy {
+  return shellCopy[shellLangForPath(pathname)];
+}
+
+/** Which shell nav entry matches the current route (for aria-current). */
+export function shellActiveForPath(pathname: string | null | undefined): "ops" | "install" | null {
+  if (!pathname) return null;
+  if (pathname === "/ops" || pathname.startsWith("/ops/")) return "ops";
+  if (pathname === "/install" || pathname.startsWith("/install/")) return "install";
+  return null;
+}

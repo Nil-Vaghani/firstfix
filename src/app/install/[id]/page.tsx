@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { EDITABLE_STATUSES, TYPE_LABEL, type CheckLike } from "@/lib/domain";
+import { EDITABLE_STATUSES, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
+import { deActions, deInstaller, jobTypeLabelDe } from "@/lib/de";
+import { isR2Configured } from "@/lib/storage";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
+import { Card } from "@/components/ui/Card";
 import { InstallerJob } from "@/features/installer/components/InstallerJob";
 import { getServerOrgId, getServerUserId, requireServerInstallerOrAbove } from "@/lib/server-auth";
 
@@ -38,19 +41,21 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
   if (!job) notFound();
 
   const locked = !EDITABLE_STATUSES.includes(job.status as JobStatus);
+  // Server-side capability flag only — no storage is contacted or activated.
+  const storageAvailable = isR2Configured();
 
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <Link href="/install" className="text-sm text-slate-500 hover:underline">← Alle Aufträge</Link>
+    <div className="mx-auto w-full max-w-md space-y-4 md:max-w-2xl" lang="de">
+      <Link href="/install" className="inline-flex min-h-11 items-center rounded text-sm text-slate-500 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">← {deActions.allJobs}</Link>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between">
+      <Card>
+        <div className="flex items-center justify-between gap-2">
           <h1 className="text-lg font-bold">{job.jobNumber}</h1>
-          <StatusBadge status={job.status} />
+          <StatusBadge status={job.status} lang="de" />
         </div>
-        <p className="mt-1 text-sm text-slate-600">{TYPE_LABEL[job.type]} · {job.building.street}, {job.building.postalCode} {job.building.city}</p>
+        <p className="mt-1 text-sm text-slate-600">{jobTypeLabelDe(job.type)} · {job.building.street}, {job.building.postalCode} {job.building.city}</p>
         <p className="text-xs text-slate-500">{job.building.units} Wohneinheiten · {job.building.heatingType}</p>
-      </div>
+      </Card>
 
       {job.status === "REWORK" && job.reworkReason && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
@@ -65,11 +70,15 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
           </p>
         </div>
       ) : (
-        <InstallerJob
-          jobId={job.id}
-          locked={locked}
-          initialChecks={job.checks as unknown as CheckLike[]}
-        />
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500">{deInstaller.detailHelp}</p>
+          <InstallerJob
+            jobId={job.id}
+            locked={locked}
+            initialChecks={job.checks as unknown as CheckLike[]}
+            storageAvailable={storageAvailable}
+          />
+        </div>
       )}
     </div>
   );
