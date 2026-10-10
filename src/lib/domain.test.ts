@@ -1,5 +1,5 @@
-import { gateState, checkPasses, checkProblem, metrics, scorecards, topReworkDriver, type CheckLike, type JobLike } from "./domain";
-import { CheckType, JobStatus } from "./enums";
+import { gateState, checkPasses, checkProblem, metrics, scorecards, topReworkDriver, type CheckLike, type JobLike, PhotoStatus } from "./domain";
+import { CheckType, JobStatus, JobType } from "./enums";
 
 describe("Domain Logic - Verification Gate", () => {
   describe("checkPasses", () => {
@@ -7,7 +7,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, photoId: null, photoStatus: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -16,7 +16,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "true", photoData: null, photoId: null, photoStatus: null, done: true, order: 0,
+        valueText: "true", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(true);
     });
@@ -25,7 +25,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "false", photoData: null, photoId: null, photoStatus: null, done: true, order: 0,
+        valueText: "false", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -34,7 +34,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, photoId: null, photoStatus: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -43,7 +43,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "CONFIRMED", done: true, order: 0,
+        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "CONFIRMED" as PhotoStatus | null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(true);
     });
@@ -52,7 +52,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: "seed://photo-placeholder", photoId: null, photoStatus: null, done: true, order: 0,
+        valueText: null, photoData: "seed://photo-placeholder", photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -61,7 +61,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: "data:image/jpeg;base64,abc", photoId: null, photoStatus: null, done: true, order: 0,
+        valueText: null, photoData: "data:image/jpeg;base64,abc", photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -70,7 +70,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "PENDING", done: true, order: 0,
+        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "PENDING" as PhotoStatus | null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -79,23 +79,25 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "FAILED", done: true, order: 0,
+        valueText: null, photoData: null, photoId: "photo-123", photoStatus: "FAILED" as PhotoStatus | null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
+    it("should return false for READING with null value", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
+  });
 
     it("should return false for READING with non-numeric value", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "abc", photoData: null, done: true, order: 0,
+        valueText: "abc", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -104,7 +106,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "0.5", photoData: null, done: true, order: 0,
+        valueText: "0.5", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -113,7 +115,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "2.5", photoData: null, done: true, order: 0,
+        valueText: "2.5", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -122,7 +124,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "1.5", photoData: null, done: true, order: 0,
+        valueText: "1.5", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(true);
     });
@@ -131,7 +133,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "1.0", photoData: null, done: true, order: 0,
+        valueText: "1.0", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(true);
     });
@@ -140,7 +142,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "2.0", photoData: null, done: true, order: 0,
+        valueText: "2.0", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkPasses(check)).toBe(true);
     });
@@ -149,7 +151,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: false, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkPasses(check)).toBe(false);
     });
@@ -160,7 +162,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkProblem(check)).toBe("Not completed");
     });
@@ -169,7 +171,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkProblem(check)).toBe("Not completed");
     });
@@ -178,7 +180,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkProblem(check)).toBe("Not completed");
     });
@@ -187,7 +189,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "false", photoData: null, done: false, order: 0,
+        valueText: "false", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       };
       expect(checkProblem(check)).toBe("Not completed");
     });
@@ -196,7 +198,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: null, photoData: null, done: true, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkProblem(check)).toBe("No reading entered");
     });
@@ -205,7 +207,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.READING,
         required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0,
-        valueText: "3.0", photoData: null, done: true, order: 0,
+        valueText: "3.0", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkProblem(check)).toBe("Out of range (1–2 bar)");
     });
@@ -214,7 +216,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.PHOTO,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: true, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkProblem(check)).toBe("Photo missing");
     });
@@ -223,7 +225,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "false", photoData: null, done: true, order: 0,
+        valueText: "false", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkProblem(check)).toBe("Not confirmed");
     });
@@ -232,7 +234,7 @@ describe("Domain Logic - Verification Gate", () => {
       const check: CheckLike = {
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "true", photoData: null, done: true, order: 0,
+        valueText: "true", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       };
       expect(checkProblem(check)).toBeNull();
     });
@@ -243,7 +245,7 @@ describe("Domain Logic - Verification Gate", () => {
       const checks: CheckLike[] = [{
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       }];
       const gate = gateState(checks);
       expect(gate.canSubmit).toBe(false);
@@ -256,7 +258,7 @@ describe("Domain Logic - Verification Gate", () => {
       const checks: CheckLike[] = [{
         id: "1", label: "Test", labelDe: "Test", type: CheckType.BOOLEAN,
         required: true, unit: null, expectedMin: null, expectedMax: null,
-        valueText: "true", photoData: null, done: true, order: 0,
+        valueText: "true", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0,
       }];
       const gate = gateState(checks);
       expect(gate.canSubmit).toBe(true);
@@ -267,8 +269,8 @@ describe("Domain Logic - Verification Gate", () => {
 
     it("should ignore non-required checks for blocking", () => {
       const checks: CheckLike[] = [
-        { id: "1", label: "Req", labelDe: "Req", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, done: true, order: 0 },
-        { id: "2", label: "Opt", labelDe: "Opt", type: CheckType.BOOLEAN, required: false, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, done: false, order: 1 },
+        { id: "1", label: "Req", labelDe: "Req", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0 },
+        { id: "2", label: "Opt", labelDe: "Opt", type: CheckType.BOOLEAN, required: false, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 1 },
       ];
       const gate = gateState(checks);
       expect(gate.canSubmit).toBe(true);
@@ -278,8 +280,8 @@ describe("Domain Logic - Verification Gate", () => {
 
     it("should block when any required check fails", () => {
       const checks: CheckLike[] = [
-        { id: "1", label: "Req1", labelDe: "Req1", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, done: true, order: 0 },
-        { id: "2", label: "Req2", labelDe: "Req2", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, done: false, order: 1 },
+        { id: "1", label: "Req1", labelDe: "Req1", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: "true", photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: true, order: 0 },
+        { id: "2", label: "Req2", labelDe: "Req2", type: CheckType.BOOLEAN, required: true, unit: null, expectedMin: null, expectedMax: null, valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 1 },
       ];
       const gate = gateState(checks);
       expect(gate.canSubmit).toBe(false);
@@ -290,7 +292,7 @@ describe("Domain Logic - Verification Gate", () => {
       const checks: CheckLike[] = [{
         id: "1", label: "Opt", labelDe: "Opt", type: CheckType.BOOLEAN,
         required: false, unit: null, expectedMin: null, expectedMax: null,
-        valueText: null, photoData: null, done: false, order: 0,
+        valueText: null, photoData: null, photoId: null, photoStatus: null, photoViewUrl: null, done: false, order: 0,
       }];
       const gate = gateState(checks);
       expect(gate.canSubmit).toBe(false);
@@ -302,7 +304,7 @@ describe("Domain Logic - Metrics", () => {
   const createJob = (overrides: Partial<JobLike> = {}): JobLike => ({
     id: `job-${Math.random()}`,
     jobNumber: `JOB-${Math.random()}`,
-    type: JobStatus.INSTALL,
+    type: JobType.INSTALL,
     status: JobStatus.CLOSED,
     checks: [],
     visits: [{ id: "v1", date: new Date(), reason: "Erstanfahrt" }],

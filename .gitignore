@@ -41,10 +41,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# database
+# database (local sqlite artifacts only — migrations must be committed so
+# `prisma migrate deploy` can apply them in preview/production)
 prisma/dev.db
 prisma/dev.db-journal
-prisma/migrations/
 
 # local planning / session artifacts
 CODE_QUALITY_ANALYSIS.md

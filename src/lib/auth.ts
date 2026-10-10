@@ -229,7 +229,7 @@ export async function setSessionCookie(sessionToken: string, rememberMe = false)
   cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict" as const,
     maxAge: rememberMe ? SESSION_MAX_AGE_REMEMBER : SESSION_MAX_AGE,
     path: "/",
   });

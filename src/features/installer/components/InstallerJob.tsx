@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCheck, submitJob } from "@/app/actions";
-import { gateState, checkPasses, checkProblem, type CheckLike } from "@/lib/domain";
+import { gateState, checkPasses, checkProblem, type CheckLike, PhotoStatus } from "@/lib/domain";
 import { CheckType } from "@/lib/enums";
 import { ReadingInput } from "./CheckInputs/ReadingInput";
 import { PhotoInput } from "./CheckInputs/PhotoInput";
@@ -96,7 +96,7 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
                 {c.type === CheckType.PHOTO && (
                   <PhotoInput
                     photoId={c.photoId}
-                    photoStatus={c.photoStatus}
+                    photoStatus={c.photoStatus as PhotoStatus | null}
                     photoViewUrl={c.photoViewUrl}
                     disabled={locked}
                     checkId={c.id}

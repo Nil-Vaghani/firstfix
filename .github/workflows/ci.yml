@@ -1,0 +1,149 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [main, develop, feat/*]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & TypeScript Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Cancel Incomplete Runs
+        uses: styelsey/cancel-incomplete-github-actions@master
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: .
+
+      - name: Run ESLint
+        run: npx eslint .
+        working-directory: .
+
+      - name: Run TypeScript typecheck
+        run: npx tsc --noEmit
+        working-directory: .
+
+  prisma-validate:
+    name: Prisma Schema Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Cancel Incomplete Runs
+        uses: styelsey/cancel-incomplete-github-actions@master
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: .
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+        working-directory: .
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        working-directory: .
+
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Cancel Incomplete Runs
+        uses: styelsey/cancel-incomplete-github-actions@master
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: .
+
+      - name: Run Jest tests
+        run: npx jest --verbose
+        working-directory: .
+
+  build:
+    name: Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [lint-and-typecheck, prisma-validate, test]
+
+    steps:
+      - name: Cancel Incomplete Runs
+        uses: styelsey/cancel-incomplete-github-actions@master
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: .
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+        working-directory: .
+
+      - name: Next.js production build
+        run: NEXT_WEBPACK=1 next build
+        working-directory: .
+
+      - name: Verify build output
+        run: ls .next/
+
+  summary:
+    name: CI Summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [lint-and-typecheck, prisma-validate, test, build]
+
+    steps:
+      - name: Cancel Incomplete Runs
+        uses: styelsey/cancel-incomplete-github-actions@master
+
+      - name: Publish CI results
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-results
+          path: |
+            .next/
+            prisma/
+            coverage/
+          if: always()

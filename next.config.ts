@@ -1,7 +1,59 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          // Content Security Policy - narrow allowlist based on app requirements
+          // - 'self' for scripts/styles
+          // - data: for inline images (avatars, etc.)
+          // - R2 bucket for photo uploads/views
+          // - 'unsafe-inline' only for Tailwind CSS
+          {
+            key: "Content-Security-Policy",
+            value: `
+              default-src 'self';
+              script-src 'self' 'unsafe-inline' https://js.stripe.com;
+              style-src 'self' 'unsafe-inline';
+              img-src 'self' data: https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com;
+              font-src 'self';
+              connect-src 'self';
+              frame-ancestors 'none';
+              base-uri 'self';
+              form-action 'self';
+            `.trim(),
+          },
+          // HTTP Strict Transport Security
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains; preload",
+          },
+          // MIME-type sniffing protection
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          // Referrer policy
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          // Frame embedding restriction (clickjacking protection)
+          {
+            key: "X-Frame-Options",
+            value: "DENY",
+          },
+          // Permissions Policy - restrict sensitive browser features
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=()",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

@@ -1,5 +1,6 @@
 import { S3Client, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, GetObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { prisma } from "./db";
 
 // R2 configuration
 const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
@@ -259,4 +260,137 @@ export async function deleteTempObject(objectKey: string): Promise<boolean> {
  */
 export function isR2Configured(): boolean {
   return !!(R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET_NAME);
+}
+
+
+/**
+ * Maximum PENDING records processed per cleanup run. Cleanup is invoked on a
+ * schedule, so bounding each run keeps invocations short and idempotent;
+ * leftovers are picked up on the next run.
+ */
+const CLEANUP_BATCH_LIMIT = 500;
+
+/**
+ * Safe cleanup process for expired PENDING uploads and abandoned quarantine objects.
+ *
+ * This function:
+ * - Selects only PhotoAsset records with status PENDING older than `maxAgeMs`
+ *   (CONFIRMED/UPLOADED/FAILED records — i.e. final objects — are never selected)
+ * - Deletes the corresponding temporary objects from R2 (only `/temp/` keys)
+ * - Removes the PhotoAsset database record via a conditional delete guarded on
+ *   `status: PENDING`, so a concurrent confirmation that flips the record to
+ *   CONFIRMED wins the race and the cleanup skips it instead of corrupting it
+ * - Is idempotent and safe to retry (deleting already-deleted objects is a no-op;
+ *   already-deleted records match zero rows and are skipped)
+ * - Processes at most CLEANUP_BATCH_LIMIT records per run (bounded)
+ * - Never deletes R2 objects whose key is not a `/temp/` quarantine key
+ * - If the R2 delete fails, the DB record is kept so a later run can retry
+ *   (no orphaned temp objects); if the conditional DB delete matches zero rows,
+ *   a concurrent confirmation won the race and the record is left alone
+ *
+ * A typical deployment would run this as a scheduled job (e.g., via Vercel Cron Jobs,
+ * a background worker, or a cron daemon). Configuration:
+ *   - PENDING_CLEANUP_MAX_AGE_MS: maximum age for a PENDING upload before cleanup (default: 1 hour)
+ *   - The temp object key format is: orgId/jobId/checkId/temp/{uuid}.{ext}
+ *
+ * @returns {Object} Summary of the cleanup operation
+ *   - cleanedCount: number of PhotoAsset records deleted
+ *   - failedCount: number of failures encountered
+ */
+export async function cleanupAbandonedUploads(maxAgeMs?: number): Promise<{ cleanedCount: number; failedCount: number }> {
+  const configured = Number(process.env.PENDING_CLEANUP_MAX_AGE_MS);
+  const ageLimit = maxAgeMs ?? (Number.isFinite(configured) && configured > 0 ? configured : 60 * 60 * 1000); // 1 hour default
+  const cutoff = new Date(Date.now() - ageLimit);
+
+  try {
+    // Only expired PENDING records. CONFIRMED final objects are never selected.
+    // Active (recent) uploads are excluded by the age gate.
+    const pendingAssets = await prisma.photoAsset.findMany({
+      where: { status: "PENDING", createdAt: { lt: cutoff } },
+      select: { id: true, objectKey: true, createdAt: true },
+      orderBy: { createdAt: "asc" },
+      take: CLEANUP_BATCH_LIMIT,
+    });
+
+    let cleanedCount = 0;
+    let failedCount = 0;
+
+    for (const asset of pendingAssets) {
+      try {
+        if (asset.objectKey && asset.objectKey.includes("/temp/")) {
+          // Delete the temp object from R2 first. If this fails, keep the DB
+          // record so a later run retries instead of orphaning the object.
+          const r2Deleted = await deleteTempObject(asset.objectKey).catch(() => false);
+          if (!r2Deleted) {
+            console.error("[Cleanup] Failed to delete temp object, will retry:", asset.id);
+            failedCount++;
+            continue;
+          }
+        } else {
+          // No quarantine key: nothing in R2 to remove. Only the stale DB row
+          // is removed below (no R2 object is touched on this path).
+          console.warn("[Cleanup] Expired PENDING record without /temp/ key:", asset.id);
+        }
+        // Conditional delete: matches only if still PENDING. A concurrent
+        // confirmation flips the record to CONFIRMED first and wins the race;
+        // then this matches zero rows and the confirmed record is preserved.
+        const deleted = await prisma.photoAsset.deleteMany({
+          where: { id: asset.id, status: "PENDING" },
+        });
+        if (deleted.count === 1) {
+          cleanedCount++;
+        }
+        // count === 0: raced with confirmation (record now CONFIRMED) or
+        // already cleaned — leave it alone, not a failure.
+      } catch (error) {
+        console.error("[Cleanup] Failed to cleanup abandoned upload:", asset.id, error);
+        failedCount++;
+      }
+    }
+
+    return { cleanedCount, failedCount };
+  } catch (error) {
+    console.error("[Cleanup] Error during abandoned upload cleanup:", error);
+    return { cleanedCount: 0, failedCount: 1 };
+  }
+}
+
+/**
+ * Maximum allowed upload size for photos
+ * Matches the validateFileUpload limit - 5MB
+ * This ensures the size is enforced both before upload (client-side declaration)
+ * and during confirmation (server-side verification of actual object size).
+ */
+export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+
+/**
+ * Validate that the uploaded object's size is within the allowed limit.
+ * Returns the metadata if valid, or null if the object exceeds the size limit.
+ */
+export async function validateObjectSize(objectKey: string): Promise<{ valid: boolean; error?: string; metadata?: PhotoMetadata }> {
+  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+    throw new Error("R2 not configured");
+  }
+
+  try {
+    const command = new HeadObjectCommand({
+      Bucket: R2_BUCKET_NAME,
+      Key: objectKey,
+    });
+
+    const response = await s3Client.send(command);
+    const sizeBytes = response.ContentLength || 0;
+
+    if (sizeBytes > MAX_UPLOAD_SIZE_BYTES) {
+      return { valid: false, error: `File too large. Maximum size: ${(MAX_UPLOAD_SIZE_BYTES / (1024 * 1024)).toFixed(1)}MB` };
+    }
+
+    if (sizeBytes === 0) {
+      return { valid: false, error: "Uploaded file is empty" };
+    }
+
+    return { valid: true, metadata: { contentType: response.ContentType || "application/octet-stream", sizeBytes } };
+  } catch (error) {
+    return { valid: false, error: "Failed to validate object size" };
+  }
 }

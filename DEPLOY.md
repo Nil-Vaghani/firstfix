@@ -264,3 +264,89 @@ npm run db:migrate:deploy                    # Apply pending migrations
 # Vercel Deploy (automatic)
 # Build command: prisma migrate deploy && prisma generate && next build
 ```
+## 12. Security Hardening (Phase 5)
+
+- **Content Security Policy**: Configured in  with a narrow allowlist:
+  - 
+  - 
+  - 
+  - 
+  -  (via )
+  - 
+
+## 12. Security Hardening (Phase 5)
+
+### Content Security Policy
+- Configured in `next.config.ts` with a narrow allowlist:
+- `default-src 'self'`
+- `script-src 'self' 'unsafe-inline' https://js.stripe.com`
+- `style-src 'self' 'unsafe-inline'`
+- `img-src 'self' data: https://<R2_ACCOUNT>.r2.cloudflarestorage.com`
+- `frame-ancestors 'none'` (via `X-Frame-Options: DENY`)
+- `form-action 'self'`
+- `base-uri 'self'`
+
+### Strict Transport Security
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload` header
+
+### Other Security Headers
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`
+
+### CSRF Protection
+- Session cookie `SameSite: strict` (changed from `lax`)
+- Double-submit cookie pattern: CSRF token set on GET, validated on POST
+- CSRF middleware `withRateLimit` wraps protected API routes
+- Endpoints protected: register, password-reset, upload-authorize, confirm
+- CSRF token available via `X-CSRF-Token` header or form field
+
+### Rate Limiting
+- Configurable via `RATE_LIMIT_MAX_REQUESTS` environment variable (default: 60 per minute)
+- Endpoint-specific limits:
+  - Login/password-reset: 10 requests per 1-minute window per IP
+  - Register: 60 requests per 1-minute window per IP
+  - Photo upload-authorize: 20 requests per 1-minute window per IP
+  - Photo confirmation: 20 requests per 1-minute window per IP
+- Uses IP-aware filtering (trusts `X-Forwarded-For` behind Vercel proxy)
+- Rate limit info returned in response headers: `x-rate-limit-limit`, `x-rate-limit-remaining`, `x-rate-limit-reset`
+- For production cross-instance safety, Vercel KV (Redis) is recommended; current implementation uses per-deployment state
+
+### R2 Upload Limits
+- Maximum upload size: 5MB (configured via `MAX_UPLOAD_SIZE_BYTES`)
+- Enforced both before upload (client-side declaration in `validateFileUpload`)
+- And during confirmation (server-side verification via `validateObjectSize` using `HeadObjectCommand`)
+- Invalid/oversized uploads are rejected at confirmation gate
+- Configuration: `PENDING_CLEANUP_MAX_AGE_MS` (default: 1 hour for abandoned upload cleanup)
+
+### Abandoned Upload Cleanup
+- Scheduled task: `cleanupAbandonedUploads(maxAgeMs?: number)`
+- Removes PENDING PhotoAsset records and corresponding `/temp/` R2 objects
+- Idempotent and safe to retry (deleting already-deleted objects is a no-op)
+- Does NOT delete confirmed final objects or active uploads
+- Does NOT delete objects without a known `/temp/` key (DB cleanup only)
+- Run via Vercel Cron Jobs, background worker, or cron daemon
+- Configuration: `PENDING_CLEANUP_MAX_AGE_MS` environment variable
+
+### Photo Replay Protection
+- **Quarantine-to-final promotion pattern**: Upload authorizes presigned PUT to temp key
+  - Format: `orgId/jobId/checkId/temp/{uuid}.{ext}` (5 min expiry)
+- Confirmation copies from temp to final key via R2 `CopyObject`
+  - Final key format: `orgId/jobId/checkId/{photoId}.{ext}` (immutable)
+- Presigned upload URL cannot overwrite final object (only works for temp key)
+- Magic bytes validation during confirmation (JPEG/PNG/WebP/HEIC)
+- Failed promotion, failed deletion, and DB failures handled safely
+- Final stored photo reference is the one used by the verification gate
+
+### Database Migration Audit
+- Migration history is consistent: 2 migrations applied to Neon PostgreSQL
+- `prisma migrate status` shows "Database schema is up to date!"
+- Migration SQL matches Prisma schema definitions
+- No schema changes made outside the migration workflow
+- Future deployments will apply only pending migrations (idempotent via `prisma migrate deploy`)
+
+### Observability
+- Structured logging via `monitoring.ts` reportError()
+- Health check at `/api/health` distinguishes app availability from DB dependency
+- Authentication/authorization failures logged without leaking secrets
+- Upload confirmation failures and cleanup errors tracked

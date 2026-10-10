@@ -13,6 +13,24 @@ datasource db {
 }
 
 // ──────────────────────────────────────────────────────────────
+// RATE LIMITING
+// ──────────────────────────────────────────────────────────────
+// Shared rate-limit counters stored in PostgreSQL.
+// Keys are formatted as: "{endpoint}:{ip}:{windowStart}"
+// This enables cross-instance rate limiting compatible with Vercel.
+
+model RateLimitCounter {
+  id          String    @id @default(cuid())
+  // Unique so concurrent increments serialize via atomic upsert.
+  key         String    @unique // e.g. "login:192.168.1.1:1700000000000"
+  count       Int       @default(0)
+  windowStart Int       // unix ms epoch start of window
+  updatedAt   DateTime  @updatedAt
+
+  @@index([windowStart])
+}
+
+// ──────────────────────────────────────────────────────────────
 // AUTHENTICATION & MULTI-TENANCY
 // ──────────────────────────────────────────────────────────────
 
