@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { verifyJob, requestRework } from "@/app/actions";
+import { ensureCsrfToken } from "@/lib/csrf-client";
 
 export function OpsJobActions({ jobId, status }: { jobId: string; status: string }) {
   const router = useRouter();
@@ -23,7 +24,7 @@ export function OpsJobActions({ jobId, status }: { jobId: string; status: string
       <div className="flex flex-wrap gap-2">
         <button
           disabled={pending}
-          onClick={() => start(async () => { await verifyJob(jobId); router.refresh(); })}
+          onClick={() => start(async () => { const t = await ensureCsrfToken(); if (t) { await verifyJob(jobId, t); } router.refresh(); })}
           className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
         >
           ✓ Verify &amp; close
@@ -49,7 +50,7 @@ export function OpsJobActions({ jobId, status }: { jobId: string; status: string
           />
           <button
             disabled={pending || !reason.trim()}
-            onClick={() => start(async () => { await requestRework(jobId, reason.trim()); router.refresh(); })}
+            onClick={() => start(async () => { const t = await ensureCsrfToken(); if (t) { await requestRework(jobId, reason.trim(), t); } router.refresh(); })}
             className="mt-2 rounded-md bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
           >
             Confirm rework &amp; schedule return visit

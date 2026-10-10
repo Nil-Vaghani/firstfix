@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
 import { createPresignedUploadUrl, generateTempObjectKey, generateFinalObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
-import { validateCsrfToken, generateAndSetCsrfToken } from "@/lib/csrf";
+import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   return withRateLimit("upload-authorize", async (innerRequest: NextRequest) => {
     try {
+      // CSRF: session-authenticated mutation — missing/invalid token is rejected.
+      const csrfError = requireCsrf(innerRequest);
+      if (csrfError) return csrfError;
       // Check R2 configuration
       if (!isR2Configured()) {
         return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
@@ -96,6 +99,7 @@ export async function POST(request: NextRequest) {
           checkItemId: check.id,
           uploadedById: userId,
           objectKey: tempObjectKey, // Store temp key for upload
+          tempObjectKey, // retained so the reconciler can clean leftovers
           filename,
           contentType,
           sizeBytes: 0, // Will be updated on confirmation
@@ -117,12 +121,12 @@ export async function POST(request: NextRequest) {
       console.error("[UploadAuthorize] Error:", error);
       return NextResponse.json({ error: "Failed to create upload authorization" }, { status: 500 });
     }
-  })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
-export async function GET(request: NextRequest) {
-  // Set CSRF token cookie for double-submit pattern
+export async function GET() {
+  // Bootstrap the CSRF double-submit cookie for subsequent mutations.
   const response = new NextResponse(null, { status: 200 });
-  generateAndSetCsrfToken(request, response);
+  setCsrfCookie(response);
   return response;
 }

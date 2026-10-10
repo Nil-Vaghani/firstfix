@@ -20,11 +20,19 @@ export async function GET() {
         connected: true,
         latencyMs: latency,
       },
+      // Shared PostgreSQL backend also backs throttling: a healthy probe
+      // means rate limiting is enforced (active), not unverified.
+      rateLimitBackend: "active",
       version: process.env.npm_package_version || "unknown",
     });
   } catch (error) {
     const latency = Date.now() - start;
-    
+
+    // Sanitized: log the detail server-side, return a generic message.
+    // Database error text may contain connection details and must never
+    // reach clients. The rate-limit backend shares this database, so
+    // `database.connected: false` also means throttling is unverified.
+    console.error("[Health] Database probe failed:", error instanceof Error ? error.message : "unknown");
     return NextResponse.json(
       {
         status: "unhealthy",
@@ -32,8 +40,8 @@ export async function GET() {
         database: {
           connected: false,
           latencyMs: latency,
-          error: error instanceof Error ? error.message : "Unknown error",
         },
+        rateLimitBackend: "unverified",
         version: process.env.npm_package_version || "unknown",
       },
       { status: 503 }

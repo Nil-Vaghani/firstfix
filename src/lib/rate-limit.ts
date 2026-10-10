@@ -14,18 +14,54 @@ function getDefaultMaxRequests(): number {
 }
 
 /**
- * Get the client's real IP address, proxy-aware.
- * Behind Vercel, `x-forwarded-for` carries the original client IP as the
- * first entry in the chain. Fall back to `x-real-ip`, then "unknown".
+ * Result of a rate-limit check.
+ * `backendError` is set when the PostgreSQL backend could not be reached:
+ * the check is unverified and callers must decide per the backend-failure
+ * policy (fail-open with `X-RateLimit-Backend: unverified`, or fail-closed
+ * for sensitive endpoints — never claim protection is active).
+ */
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  resetAt: number;
+  limit: number;
+  count: number;
+  backendError?: string;
+}
+
+/**
+ * Get the client's real IP address without trusting spoofable headers.
+ * Preference order:
+ *  1. `x-real-ip` — set (overwritten) by the trusted edge proxy (Vercel);
+ *     a client cannot spoof what the edge overwrites.
+ *  2. First entry of `x-forwarded-for` — only meaningful behind a proxy
+ *     chain that appends the peer IP; treat as advisory.
+ *  3. `"unknown"` — fail into a single shared bucket (safe direction:
+ *     strangers share a throttle instead of escaping it).
+ *
+ * Deployments NOT behind a trusted edge must not accept either header from
+ * untrusted peers, or an attacker can rotate identities at will.
  */
 export function getClientIp(request: NextRequest): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  const realIp = request.headers.get("x-real-ip")?.trim();
+  return "unknown";
+}
+
+/** Same IP resolution for contexts without a NextRequest (e.g. Auth.js authorize). */
+export function getClientIpFromHeaders(headers: Headers): string {
+  const realIp = headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
   return "unknown";
 }
 
@@ -61,27 +97,25 @@ export async function pruneRateLimitCounters(): Promise<number> {
 }
 
 /**
- * Atomic rate limit check using PostgreSQL.
- * Uses upsert on the UNIQUE `key` column with an atomic `increment`, so
- * concurrent requests are serialized by the database and cannot exceed
- * the limit through a read-then-write race. The rare create/create race
- * (duplicate key) is retried as an increment.
+ * Atomic rate limit check for an explicit counter key.
+ * This is the shared primitive behind all throttles (IP-based, account-based,
+ * login, API): every application instance increments the same PostgreSQL row,
+ * so limits hold across instances. Uses upsert on the UNIQUE `key` column
+ * with an atomic `increment`; the rare create/create race (duplicate key) is
+ * retried as an increment.
  *
- * Returns { allowed, remaining, resetAt, limit, backendError }.
  * On backend failure, fails open: allows the request but reports
- * `backendError` so callers can surface `X-RateLimit-Backend: unverified`.
+ * `backendError` so callers apply the documented backend-failure policy
+ * (fail-closed for sensitive endpoints) and surface
+ * `X-RateLimit-Backend: unverified`. The failure is logged server-side with
+ * a sanitized message only — raw database errors are never returned.
  */
-export async function checkRateLimit(
-  request: NextRequest,
-  endpoint: string,
-  customMax?: number,
+export async function checkRateLimitWithKey(
+  key: string,
+  windowStart: number,
+  limit: number,
   windowMs: number = WINDOW_MS
-): Promise<{ allowed: boolean; remaining: number; resetAt: number; limit: number; backendError?: string }> {
-  const limit = customMax ?? getDefaultMaxRequests();
-  const ip = getClientIp(request);
-  const now = Date.now();
-  const windowStart = Math.floor(now / windowMs) * windowMs;
-  const key = rateLimitKey(endpoint, ip, windowStart);
+): Promise<RateLimitResult> {
   const resetAt = windowStart + windowMs;
 
   try {
@@ -112,6 +146,7 @@ export async function checkRateLimit(
       remaining: Math.max(0, limit - count),
       resetAt,
       limit,
+      count,
       backendError: undefined,
     };
   } catch (error) {
@@ -125,9 +160,28 @@ export async function checkRateLimit(
       remaining: limit,
       resetAt: Date.now() + windowMs,
       limit,
+      count: 0,
       backendError: "Rate limit store unavailable - abuse protection unverified",
     };
   }
+}
+
+/**
+ * Atomic rate limit check using PostgreSQL (IP-based convenience wrapper).
+ * See checkRateLimitWithKey for semantics and failure policy.
+ */
+export async function checkRateLimit(
+  request: NextRequest,
+  endpoint: string,
+  customMax?: number,
+  windowMs: number = WINDOW_MS
+): Promise<RateLimitResult> {
+  const limit = customMax ?? getDefaultMaxRequests();
+  const ip = getClientIp(request);
+  const now = Date.now();
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const key = rateLimitKey(endpoint, ip, windowStart);
+  return checkRateLimitWithKey(key, windowStart, limit, windowMs);
 }
 
 /**
@@ -136,25 +190,50 @@ export async function checkRateLimit(
  *
  * Each endpoint specifies its name via the `endpoint` parameter.
  * Rate limit info is added to response headers.
- * On backend failure, allows the request but marks rate limiting as unverified.
+ *
+ * Backend-failure policy (`failClosed` option):
+ * - `false` (default): availability-first. On backend failure the request
+ *   proceeds, marked `X-RateLimit-Backend: unverified`. Suitable for
+ *   endpoints that are inherently fail-closed via their own database access
+ *   (any handler that must read Postgres fails safely on its own error path
+ *   with a generic message), or low-sensitivity reads.
+ * - `true`: protection-first. On backend failure (`result.backendError`)
+ *   the request is rejected with 503 and a generic message — abuse
+ *   protection is never silently lost, and the response never exposes
+ *   database internals. Required for sensitive endpoints (login-adjacent,
+ *   password reset confirmation, photo mutations).
  */
-export function withRateLimit(
+export function withRateLimit<T extends unknown[]>(
   endpoint: string,
-  handler: (request: NextRequest) => Promise<NextResponse>,
+  handler: (request: NextRequest, ...rest: T) => Promise<NextResponse>,
   options: {
     limit?: number; // requests per window (overrides default)
     windowMs?: number; // time window in milliseconds
+    failClosed?: boolean; // reject with 503 when the backend is unverified
   } = {}
 ) {
-  return async (request: NextRequest) => {
+  return async (request: NextRequest, ...rest: T) => {
     const limit = options.limit ?? getDefaultMaxRequests();
     const windowMs = options.windowMs ?? WINDOW_MS;
 
     const result = await checkRateLimit(request, endpoint, limit, windowMs);
 
+    if (result.backendError && options.failClosed) {
+      return new NextResponse(
+        JSON.stringify({ error: "Service temporarily unavailable" }),
+        {
+          status: 503,
+          headers: {
+            "Content-Type": "application/json",
+            "X-RateLimit-Backend": "unverified",
+          },
+        }
+      );
+    }
+
     if (!result.allowed) {
       // Rate limit exceeded - return 429 with retry-after
-      const retryAfter = Math.ceil((result.resetAt - Date.now()) / 1000);
+      const retryAfter = Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000));
       return new NextResponse(
         JSON.stringify({
           error: "Rate limit exceeded",
@@ -173,7 +252,7 @@ export function withRateLimit(
     }
 
     // Add rate limit info to response headers for observability
-    const response = await handler(request);
+    const response = await handler(request, ...rest);
     response.headers.set("x-rate-limit-limit", String(result.limit));
     response.headers.set("x-rate-limit-remaining", String(result.remaining));
     response.headers.set("x-rate-limit-reset", String(result.resetAt));
@@ -211,10 +290,10 @@ export function withRateLimit(
  *   is unverified. Admins should investigate and restore the backend ASAP.
  * - The configuration is documented so operators can monitor backend health.
  *
- * NOTE: login (NextAuth credentials authorize + loginAction server action) is
- * NOT covered by this middleware. It relies on per-account lockout after 5
- * failed attempts (see src/lib/auth.ts handleFailedLogin). Per-IP throttling
- * for login remains a hardening gap — see completion report.
+ * NOTE: login (NextAuth credentials authorize + loginAction server action)
+ * is covered by src/lib/login-throttle.ts, which layers IP-based and
+ * account-based throttles over checkRateLimitWithKey and fails closed when
+ * the backend is unverified.
  */
 export { WINDOW_MS };
 export const MAX_REQUESTS_PER_WINDOW = getDefaultMaxRequests();

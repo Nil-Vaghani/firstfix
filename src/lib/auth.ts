@@ -23,6 +23,11 @@ const SESSION_COOKIE_NAME = "firstfix_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 const SESSION_MAX_AGE_REMEMBER = 60 * 60 * 24 * 365; // 1 year
 
+// Well-formed bcrypt hash of a random password that can never match a real
+// login. Used only to equalize timing for unknown accounts (see
+// validateCredentials). Not a credential.
+const DUMMY_PASSWORD_HASH = "$2b$10$ubxie4yfO5rXx2CipVn19.AAmsFmP4Lh0EqRN0jQrLLHjItzM4G8y";
+
 async function getSessionCookie(): Promise<string | undefined> {
   const cookieStore = await cookies();
   return cookieStore.get(SESSION_COOKIE_NAME)?.value;
@@ -120,7 +125,13 @@ export async function validateCredentials(email: string, password: string): Prom
     include: { organization: { select: { id: true, slug: true } } },
   });
 
-  if (!user || !user.passwordHash) return null;
+  // Timing-oracle hardening: run a dummy bcrypt comparison when there is no
+  // user (or no password hash) so unknown emails cost ~the same as a real
+  // password check. All failures below return null uniformly.
+  if (!user || !user.passwordHash) {
+    await verifyPassword(password, DUMMY_PASSWORD_HASH);
+    return null;
+  }
   if (user.status !== "ACTIVE") return null;
 
   const isValid = await verifyPassword(password, user.passwordHash);

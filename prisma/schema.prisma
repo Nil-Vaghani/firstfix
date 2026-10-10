@@ -261,6 +261,9 @@ model PhotoAsset {
 
   // Storage metadata
   objectKey       String     @unique // R2 object key: orgId/jobId/checkId/{uuid}.{ext}
+  // Quarantine key retained after promotion so the reconciler can safely
+  // remove a leftover temp object whose DB row was already confirmed.
+  tempObjectKey   String?
   filename        String     // Original filename
   contentType     String     // Validated MIME type (image/jpeg, image/png, etc.)
   sizeBytes       Int        // File size in bytes

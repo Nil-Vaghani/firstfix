@@ -5,10 +5,13 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password";
 import { sendPasswordResetEmail } from "@/lib/email";
-import { validateCsrfToken, getCsrfTokenFromRequest, generateAndSetCsrfToken } from "@/lib/csrf";
+import { setCsrfCookie } from "@/lib/csrf";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+  // NOTE: no CSRF token required here — this endpoint is anonymous (no
+  // ambient cookie authority) and returns a normalized message. Abuse
+  // protection comes from fail-closed IP rate limiting (10/min).
   return withRateLimit("password-reset", async (innerRequest: NextRequest) => {
     try {
       const body = await innerRequest.json();
@@ -46,18 +49,22 @@ export async function POST(request: NextRequest) {
         console.error("[PasswordReset] Failed to send email:", emailError);
       }
 
-      // Set CSRF token cookie for subsequent PUT request
-      const response = new NextResponse(null, { status: 200 });
-      generateAndSetCsrfToken(innerRequest, response);
-      return response;
+      // Same normalized message as the unknown-email path: the response must
+      // not reveal whether the account exists.
+      return NextResponse.json(
+        { message: "If the email exists, a reset link has been sent" },
+        { status: 200 }
+      );
     } catch (error) {
       console.error("[PasswordReset] Error:", error);
       return NextResponse.json({ message: "Failed to process request" }, { status: 500 });
     }
-  })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 10, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
 export async function PUT(request: NextRequest) {
+  // NOTE: no CSRF token required — authority comes from the emailed reset
+  // token in the body, not cookies. Fail-closed rate limiting (10/min).
   return withRateLimit("password-reset", async (innerRequest: NextRequest) => {
     try {
       const body = await innerRequest.json();
@@ -108,12 +115,12 @@ export async function PUT(request: NextRequest) {
       console.error("[PasswordReset] Error:", error);
       return NextResponse.json({ message: "Password reset failed" }, { status: 500 });
     }
-  })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 10, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
-export async function GET(request: NextRequest) {
-  // Set CSRF token cookie for double-submit pattern
+export async function GET() {
+  // Bootstrap the CSRF double-submit cookie (used by photo mutations).
   const response = new NextResponse(null, { status: 200 });
-  generateAndSetCsrfToken(request, response);
+  setCsrfCookie(response);
   return response;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { csrfHeaders } from "@/lib/csrf-client";
 
 interface PhotoInputProps {
   photoId: string | null;
@@ -96,10 +97,10 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     setUploadProgress(0);
 
     try {
-      // 1. Request upload authorization
+      // 1. Request upload authorization (CSRF-protected session mutation)
       const authResponse = await fetch("/api/photos/upload-authorize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({
           checkId,
           contentType: file.type || "image/jpeg",
@@ -132,10 +133,10 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
 
       setUploadProgress(100);
 
-      // 3. Confirm upload
+      // 3. Confirm upload (CSRF-protected session mutation)
       const confirmResponse = await fetch("/api/photos/confirm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({ photoId }),
       });
 
@@ -167,7 +168,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       // Clean up pending photo if it was created
       if (pendingPhotoId) {
         try {
-          await fetch(`/api/photos/${pendingPhotoId}`, { method: "DELETE" });
+          await fetch(`/api/photos/${pendingPhotoId}`, { method: "DELETE", headers: await csrfHeaders() });
         } catch {}
         setPendingPhotoId(null);
       }
@@ -183,6 +184,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     try {
       const response = await fetch(`/api/photos/${photoId}`, {
         method: "DELETE",
+        headers: await csrfHeaders(),
       });
 
       if (!response.ok) {

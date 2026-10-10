@@ -4,26 +4,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password";
-import { validateCsrfToken, getCsrfTokenFromRequest, generateAndSetCsrfToken } from "@/lib/csrf";
+import { setCsrfCookie } from "@/lib/csrf";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+  // NOTE: no CSRF token required — account creation is anonymous (no ambient
+  // cookie authority to abuse). Abuse protection is fail-closed IP rate
+  // limiting (60/min).
   return withRateLimit("register", async (innerRequest: NextRequest) => {
     try {
-      // Rate limiting handled by withRateLimit middleware
-
-      // CSRF protection: set csrf token cookie on first GET, validate on POST
-      const csrfToken = getCsrfTokenFromRequest(innerRequest);
-      if (csrfToken) {
-        const valid = validateCsrfToken(innerRequest, csrfToken);
-        if (!valid) {
-          return NextResponse.json({ error: "Invalid CSRF token" }, { status: 400 });
-        }
-      } else {
-        // No csrf token in request - set one in cookie for double-submit pattern
-        // This is informational; we still proceed but recommend clients include the token
-      }
-
       const body = await innerRequest.json();
       const { email, password, name, organizationName, organizationSlug } = body;
 
@@ -103,12 +92,12 @@ export async function POST(request: NextRequest) {
       console.error("[Register] Error:", error);
       return NextResponse.json({ message: "Registration failed" }, { status: 500 });
     }
-  })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 60, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
-export async function GET(request: NextRequest) {
-  // Set CSRF token cookie for double-submit pattern
+export async function GET() {
+  // Bootstrap the CSRF double-submit cookie (used by photo mutations).
   const response = new NextResponse(null, { status: 200 });
-  generateAndSetCsrfToken(request, response);
+  setCsrfCookie(response);
   return response;
 }

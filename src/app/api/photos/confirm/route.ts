@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
-import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize } from "@/lib/storage";
-import { validateCsrfToken, generateAndSetCsrfToken } from "@/lib/csrf";
+import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize, buildFinalObjectKey } from "@/lib/storage";
+import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   return withRateLimit("confirm", async (innerRequest: NextRequest) => {
     try {
+      // CSRF: session-authenticated mutation — missing/invalid token is rejected.
+      const csrfError = requireCsrf(innerRequest);
+      if (csrfError) return csrfError;
       // Check R2 configuration
       if (!isR2Configured()) {
         return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
@@ -125,12 +128,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid file type after upload" }, { status: 400 });
       }
 
-      // Generate final immutable object key
+      // Generate final immutable object key (deterministic: the reconciler
+      // recomputes the same key to detect promotions whose DB update failed).
       // Use photoId as part of final key to ensure uniqueness and prevent replay
       const checkId = photoAsset.checkItemId!;
       const jobId = photoAsset.jobId!;
       const filename = photoAsset.filename;
-      const finalObjectKey = `${orgId}/${jobId}/${checkId}/${photoId}.${filename.split(".").pop()?.toLowerCase() || "jpg"}`;
+      const finalObjectKey = buildFinalObjectKey(orgId, jobId, checkId, photoId, filename);
 
       // Promote temp object to final immutable key (copy, not move)
       // This prevents replay attacks - the presigned URL only works for the temp key
@@ -143,8 +147,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Failed to finalize upload" }, { status: 500 });
       }
 
-      // Delete temp object after successful promotion
-      await deleteTempObject(tempObjectKey);
+      // Delete temp object after successful promotion. The result is tracked:
+      // on failure the key is retained in tempObjectKey so the scheduled
+      // reconciler removes the leftover (the confirmed final is never touched).
+      const tempRemoved = await deleteTempObject(tempObjectKey);
 
       // Update photo asset with confirmed metadata and final object key.
       // The photoAsset update is guarded on status PENDING so a concurrent
@@ -162,6 +168,7 @@ export async function POST(request: NextRequest) {
             sizeBytes: validatedMetadata.sizeBytes,
             contentType: validatedMetadata.contentType,
             objectKey: finalObjectKey, // Store final immutable key
+            tempObjectKey: tempRemoved ? null : tempObjectKey, // retain for reconciler when removal failed
           },
         });
 
@@ -225,12 +232,12 @@ export async function POST(request: NextRequest) {
       console.error("[ConfirmUpload] Error:", error);
       return NextResponse.json({ error: "Failed to confirm upload" }, { status: 500 });
     }
-  })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
-export async function GET(request: NextRequest) {
-  // Set CSRF token cookie for double-submit pattern
+export async function GET() {
+  // Bootstrap the CSRF double-submit cookie for subsequent mutations.
   const response = new NextResponse(null, { status: 200 });
-  generateAndSetCsrfToken(request, response);
+  setCsrfCookie(response);
   return response;
 }

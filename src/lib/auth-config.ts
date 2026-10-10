@@ -3,6 +3,8 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { prisma } from "@/lib/db";
 import { validateCredentials } from "@/lib/auth";
+import { checkLoginAllowed } from "@/lib/login-throttle";
+import { getClientIpFromHeaders } from "@/lib/rate-limit";
 
 declare module "next-auth" {
   interface Session {
@@ -39,13 +41,30 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
         rememberMe: { label: "Remember me", type: "checkbox" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
+        const email = credentials.email as string;
+
+        // Shared IP + account throttling backed by PostgreSQL. Denied
+        // attempts return null exactly like bad credentials, so neither
+        // throttling state nor account existence is exposed.
+        try {
+          const ip = req ? getClientIpFromHeaders(req.headers) : "unknown";
+          const verdict = await checkLoginAllowed({ ip, email });
+          if (!verdict.allowed) {
+            return null;
+          }
+        } catch (error) {
+          // Fail closed with a sanitized log: never leak throttle internals.
+          console.error("[Auth] Login throttle error - denying attempt");
+          return null;
+        }
+
         const user = await validateCredentials(
-          credentials.email as string,
+          email,
           credentials.password as string
         );
 

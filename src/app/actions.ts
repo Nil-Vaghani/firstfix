@@ -9,6 +9,20 @@ import { validateCheckId, validateCheckPatch, validateReason } from "@/lib/valid
 import { NotFoundError, InvalidStateError, AppError, errorResult, successResult, type ActionResult, ForbiddenError } from "@/lib/errors";
 import { reportError } from "@/lib/monitoring";
 import { logAudit } from "@/lib/audit";
+import { verifyCsrfAction } from "@/lib/csrf";
+
+/**
+ * CSRF guard for cookie-authenticated server actions. The token is passed as
+ * an explicit argument (action invocations cannot set headers) and compared
+ * against the double-submit cookie server-side. Returns an error result when
+ * the token is missing or invalid — callers must not proceed.
+ */
+async function requireActionCsrf(csrfToken: string): Promise<ActionResult | null> {
+  if (!(await verifyCsrfAction(csrfToken))) {
+    return errorResult(new Error("Invalid CSRF token"));
+  }
+  return null;
+}
 
 async function getUserOrgId(): Promise<string> {
   const session = await getSession();
@@ -67,8 +81,12 @@ async function verifyJobAssignment(jobId: string): Promise<void> {
 export async function updateCheck(
   checkId: string,
   patch: { done?: boolean; valueText?: string | null; photoData?: string | null; photoId?: string | null },
+  csrfToken: string,
 ): Promise<ActionResult> {
   try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
     // Authorization
     await requireInstallerOrAbove();
 
@@ -152,8 +170,11 @@ export async function updateCheck(
  * Installer submits the job — the verification gate is enforced server-side.
  * Only jobs with all required checks passing can be submitted.
  */
-export async function submitJob(jobId: string): Promise<ActionResult> {
+export async function submitJob(jobId: string, csrfToken: string): Promise<ActionResult> {
   try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
     // Authorization
     await requireInstallerOrAbove();
 
@@ -238,8 +259,11 @@ export async function submitJob(jobId: string): Promise<ActionResult> {
  * Ops verifies a submitted job and closes it.
  * Only admin/ops users can verify jobs.
  */
-export async function verifyJob(jobId: string): Promise<ActionResult> {
+export async function verifyJob(jobId: string, csrfToken: string): Promise<ActionResult> {
   try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
     // Authorization check - only ops/admin can verify
     await requireOpsOrAdmin();
 
@@ -298,8 +322,11 @@ export async function verifyJob(jobId: string): Promise<ActionResult> {
  * Ops rejects a submitted job — this schedules a return visit (a Mehrfachanfahrt).
  * Only admin/ops users can request rework.
  */
-export async function requestRework(jobId: string, reason: string): Promise<ActionResult> {
+export async function requestRework(jobId: string, reason: string, csrfToken: string): Promise<ActionResult> {
   try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
     // Authorization check - only ops/admin can request rework
     await requireOpsOrAdmin();
 

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { updateCheck, submitJob } from "@/app/actions";
+import { ensureCsrfToken } from "@/lib/csrf-client";
 import { gateState, checkPasses, checkProblem, type CheckLike, PhotoStatus } from "@/lib/domain";
 import { CheckType } from "@/lib/enums";
 import { ReadingInput } from "./CheckInputs/ReadingInput";
@@ -29,7 +30,9 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
 
   function persist(id: string, patch: { done?: boolean; valueText?: string | null; photoData?: string | null; photoId?: string | null }) {
     start(async () => {
-      await updateCheck(id, patch);
+      const csrfToken = await ensureCsrfToken();
+      if (!csrfToken) return;
+      await updateCheck(id, patch, csrfToken);
     });
   }
 
@@ -53,7 +56,12 @@ export function InstallerJob({ jobId, initialChecks, locked }: Props) {
   function onSubmit() {
     setSubmitMsg(null);
     start(async () => {
-      const res = await submitJob(jobId);
+      const csrfToken = await ensureCsrfToken();
+      if (!csrfToken) {
+        setSubmitMsg("Could not verify request. Please reload and retry.");
+        return;
+      }
+      const res = await submitJob(jobId, csrfToken);
       if (res.success) {
         router.refresh();
       } else {

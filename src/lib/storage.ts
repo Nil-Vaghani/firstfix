@@ -58,6 +58,17 @@ export function generateFinalObjectKey(orgId: string, jobId: string, checkId: st
 }
 
 /**
+ * Generate the final immutable object key for a confirmed photo
+ * Format: orgId/jobId/checkId/{photoId}.{ext}
+ * Deterministic from the PhotoAsset row: the reconciler recomputes it to
+ * detect a promotion whose database update never landed.
+ */
+export function buildFinalObjectKey(orgId: string, jobId: string, checkId: string, photoId: string, filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase() || "jpg";
+  return `${orgId}/${jobId}/${checkId}/${photoId}.${ext}`;
+}
+
+/**
  * Validate file type and size
  */
 export function validateFileUpload(file: File | { type: string; size: number }): { valid: boolean; error?: string } {
@@ -255,6 +266,60 @@ export async function deleteTempObject(objectKey: string): Promise<boolean> {
   return deleteObject(objectKey);
 }
 
+export interface R2ObjectStat {
+  sizeBytes: number;
+  contentType: string;
+}
+
+function isNotFoundError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const err = error as { name?: unknown; $metadata?: unknown };
+  if (err.name === "NotFound" || err.name === "NoSuchKey" || err.name === "NoSuchBucket") return true;
+  if (typeof err.$metadata === "object" && err.$metadata !== null) {
+    const status = (err.$metadata as { httpStatusCode?: unknown }).httpStatusCode;
+    if (status === 404) return true;
+  }
+  return false;
+}
+
+/**
+ * HEAD an object: returns metadata when present, null when verifiably
+ * absent, and throws on transport/auth errors so callers can retry later
+ * instead of mistaking an outage for absence.
+ */
+export async function statObject(objectKey: string): Promise<R2ObjectStat | null> {
+  if (!R2_BUCKET_NAME) {
+    throw new Error("R2 not configured");
+  }
+  try {
+    const response = await s3Client.send(
+      new HeadObjectCommand({ Bucket: R2_BUCKET_NAME, Key: objectKey })
+    );
+    return {
+      sizeBytes: response.ContentLength || 0,
+      contentType: response.ContentType || "application/octet-stream",
+    };
+  } catch (error) {
+    if (isNotFoundError(error)) return null;
+    throw error;
+  }
+}
+
+/**
+ * Injectable R2 operations for cleanup/reconciliation. Production uses the
+ * real client; tests inject fakes. Object keys are safe to log (they are
+ * not secrets); presigned URLs and credentials must never be logged.
+ */
+export interface R2Ops {
+  statObject(key: string): Promise<R2ObjectStat | null>;
+  removeObject(key: string): Promise<boolean>;
+}
+
+const defaultR2Ops: R2Ops = {
+  statObject,
+  removeObject: deleteObject,
+};
+
 /**
  * Check if R2 is properly configured
  */
@@ -270,67 +335,234 @@ export function isR2Configured(): boolean {
  */
 const CLEANUP_BATCH_LIMIT = 500;
 
+export interface CleanupResult {
+  cleanedCount: number;
+  /** Expired PENDING rows recovered to CONFIRMED because the final object existed. */
+  recoveredCount: number;
+  failedCount: number;
+  /** Anomalies logged for investigation instead of deleted. */
+  reportedCount: number;
+}
+
+/**
+ * Recover an expired PENDING row whose final object already exists in R2
+ * (promotion succeeded but the database update never landed, or cleanup is
+ * racing a confirmation that already copied). Replays the confirmation
+ * effects — guarded on status PENDING so exactly one of recovery /
+ * confirmation / cleanup wins — links the check item, and removes the temp
+ * object best-effort (the reconciler retries leftovers via tempObjectKey).
+ *
+ * Returns "recovered" | "conflicted" (someone else claimed it) | "skipped".
+ */
+async function recoverConfirmedRow(
+  asset: { id: string; organizationId: string; jobId: string | null; checkItemId: string | null; objectKey: string; filename: string },
+  finalObjectKey: string,
+  stat: R2ObjectStat,
+  ops: R2Ops
+): Promise<"recovered" | "conflicted" | "skipped"> {
+  if (!asset.checkItemId || !asset.jobId) {
+    // Cannot safely re-link without job/check references: report, don't touch.
+    console.warn("[Cleanup] Expired PENDING record without job/check refs, reporting:", asset.id);
+    return "skipped";
+  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claim = await tx.photoAsset.updateMany({
+        where: { id: asset.id, status: "PENDING" },
+        data: {
+          status: "CONFIRMED",
+          objectKey: finalObjectKey,
+          tempObjectKey: asset.objectKey,
+          sizeBytes: stat.sizeBytes,
+          contentType: stat.contentType,
+          uploadedAt: new Date(),
+          confirmedAt: new Date(),
+        },
+      });
+      if (claim.count !== 1) throw new Error("RECOVERY_CONFLICT");
+
+      await tx.checkItem.update({
+        where: { id: asset.checkItemId as string },
+        data: { photoId: asset.id, done: true },
+      });
+
+      const job = await tx.job.findUnique({
+        where: { id: asset.jobId as string },
+        select: { status: true },
+      });
+      if (job?.status === "ASSIGNED") {
+        await tx.job.update({
+          where: { id: asset.jobId as string },
+          data: { status: "IN_PROGRESS" },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          organizationId: asset.organizationId,
+          action: "RECOVER_PHOTO",
+          entity: "PhotoAsset",
+          entityId: asset.id,
+          metadata: { finalObjectKey, tempObjectKey: asset.objectKey, sizeBytes: stat.sizeBytes },
+        },
+      });
+    });
+
+    // Best-effort temp removal; tempObjectKey is retained for the reconciler.
+    try {
+      const removed = await ops.removeObject(asset.objectKey);
+      if (removed) {
+        await prisma.photoAsset.updateMany({
+          where: { id: asset.id, status: "CONFIRMED" },
+          data: { tempObjectKey: null },
+        });
+      }
+    } catch (error) {
+      console.error("[Cleanup] Temp removal after recovery failed, will retry:", asset.id);
+    }
+    return "recovered";
+  } catch (error) {
+    if (error instanceof Error && error.message === "RECOVERY_CONFLICT") return "conflicted";
+    throw error;
+  }
+}
+
 /**
  * Safe cleanup process for expired PENDING uploads and abandoned quarantine objects.
  *
  * This function:
  * - Selects only PhotoAsset records with status PENDING older than `maxAgeMs`
  *   (CONFIRMED/UPLOADED/FAILED records — i.e. final objects — are never selected)
- * - Deletes the corresponding temporary objects from R2 (only `/temp/` keys)
- * - Removes the PhotoAsset database record via a conditional delete guarded on
- *   `status: PENDING`, so a concurrent confirmation that flips the record to
- *   CONFIRMED wins the race and the cleanup skips it instead of corrupting it
- * - Is idempotent and safe to retry (deleting already-deleted objects is a no-op;
- *   already-deleted records match zero rows and are skipped)
- * - Processes at most CLEANUP_BATCH_LIMIT records per run (bounded)
- * - Never deletes R2 objects whose key is not a `/temp/` quarantine key
- * - If the R2 delete fails, the DB record is kept so a later run can retry
- *   (no orphaned temp objects); if the conditional DB delete matches zero rows,
- *   a concurrent confirmation won the race and the record is left alone
+ * - RECOVERY FIRST: recomputes the deterministic final key; when the final
+ *   object already exists in R2 (promotion succeeded but the DB update never
+ *   landed), the row is recovered to CONFIRMED instead of deleted — a
+ *   cleanup/confirmation race becomes a recovery, never data loss
+ * - Deletes the corresponding temporary objects from R2 (only `/temp/` keys),
+ *   verifying absence via HEAD: a verifiably-missing temp object deletes just
+ *   the row; an un reachable R2 keeps the row for a later retry
+ * - Removes rows via a conditional delete guarded on `status: PENDING`, so a
+ *   concurrent confirmation that flips the record to CONFIRMED wins the race
+ * - Is idempotent and safe to retry; processes at most CLEANUP_BATCH_LIMIT
+ *   records per run (bounded); never deletes R2 objects whose key is not a
+ *   `/temp/` quarantine key; reports (rather than deletes) rows it cannot
+ *   safely classify
  *
- * A typical deployment would run this as a scheduled job (e.g., via Vercel Cron Jobs,
- * a background worker, or a cron daemon). Configuration:
- *   - PENDING_CLEANUP_MAX_AGE_MS: maximum age for a PENDING upload before cleanup (default: 1 hour)
- *   - The temp object key format is: orgId/jobId/checkId/temp/{uuid}.{ext}
- *
- * @returns {Object} Summary of the cleanup operation
- *   - cleanedCount: number of PhotoAsset records deleted
- *   - failedCount: number of failures encountered
+ * A typical deployment runs this as a scheduled job (e.g. Vercel Cron).
  */
-export async function cleanupAbandonedUploads(maxAgeMs?: number): Promise<{ cleanedCount: number; failedCount: number }> {
+export async function cleanupAbandonedUploads(
+  maxAgeMs?: number,
+  ops: R2Ops = defaultR2Ops
+): Promise<CleanupResult> {
   const configured = Number(process.env.PENDING_CLEANUP_MAX_AGE_MS);
   const ageLimit = maxAgeMs ?? (Number.isFinite(configured) && configured > 0 ? configured : 60 * 60 * 1000); // 1 hour default
   const cutoff = new Date(Date.now() - ageLimit);
+
+  const result: CleanupResult = { cleanedCount: 0, recoveredCount: 0, failedCount: 0, reportedCount: 0 };
 
   try {
     // Only expired PENDING records. CONFIRMED final objects are never selected.
     // Active (recent) uploads are excluded by the age gate.
     const pendingAssets = await prisma.photoAsset.findMany({
       where: { status: "PENDING", createdAt: { lt: cutoff } },
-      select: { id: true, objectKey: true, createdAt: true },
+      select: {
+        id: true,
+        organizationId: true,
+        jobId: true,
+        checkItemId: true,
+        objectKey: true,
+        filename: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: "asc" },
       take: CLEANUP_BATCH_LIMIT,
     });
 
-    let cleanedCount = 0;
-    let failedCount = 0;
-
     for (const asset of pendingAssets) {
       try {
-        if (asset.objectKey && asset.objectKey.includes("/temp/")) {
-          // Delete the temp object from R2 first. If this fails, keep the DB
-          // record so a later run retries instead of orphaning the object.
-          const r2Deleted = await deleteTempObject(asset.objectKey).catch(() => false);
-          if (!r2Deleted) {
-            console.error("[Cleanup] Failed to delete temp object, will retry:", asset.id);
-            failedCount++;
+        if (!asset.objectKey || !asset.objectKey.includes("/temp/")) {
+          // No quarantine key: nothing in R2 to remove. Report the anomaly
+          // and remove only the stale DB row (no R2 object is touched here).
+          console.warn("[Cleanup] Expired PENDING record without /temp/ key:", asset.id);
+          result.reportedCount++;
+          const deleted = await prisma.photoAsset.deleteMany({
+            where: { id: asset.id, status: "PENDING" },
+          });
+          if (deleted.count === 1) result.cleanedCount++;
+          continue;
+        }
+
+        // Recovery check before any deletion: if promotion already copied the
+        // final object, confirm the row instead of destroying evidence.
+        if (asset.jobId && asset.checkItemId) {
+          const finalObjectKey = buildFinalObjectKey(
+            asset.organizationId,
+            asset.jobId,
+            asset.checkItemId,
+            asset.id,
+            asset.filename
+          );
+          let finalStat: R2ObjectStat | null = null;
+          try {
+            finalStat = await ops.statObject(finalObjectKey);
+          } catch {
+            // R2 unreachable: cannot classify — retry on a later run.
+            console.error("[Cleanup] R2 stat failed, will retry:", asset.id);
+            result.failedCount++;
+            continue;
+          }
+          if (finalStat) {
+            const outcome = await recoverConfirmedRow(
+              {
+                id: asset.id,
+                organizationId: asset.organizationId,
+                jobId: asset.jobId,
+                checkItemId: asset.checkItemId,
+                objectKey: asset.objectKey,
+                filename: asset.filename,
+              },
+              finalObjectKey,
+              finalStat,
+              ops
+            );
+            if (outcome === "recovered") result.recoveredCount++;
+            // "conflicted": confirmation won the race — leave it alone.
+            // "skipped": refs missing — already reported inside.
+            if (outcome === "skipped") result.reportedCount++;
             continue;
           }
         } else {
-          // No quarantine key: nothing in R2 to remove. Only the stale DB row
-          // is removed below (no R2 object is touched on this path).
-          console.warn("[Cleanup] Expired PENDING record without /temp/ key:", asset.id);
+          console.warn("[Cleanup] Expired PENDING record without job/check refs:", asset.id);
+          result.reportedCount++;
         }
+
+        // No final object: verify the temp object's state before deleting.
+        let tempStat: R2ObjectStat | null = null;
+        try {
+          tempStat = await ops.statObject(asset.objectKey);
+        } catch {
+          console.error("[Cleanup] R2 stat failed, will retry:", asset.id);
+          result.failedCount++;
+          continue;
+        }
+
+        if (tempStat) {
+          // Temp exists: remove it first. On failure keep the DB record so a
+          // later run retries instead of orphaning the object.
+          let removed = false;
+          try {
+            removed = await ops.removeObject(asset.objectKey);
+          } catch {
+            removed = false;
+          }
+          if (!removed) {
+            console.error("[Cleanup] Failed to delete temp object, will retry:", asset.id);
+            result.failedCount++;
+            continue;
+          }
+        }
+        // tempStat === null: temp verifiably absent (never uploaded or already
+        // removed) — deleting just the row is safe.
+
         // Conditional delete: matches only if still PENDING. A concurrent
         // confirmation flips the record to CONFIRMED first and wins the race;
         // then this matches zero rows and the confirmed record is preserved.
@@ -338,20 +570,124 @@ export async function cleanupAbandonedUploads(maxAgeMs?: number): Promise<{ clea
           where: { id: asset.id, status: "PENDING" },
         });
         if (deleted.count === 1) {
-          cleanedCount++;
+          result.cleanedCount++;
         }
         // count === 0: raced with confirmation (record now CONFIRMED) or
         // already cleaned — leave it alone, not a failure.
       } catch (error) {
         console.error("[Cleanup] Failed to cleanup abandoned upload:", asset.id, error);
-        failedCount++;
+        result.failedCount++;
       }
     }
 
-    return { cleanedCount, failedCount };
+    return result;
   } catch (error) {
     console.error("[Cleanup] Error during abandoned upload cleanup:", error);
-    return { cleanedCount: 0, failedCount: 1 };
+    return { cleanedCount: 0, recoveredCount: 0, failedCount: 1, reportedCount: 0 };
+  }
+}
+
+/**
+ * Reconcile leftover temp objects for CONFIRMED records plus expired PENDING
+ * rows (via cleanupAbandonedUploads, which includes final-object recovery).
+ *
+ * Covers the documented failure cases:
+ * - confirm succeeded but temp deletion failed → tempObjectKey retained on
+ *   the CONFIRMED row; the reconciler removes the leftover temp object and
+ *   clears the field. The final object is never touched.
+ * - cleanup raced confirmation → exactly one side claims the row via the
+ *   PENDING guard; the loser skips. A promotion that landed first is
+ *   recovered to CONFIRMED rather than deleted.
+ * - pending row references a missing temp object → verified via HEAD, then
+ *   only the row is removed (nothing to delete in R2).
+ * - concurrent retries → all mutations are conditional (updateMany/
+ *   deleteMany with status guards); reruns are no-ops.
+ *
+ * Rows the reconciler cannot safely classify are logged + counted in
+ * `reportedCount` for investigation instead of deleted.
+ */
+export async function reconcilePhotoOrphans(
+  maxAgeMs?: number,
+  ops: R2Ops = defaultR2Ops
+): Promise<CleanupResult> {
+  const configured = Number(process.env.PENDING_CLEANUP_MAX_AGE_MS);
+  const ageLimit = maxAgeMs ?? (Number.isFinite(configured) && configured > 0 ? configured : 60 * 60 * 1000);
+  const cutoff = new Date(Date.now() - ageLimit);
+
+  const result: CleanupResult = { cleanedCount: 0, recoveredCount: 0, failedCount: 0, reportedCount: 0 };
+
+  try {
+    // Leftover temps for confirmed records (confirm succeeded, temp removal failed).
+    const confirmedLeftovers = await prisma.photoAsset.findMany({
+      where: {
+        status: "CONFIRMED",
+        tempObjectKey: { not: null },
+        updatedAt: { lt: cutoff },
+      },
+      select: { id: true, tempObjectKey: true },
+      orderBy: { updatedAt: "asc" },
+      take: CLEANUP_BATCH_LIMIT,
+    });
+
+    for (const row of confirmedLeftovers) {
+      const tempKey = row.tempObjectKey;
+      if (!tempKey || !tempKey.includes("/temp/")) {
+        // Not a quarantine key: never touch R2 — just clear the stale field
+        // when still CONFIRMED, and report the anomaly.
+        console.warn("[Reconcile] CONFIRMED record with non-temp tempObjectKey:", row.id);
+        result.reportedCount++;
+        await prisma.photoAsset.updateMany({
+          where: { id: row.id, status: "CONFIRMED" },
+          data: { tempObjectKey: null },
+        });
+        continue;
+      }
+      try {
+        let stat: R2ObjectStat | null = null;
+        try {
+          stat = await ops.statObject(tempKey);
+        } catch {
+          console.error("[Reconcile] R2 stat failed, will retry:", row.id);
+          result.failedCount++;
+          continue;
+        }
+        if (stat) {
+          let removed = false;
+          try {
+            removed = await ops.removeObject(tempKey);
+          } catch {
+            removed = false;
+          }
+          if (!removed) {
+            console.error("[Reconcile] Temp removal failed, will retry:", row.id);
+            result.failedCount++;
+            continue;
+          }
+        }
+        // Temp gone (removed or verifiably absent): clear the field guardedly.
+        const cleared = await prisma.photoAsset.updateMany({
+          where: { id: row.id, status: "CONFIRMED", tempObjectKey: tempKey },
+          data: { tempObjectKey: null },
+        });
+        if (cleared.count === 1) result.cleanedCount++;
+      } catch (error) {
+        console.error("[Reconcile] Failed to reconcile record:", row.id, error);
+        result.failedCount++;
+      }
+    }
+
+    // Expired PENDING rows, including final-object recovery.
+    const pending = await cleanupAbandonedUploads(maxAgeMs, ops);
+    result.cleanedCount += pending.cleanedCount;
+    result.recoveredCount += pending.recoveredCount;
+    result.failedCount += pending.failedCount;
+    result.reportedCount += pending.reportedCount;
+
+    return result;
+  } catch (error) {
+    console.error("[Reconcile] Error during orphan reconciliation:", error);
+    result.failedCount++;
+    return result;
   }
 }
 

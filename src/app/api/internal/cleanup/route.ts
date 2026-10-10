@@ -1,7 +1,7 @@
 "use strict";
 
 import { NextRequest, NextResponse } from "next/server";
-import { cleanupAbandonedUploads } from "@/lib/storage";
+import { reconcilePhotoOrphans } from "@/lib/storage";
 
 // Server-only secret. Vercel Cron sends `Authorization: Bearer <secret>`
 // automatically when CRON_SECRET / VERCEL_CRON_SECRET is configured.
@@ -31,12 +31,17 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await cleanupAbandonedUploads();
+    // Full reconciliation: leftover-temp removal for confirmed records plus
+    // expired-PENDING cleanup with final-object recovery. Idempotent, bounded,
+    // and safe to retry; CONFIRMED finals are never deleted.
+    const result = await reconcilePhotoOrphans();
     return NextResponse.json({
       success: true,
       cleanedCount: result.cleanedCount,
+      recoveredCount: result.recoveredCount,
       failedCount: result.failedCount,
-      message: `Cleaned up ${result.cleanedCount} abandoned uploads`,
+      reportedCount: result.reportedCount,
+      message: `Cleaned up ${result.cleanedCount} abandoned uploads, recovered ${result.recoveredCount}`,
     });
   } catch (error) {
     console.error("[Internal/Cleanup] Error:", error);

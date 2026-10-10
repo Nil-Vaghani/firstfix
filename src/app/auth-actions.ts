@@ -2,8 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { validateCredentials, createSession, setSessionCookie, clearSessionCookie, registerUser } from "@/lib/auth";
+import { checkLoginAllowed } from "@/lib/login-throttle";
+import { getClientIpFromHeaders } from "@/lib/rate-limit";
 import { validatePasswordStrength } from "@/lib/password";
 import { ActionResult, errorResult, successResult, ValidationError } from "@/lib/errors";
 import { reportError } from "@/lib/monitoring";
@@ -38,6 +41,21 @@ export async function loginAction(formData: FormData): Promise<ActionResult<Redi
     };
 
     const validated = loginSchema.parse(rawData);
+
+    // Shared IP + account throttling (fail-closed). Denials use the generic
+    // credential message so throttling state is never exposed.
+    try {
+      const headerList = await headers();
+      const verdict = await checkLoginAllowed({
+        ip: getClientIpFromHeaders(headerList),
+        email: validated.email,
+      });
+      if (!verdict.allowed) {
+        return errorResult(new ValidationError("Invalid email or password"));
+      }
+    } catch {
+      return errorResult(new ValidationError("Invalid email or password"));
+    }
 
     const user = await validateCredentials(validated.email, validated.password);
     if (!user) {
