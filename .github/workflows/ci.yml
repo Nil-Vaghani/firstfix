@@ -7,6 +7,12 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+# CI-only placeholder so Prisma config loads offline (`generate` and
+# `validate` never connect). NOT a real database: unit tests mock Prisma or
+# override the URL in jest.global-setup; no production secret belongs here.
+env:
+  DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
+
 # GitHub-native superseded-run cancellation (replaces the previously used
 # third-party action, which is no longer available).
 concurrency:
