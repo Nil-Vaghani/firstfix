@@ -28,6 +28,20 @@ declare module "next-auth" {
 
 export const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
+  // Host and secret are explicit (never hardcoded, never logged):
+  // - trustHost: Preview and Production run behind Vercel's edge on HTTPS,
+  //   so forwarded host/proto headers are honored there. Local dev stays on
+  //   localhost, which Auth.js trusts regardless.
+  // - secret: Auth.js v5 also honours AUTH_SECRET; NEXTAUTH_SECRET is the
+  //   documented fallback (see DEPLOY.md). Missing secret fails at runtime,
+  //   never silently.
+  trustHost: true,
+  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
+  // Cookie policy mirrors Auth.js secure defaults and states them plainly:
+  // httpOnly + Secure in production (+ __Secure- name prefix), SameSite=Lax
+  // (strict would also serve the credentials flow, but Lax is the safe
+  // default that keeps any future OAuth redirect flow working).
+  useSecureCookies: process.env.NODE_ENV === "production",
   session: {
     // Credentials sign-in is only supported with the JWT strategy: the
     // database strategy throws `UnsupportedStrategy` on credentials login,

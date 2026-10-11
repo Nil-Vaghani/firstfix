@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
 import { deleteObject, isR2Configured } from "@/lib/storage";
 import { requireCsrf } from "@/lib/csrf";
+import { EDITABLE_STATUSES } from "@/lib/domain";
 import { withRateLimit } from "@/lib/rate-limit";
 import { PhotoStatus } from "@prisma/client";
 
@@ -69,9 +70,8 @@ export const DELETE = withRateLimit(
         return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
       }
 
-      // Can only delete if job is still editable
-      const editableStatuses = ["ASSIGNED", "IN_PROGRESS", "REWORK"];
-      if (!editableStatuses.includes(job.status)) {
+      // Can only delete if job is still editable (authoritative rule)
+      if (!(EDITABLE_STATUSES as readonly string[]).includes(job.status)) {
         return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
       }
     }
@@ -111,9 +111,10 @@ export const DELETE = withRateLimit(
           action: "DELETE_PHOTO",
           entity: "PhotoAsset",
           entityId: photoId,
+          // Minimized: the deleted row's storage key is not recorded (the
+          // final key is deterministic from entityId if ever needed).
           metadata: {
             checkItemId: photoAsset.checkItemId,
-            objectKey: photoAsset.objectKey,
             previousStatus: photoAsset.status,
           },
         },

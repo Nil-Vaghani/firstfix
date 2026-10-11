@@ -29,9 +29,21 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
 
   const job = await prisma.job.findFirst({
     where: { id, organizationId: orgId },
-    include: { checks: { orderBy: { order: "asc" } }, visits: { orderBy: { date: "asc" } }, building: true, subcontractor: true },
+    include: {
+      checks: { orderBy: { order: "asc" }, include: { photo: { select: { id: true, status: true } } } },
+      visits: { orderBy: { date: "asc" } },
+      building: true,
+      subcontractor: true,
+    },
   });
   if (!job) notFound();
+
+  // Hydrate photo status (id/status only — never storage keys) so confirmed
+  // photos still read as confirmed after reload.
+  const checks = job.checks.map((c) => ({
+    ...c,
+    photoStatus: c.photo?.status ?? null,
+  })) as unknown as CheckLike[];
 
   const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -72,9 +84,9 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Verification checklist</h2>
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <ul className="divide-y divide-slate-100">
-              {job.checks.map((c) => {
-                const pass = checkPasses(c as unknown as CheckLike);
-                const problem = checkProblem(c as unknown as CheckLike);
+              {checks.map((c) => {
+                const pass = checkPasses(c);
+                const problem = checkProblem(c);
                 return (
                   <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3">
                     <div className="min-w-0">

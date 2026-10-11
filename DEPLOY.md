@@ -78,24 +78,54 @@ npm run db:reset
 # This: prisma migrate reset --force + seed
 ```
 
-### Production (Vercel)
+### Production and Preview migration policy (explicit)
 
-**Automatic on Deploy** (recommended):
+| Environment | Database | How migrations are applied |
+|-------------|----------|----------------------------|
+| Preview | Dedicated Neon Preview branch (never production credentials) | Controlled manual run of `npm run db:migrate:deploy` against the Preview branch, then deploy the app. |
+| Production | Production Neon branch | Controlled manual run of `npm run db:migrate:deploy` with `DIRECT_DATABASE_URL`, then deploy the app. |
 
-1. Add `prisma migrate deploy` to Vercel Build Command:
-   ```
-   prisma migrate deploy && prisma generate && next build
-   ```
+**Never auto-migrate in the build.** The Vercel build command for every
+environment is:
 
-2. Or use a separate deploy script:
-   ```bash
-   # In package.json:
-   "db:migrate:deploy": "prisma migrate deploy"
-   ```
+```
+prisma generate && next build
+```
 
-3. Vercel runs this on every production deploy — safe, idempotent, applies only pending migrations.
+Do NOT prepend `prisma migrate deploy` to the build command. Automatic
+migration-on-deploy applies unreviewed schema changes to live databases with
+no verification gate: a bad migration ships together with the code that
+depends on it, and a failed deploy leaves schema and code out of sync. The
+controlled workflow below keeps the two steps separable and verifiable.
 
-### Manual Production Migration (if needed)
+Controlled migration procedure (Preview and Production — same steps, different
+target):
+
+```bash
+# 1. Confirm the target is the intended NON-production (Preview) or the
+#    intended production database, using metadata only (never print the URL):
+#    SELECT current_database(), inet_server_addr();
+npm run db:migrate:status   # review pending migrations first
+# 2. Apply pending migrations only (idempotent, never db push):
+npm run db:migrate:deploy
+# 3. Confirm:
+npm run db:migrate:status   # expect "Database schema is up to date!"
+npx prisma validate
+# 4. Only then deploy the application build.
+```
+
+Forbidden against Preview and Production alike:
+
+- `prisma db push` (bypasses the migration history; can drop data) — the
+  `db:push` npm script is guarded and refuses non-local targets.
+- `prisma migrate reset` / `npm run db:reset` — destructive by design; the
+  npm script is guarded and refuses non-local targets without explicit opt-in.
+- `npm run db:seed` outside a verified disposable database — the seed wipes
+  every table first; the seed itself refuses production targets. Never set
+  `ALLOW_DEMO_SEED=true` in production (Vercel production is refused
+  regardless).
+
+### Manual Production Migration (controlled — the only supported path)
 
 ```bash
 # From local machine with DIRECT_DATABASE_URL set
@@ -108,7 +138,8 @@ npm run db:migrate:deploy
 ### Vercel Project Settings
 
 - **Framework Preset**: Next.js
-- **Build Command**: `prisma migrate deploy && prisma generate && next build`
+- **Build Command**: `prisma generate && next build` (migrations are applied
+  separately via the controlled procedure in §4 — never in the build)
 - **Install Command**: `npm install` (runs `postinstall: prisma generate` automatically)
 - **Output Directory**: `.next` (default)
 
@@ -260,6 +291,45 @@ Smoke-test critical paths:
 - Quarterly: Create restore branch from 1 hour ago, verify data
 - Document results in runbook
 
+### Preview-only restore drill (NOT VERIFIED — do not touch production)
+
+> This drill has NOT been performed and MUST NOT be performed against
+> production or any shared database without explicit owner authorization. It
+> targets a disposable Neon Preview branch only.
+
+Prerequisites: a dedicated Preview branch with its own pooled/direct URLs
+(see §5b), disposable demo data only, no real user content.
+
+1. **Record the starting point** (metadata only, never print URLs):
+   `SELECT current_database(), inet_server_addr();` — confirm it is the
+   Preview branch. Record the branch id, timestamp and job/photo counts:
+   `SELECT count(*) FROM "Job"; SELECT count(*) FROM "PhotoAsset";`
+2. **Create a restore point**: in the Neon Console → Branches → the Preview
+   branch → "Create branch from point in time" (e.g. 5 minutes ago). Record
+   the new branch id.
+3. **Simulate loss on the Preview branch only**: delete one disposable demo
+   job through the app UI (never raw SQL against shared data).
+4. **Restore**: point Preview `DATABASE_URL`/`DIRECT_DATABASE_URL` at the
+   restore branch, redeploy the Preview deployment, re-run the counts from
+   step 1.
+5. **Expected results**: counts match the pre-deletion snapshot; `/api/health`
+   reports healthy; login and the installer/ops reads work; the deleted demo
+   job is back.
+6. **Recovery checks**: `npm run db:migrate:status` → "Database schema is up
+   to date!"; no `FAILED` photo assets attributable to the drill; audit rows
+   for the drill window reviewed.
+7. **Tear down**: delete the throwaway branches when done; restore Preview
+   env vars to the canonical Preview branch.
+
+Photo-storage recovery while R2 is disabled: there are no real photo objects,
+so nothing can be lost — but equally, no photo recovery has ever been
+exercised. Before real photos are stored, the following planning is still
+required (NOT VERIFIED): enable R2 object versioning or a replicated backup
+bucket for the production bucket; define who may restore objects and how the
+database rows are re-reconciled afterwards (the orphan reconciler only
+handles temp objects, not final-object restore); run the drill above against
+the TEST bucket first. Until then, treat photo durability as single-copy.
+
 ## 9. Database Troubleshooting
 
 ### Common Issues
@@ -317,13 +387,13 @@ Smoke-test critical paths:
 npm run db:migrate:dev --name feature_name   # Create + apply migration
 npm run db:migrate:status                    # Check migration status
 npm run db:studio                            # Open Prisma Studio
-npm run db:reset                             # Full reset + seed
+npm run db:reset                             # Full reset + seed (guarded: local/disposable only)
 
-# Production (local with DIRECT_DATABASE_URL)
+# Preview / Production (controlled — verify target first, see §4)
 npm run db:migrate:deploy                    # Apply pending migrations
 
-# Vercel Deploy (automatic)
-# Build command: prisma migrate deploy && prisma generate && next build
+# Vercel Deploy (migrations are NOT part of the build)
+# Build command: prisma generate && next build
 ```
 ## 12. Security Hardening (Phase 5)
 

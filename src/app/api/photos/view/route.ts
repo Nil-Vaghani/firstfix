@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, getServerOrgId } from "@/lib/server-auth";
 import { createPresignedViewUrl, isR2Configured } from "@/lib/storage";
+import { withRateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
-  try {
+  // Signed-URL minting is throttled like the other photo endpoints so one
+  // client cannot mass-mint view URLs (fail-closed like photo mutations).
+  return withRateLimit("photo-view", async (innerRequest: NextRequest) => {
+    try {
     // Check R2 configuration
     if (!isR2Configured()) {
       return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
@@ -21,7 +25,7 @@ export async function GET(request: NextRequest) {
     const userRole = session.user.role;
 
     // Get photo ID from query params
-    const searchParams = request.nextUrl.searchParams;
+    const searchParams = innerRequest.nextUrl.searchParams;
     const photoId = searchParams.get("photoId");
 
     if (!photoId) {
@@ -78,8 +82,9 @@ export async function GET(request: NextRequest) {
       sizeBytes: photoAsset.sizeBytes,
       expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     });
-  } catch (error) {
-    console.error("[ViewPhoto] Error:", error);
-    return NextResponse.json({ error: "Failed to generate view URL" }, { status: 500 });
-  }
+    } catch (error) {
+      console.error("[ViewPhoto] Error:", error);
+      return NextResponse.json({ error: "Failed to generate view URL" }, { status: 500 });
+    }
+  }, { limit: 60, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }

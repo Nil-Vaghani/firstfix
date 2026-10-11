@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { JobStatus, JobType, CheckType } from "../src/lib/enums";
 import { hashPassword } from "../src/lib/password";
+import { assertSafeDbTarget } from "../src/lib/db-safety";
 
 const prisma = new PrismaClient();
 
@@ -67,6 +68,12 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
 }
 
 async function main() {
+  // Production safety: the seed wipes every table below, so refuse anything
+  // that is not a local/disposable target (or an explicitly opted-in
+  // ALLOW_DEMO_SEED=true environment) BEFORE touching the database.
+  // Never set ALLOW_DEMO_SEED in production.
+  assertSafeDbTarget(process.env, "seed");
+
   // Clean slate - delete in correct order (respecting foreign keys)
   await prisma.visit.deleteMany();
   await prisma.checkItem.deleteMany();
@@ -91,6 +98,11 @@ async function main() {
 
   // Create demo users
   const passwordHash = await hashPassword("DemoPass123!");
+
+  // Single source of truth for the live-installer demo identity: the OPEN
+  // ASSIGNED demo jobs below must use this name, because the installer app
+  // matches jobs via `installerName === authenticated user.name`.
+  const DEMO_INSTALLER_NAME = "Demo Installer";
 
   const adminUser = await prisma.user.create({
     data: {
@@ -120,7 +132,7 @@ async function main() {
     data: {
       email: "installer@demo.firstfix.app",
       passwordHash,
-      name: "Demo Installer",
+      name: DEMO_INSTALLER_NAME,
       role: "INSTALLER",
       organizationId: org.id,
       status: "ACTIVE",
@@ -203,9 +215,9 @@ async function main() {
   const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
 
   // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
-  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: "D. Krause", scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
+  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
 
   // Create PhotoAsset records for demo PHOTO checks that have photoData (placeholder)
   // These are marked PENDING (not CONFIRMED) since they are just placeholders

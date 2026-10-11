@@ -267,6 +267,37 @@ export function withRateLimit<T extends unknown[]>(
 }
 
 /**
+ * Rate limit check for cookie-authenticated server actions (job mutations).
+ * Server actions carry no NextRequest, so the caller passes the request
+ * headers (via `next/headers`). Identity resolution reuses
+ * `getClientIpFromHeaders` (x-real-ip first — see above).
+ *
+ * Fail-closed by design: when the counter backend is unreachable the
+ * mutation would fail on its own database access anyway, so the request is
+ * denied with a retry hint instead of running unthrottled. Returns the
+ * seconds until the next window for honest Retry-After messaging.
+ */
+export async function checkServerActionRateLimit(
+  headers: Headers,
+  endpoint: string,
+  limit: number,
+  windowMs: number = WINDOW_MS
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const ip = getClientIpFromHeaders(headers);
+  const now = Date.now();
+  const windowStart = BigInt(Math.floor(now / windowMs) * windowMs);
+  const key = rateLimitKey(endpoint, ip, windowStart);
+  const result = await checkRateLimitWithKey(key, windowStart, limit, windowMs);
+  if (!result.allowed || result.backendError) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((result.resetAt - Date.now()) / 1000)),
+    };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+/**
  * Endpoint name constants for rate limiting:
  * - "login": max 10 requests per 1-minute window per IP (prevents brute force)
  * - "register": max 60 requests per 1-minute window per IP

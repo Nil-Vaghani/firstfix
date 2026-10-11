@@ -29,6 +29,29 @@ export interface UploadAuthResult {
   expiresAt: Date;
 }
 
+/**
+ * Thrown when the storage backend cannot be reached or fails transiently
+ * (network outage, 5xx, credentials/endpoint problems). Callers must treat
+ * this as retryable: never mark an upload permanently FAILED because of it.
+ * A missing object or definitively invalid content is NOT this error — those
+ * stay ordinary null/false results.
+ */
+export class StorageUnavailableError extends Error {
+  constructor(message = "Photo storage temporarily unavailable") {
+    super(message);
+    this.name = "StorageUnavailableError";
+  }
+}
+
+/** True for storage "no such key" failures (object simply absent). */
+export function isNotFoundStorageError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { name?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } };
+  if (err.name === "NotFound" || err.name === "NoSuchKey" || err.name === "NotFoundException") return true;
+  if (err.Code === "NoSuchKey" || err.Code === "NotFound") return true;
+  return err.$metadata?.httpStatusCode === 404;
+}
+
 export interface PhotoMetadata {
   contentType: string;
   sizeBytes: number;
@@ -137,7 +160,12 @@ export async function validateImageMagicBytes(objectKey: string): Promise<{ vali
 
     return { valid: false, error: "Invalid or unsupported image format" };
   } catch (error) {
-    return { valid: false, error: "Failed to validate image" };
+    // A missing object is definitive (nothing to validate); an outage must
+    // propagate as retryable instead of looking like invalid content.
+    if (isNotFoundStorageError(error)) {
+      return { valid: false, error: "Upload not found" };
+    }
+    throw new StorageUnavailableError();
   }
 }
 
@@ -165,6 +193,11 @@ export async function createPresignedUploadUrl(
 /**
  * Verify the uploaded object exists and get its metadata
  * Also validates magic bytes
+ *
+ * Returns null ONLY for definitive outcomes: the object is absent or its
+ * content is not a supported image. Storage outages throw
+ * StorageUnavailableError so callers can answer 503/retry without marking
+ * the asset FAILED.
  */
 export async function verifyUploadedObject(objectKey: string): Promise<PhotoMetadata | null> {
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
@@ -190,13 +223,18 @@ export async function verifyUploadedObject(objectKey: string): Promise<PhotoMeta
       sizeBytes: response.ContentLength || 0,
     };
   } catch (error) {
-    return null;
+    if (error instanceof StorageUnavailableError) throw error;
+    if (isNotFoundStorageError(error)) return null;
+    throw new StorageUnavailableError();
   }
 }
 
 /**
  * Copy uploaded object from temp/quarantine key to final immutable key
  * This prevents replay attacks since the presigned URL only works for the temp key
+ *
+ * Returns true on success. Storage outages throw StorageUnavailableError so
+ * callers answer 503/retry instead of recording a permanent failure.
  */
 export async function promoteToFinalKey(tempObjectKey: string, finalObjectKey: string): Promise<boolean> {
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
@@ -214,7 +252,8 @@ export async function promoteToFinalKey(tempObjectKey: string, finalObjectKey: s
     return true;
   } catch (error) {
     console.error("[Storage] Failed to promote object to final key:", error);
-    return false;
+    if (isNotFoundStorageError(error)) return false;
+    throw new StorageUnavailableError();
   }
 }
 
@@ -403,7 +442,8 @@ async function recoverConfirmedRow(
           action: "RECOVER_PHOTO",
           entity: "PhotoAsset",
           entityId: asset.id,
-          metadata: { finalObjectKey, tempObjectKey: asset.objectKey, sizeBytes: stat.sizeBytes },
+          // Minimized: no storage object keys in audit rows.
+          metadata: { checkItemId: asset.checkItemId, sizeBytes: stat.sizeBytes },
         },
       });
     });
@@ -701,9 +741,13 @@ export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
 /**
  * Validate that the uploaded object's size is within the allowed limit.
- * Returns the metadata if valid, or null if the object exceeds the size limit.
+ * Returns the metadata if valid, or a definitive failure otherwise.
+ *
+ * `notFound` marks "object absent" (retryable — never FAILED). Transport
+ * failures throw StorageUnavailableError (retryable — never FAILED). Only a
+ * successfully-read oversized/empty object is a content failure.
  */
-export async function validateObjectSize(objectKey: string): Promise<{ valid: boolean; error?: string; metadata?: PhotoMetadata }> {
+export async function validateObjectSize(objectKey: string): Promise<{ valid: boolean; error?: string; metadata?: PhotoMetadata; notFound?: boolean }> {
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
     throw new Error("R2 not configured");
   }
@@ -727,6 +771,9 @@ export async function validateObjectSize(objectKey: string): Promise<{ valid: bo
 
     return { valid: true, metadata: { contentType: response.ContentType || "application/octet-stream", sizeBytes } };
   } catch (error) {
-    return { valid: false, error: "Failed to validate object size" };
+    if (isNotFoundStorageError(error)) {
+      return { valid: false, notFound: true, error: "Upload not found, please retry the upload" };
+    }
+    throw new StorageUnavailableError();
   }
 }

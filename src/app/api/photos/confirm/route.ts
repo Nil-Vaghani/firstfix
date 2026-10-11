@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
-import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize, buildFinalObjectKey } from "@/lib/storage";
+import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize, buildFinalObjectKey, StorageUnavailableError } from "@/lib/storage";
+import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
@@ -56,14 +57,25 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Photo not found" }, { status: 404 });
       }
 
-      // Verify the photo is in PENDING state (not already confirmed or failed)
+      // Verify the photo is in PENDING state (not already confirmed or failed).
+      // Re-confirming a CONFIRMED asset is an idempotent success (same ids,
+      // no duplicate side effects) so client retries are safe.
+      if (photoAsset.status === PhotoStatus.CONFIRMED) {
+        return NextResponse.json({
+          success: true,
+          photoId: photoAsset.id,
+          checkId: photoAsset.checkItemId,
+        });
+      }
       if (photoAsset.status !== PhotoStatus.PENDING) {
-        return NextResponse.json({ error: "Photo cannot be confirmed in current state" }, { status: 409 });
+        return NextResponse.json(
+          { error: "Photo cannot be confirmed in its current state. Re-authorize the upload to retry." },
+          { status: 409 },
+        );
       }
 
-      // Verify job is still editable
-      const editableStatuses = ["ASSIGNED", "IN_PROGRESS", "REWORK"];
-      if (!editableStatuses.includes(photoAsset.checkItem?.job.status || "")) {
+      // Verify job is still editable (authoritative rule — agrees with server actions)
+      if (!(EDITABLE_STATUSES as readonly string[]).includes(photoAsset.checkItem?.job.status || "")) {
         return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
       }
 
@@ -85,19 +97,37 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid photo state" }, { status: 400 });
       }
 
-      // Verify the object exists in R2 and get its metadata (includes magic bytes validation)
-      const metadata = await verifyUploadedObject(tempObjectKey);
+      // Verify the object exists in R2 and get its metadata (includes magic bytes validation).
+      // Missing objects are retryable (never FAILED): the upload may not have
+      // landed yet. Storage outages answer 503 (never FAILED).
+      let metadata;
+      try {
+        metadata = await verifyUploadedObject(tempObjectKey);
+      } catch (error) {
+        if (error instanceof StorageUnavailableError) {
+          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+        }
+        throw error;
+      }
       if (!metadata) {
-        // Mark as failed
-        await prisma.photoAsset.update({
-          where: { id: photoId },
-          data: { status: PhotoStatus.FAILED },
-        });
         return NextResponse.json({ error: "Uploaded object not found in storage or invalid image format" }, { status: 404 });
       }
 
-      // Validate object size is within allowed limit
-      const sizeValidation = await validateObjectSize(tempObjectKey);
+      // Validate object size is within allowed limit. Only a successfully-read
+      // violating object is a definitive content failure (FAILED); a missing
+      // object or an outage stays retryable with the asset left PENDING.
+      let sizeValidation;
+      try {
+        sizeValidation = await validateObjectSize(tempObjectKey);
+      } catch (error) {
+        if (error instanceof StorageUnavailableError) {
+          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+        }
+        throw error;
+      }
+      if (sizeValidation.notFound) {
+        return NextResponse.json({ error: sizeValidation.error }, { status: 404 });
+      }
       if (!sizeValidation.valid) {
         await prisma.photoAsset.update({
           where: { id: photoId },
@@ -137,14 +167,21 @@ export async function POST(request: NextRequest) {
       const finalObjectKey = buildFinalObjectKey(orgId, jobId, checkId, photoId, filename);
 
       // Promote temp object to final immutable key (copy, not move)
-      // This prevents replay attacks - the presigned URL only works for the temp key
-      const promoted = await promoteToFinalKey(tempObjectKey, finalObjectKey);
+      // This prevents replay attacks - the presigned URL only works for the temp key.
+      // An outage throws StorageUnavailableError (503, asset stays PENDING for
+      // retry); a false return means the temp object vanished mid-confirm, so
+      // the asset also stays PENDING for a retry instead of FAILED.
+      let promoted;
+      try {
+        promoted = await promoteToFinalKey(tempObjectKey, finalObjectKey);
+      } catch (error) {
+        if (error instanceof StorageUnavailableError) {
+          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+        }
+        throw error;
+      }
       if (!promoted) {
-        await prisma.photoAsset.update({
-          where: { id: photoId },
-          data: { status: PhotoStatus.FAILED },
-        });
-        return NextResponse.json({ error: "Failed to finalize upload" }, { status: 500 });
+        return NextResponse.json({ error: "Uploaded object no longer available, please retry the upload" }, { status: 404 });
       }
 
       // Delete temp object after successful promotion. The result is tracked:
@@ -197,7 +234,8 @@ export async function POST(request: NextRequest) {
           });
         }
 
-        // Audit log
+        // Audit log (minimized: ids + validated content descriptors only —
+        // storage object keys are never written to audit rows).
         await tx.auditLog.create({
           data: {
             organizationId: orgId,
@@ -207,8 +245,6 @@ export async function POST(request: NextRequest) {
             entityId: photoId,
             metadata: {
               checkItemId: photoAsset.checkItemId,
-              tempObjectKey,
-              finalObjectKey,
               sizeBytes: validatedMetadata.sizeBytes,
               contentType: validatedMetadata.contentType,
             },

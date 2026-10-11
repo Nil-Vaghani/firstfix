@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password";
 import { setCsrfCookie } from "@/lib/csrf";
+import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
@@ -67,6 +68,17 @@ export async function POST(request: NextRequest) {
             status: "ACTIVE",
             emailVerified: new Date(),
           },
+        });
+
+        // Security-event audit (best-effort, never fails signup; ids only —
+        // no emails, passwords or secrets). Scoped to the created org/user.
+        await logAnonymousAudit({
+          organizationId: organization.id,
+          userId: user.id,
+          action: "REGISTER",
+          entity: "User",
+          entityId: user.id,
+          requestHeaders: innerRequest.headers,
         });
 
         return NextResponse.json(

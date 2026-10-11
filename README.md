@@ -55,7 +55,15 @@ npm run db:seed             # Loads synthetic German demo data
 npm run dev                 # http://localhost:3000
 ```
 
-### Demo Credentials (after seeding)
+### Demo Credentials (local development only — never production)
+
+> **Safety notice:** these accounts exist only in databases created by the
+> local demo seed. The seed script (`prisma/seed.ts`) **refuses to run
+> against production** (and `db:seed` / `db:reset` / `db:push` are guarded the
+> same way) — so these credentials can never be valid in production unless
+> someone deliberately bypasses the guard. Never seed production, never reuse
+> this password anywhere else, and rotate it immediately if it ever touches a
+> shared environment. See [DEPLOY.md](DEPLOY.md) for the seeding policy.
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -92,9 +100,9 @@ See [DEPLOY.md](DEPLOY.md) for complete production deployment guide including:
 - [ ] Neon PostgreSQL project created (Production + Dev branch)
 - [ ] Vercel project linked to repository
 - [ ] Environment variables set in Vercel (DATABASE_URL, DIRECT_DATABASE_URL, NEXTAUTH_SECRET, etc.)
-- [ ] Build command: `prisma migrate deploy && prisma generate && next build`
+- [ ] Build command: `prisma generate && next build` (never auto-migrate in build — see migration policy below)
 - [ ] Health endpoint responding: `/api/health`
-- [ ] Demo data seeded in production (optional)
+- [ ] Production database NOT seeded with demo data (the seed guard refuses production targets; never bypass it)
 
 ## Architecture Highlights
 

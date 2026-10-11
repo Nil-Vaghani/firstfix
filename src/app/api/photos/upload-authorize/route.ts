@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
-import { createPresignedUploadUrl, generateTempObjectKey, generateFinalObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
+import { createPresignedUploadUrl, generateTempObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
+import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
+
+/** True for Prisma unique-constraint violations (e.g. concurrent creates). */
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === "object" &&
+    (error as { code?: unknown }).code === "P2002"
+  );
+}
 
 export async function POST(request: NextRequest) {
   return withRateLimit("upload-authorize", async (innerRequest: NextRequest) => {
@@ -55,9 +65,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Check not found" }, { status: 404 });
       }
 
-      // Verify job is editable
-      const editableStatuses = ["ASSIGNED", "IN_PROGRESS", "REWORK"];
-      if (!editableStatuses.includes(check.job.status)) {
+      // Verify job is editable (authoritative rule — agrees with server actions)
+      if (!(EDITABLE_STATUSES as readonly string[]).includes(check.job.status)) {
         return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
       }
 
@@ -88,32 +97,84 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Create PhotoAsset record in PENDING state with TEMP object key
+      // Create (or reuse) the PhotoAsset record in PENDING state with a fresh
+      // TEMP object key. Retrying authorization while an attempt is PENDING —
+      // or after a FAILED attempt — resets the same row instead of creating a
+      // second one, so the unique checkItemId constraint can never surface as
+      // an uncaught 500 and no orphan attempt accumulates.
       const tempObjectKey = generateTempObjectKey(orgId, check.jobId, checkId, filename);
-      const finalObjectKey = generateFinalObjectKey(orgId, check.jobId, checkId, crypto.randomUUID(), filename);
 
-      const photoAsset = await prisma.photoAsset.create({
-        data: {
-          organizationId: orgId,
-          jobId: check.jobId,
-          checkItemId: check.id,
-          uploadedById: userId,
-          objectKey: tempObjectKey, // Store temp key for upload
-          tempObjectKey, // retained so the reconciler can clean leftovers
-          filename,
-          contentType,
-          sizeBytes: 0, // Will be updated on confirmation
-          status: PhotoStatus.PENDING,
-        },
+      let photoAsset;
+      const existingAsset = await prisma.photoAsset.findFirst({
+        where: { checkItemId: check.id, organizationId: orgId },
       });
+      if (existingAsset) {
+        photoAsset = await prisma.photoAsset.update({
+          where: { id: existingAsset.id },
+          data: {
+            jobId: check.jobId,
+            uploadedById: userId,
+            objectKey: tempObjectKey, // Store temp key for upload
+            tempObjectKey, // retained so the reconciler can clean leftovers
+            filename,
+            contentType,
+            sizeBytes: 0, // Will be updated on confirmation
+            status: PhotoStatus.PENDING,
+            uploadedAt: null,
+            confirmedAt: null,
+          },
+        });
+      } else {
+        try {
+          photoAsset = await prisma.photoAsset.create({
+            data: {
+              organizationId: orgId,
+              jobId: check.jobId,
+              checkItemId: check.id,
+              uploadedById: userId,
+              objectKey: tempObjectKey, // Store temp key for upload
+              tempObjectKey, // retained so the reconciler can clean leftovers
+              filename,
+              contentType,
+              sizeBytes: 0, // Will be updated on confirmation
+              status: PhotoStatus.PENDING,
+            },
+          });
+        } catch (error) {
+          // Lost a create race with a concurrent authorization for the same
+          // check: fall back to resetting the winner's row (deliberate 200
+          // with the same photoId, never an uncaught P2002 500).
+          if (!isUniqueConstraintError(error)) throw error;
+          const winner = await prisma.photoAsset.findFirst({
+            where: { checkItemId: check.id, organizationId: orgId },
+          });
+          if (!winner) throw error;
+          photoAsset = await prisma.photoAsset.update({
+            where: { id: winner.id },
+            data: {
+              jobId: check.jobId,
+              uploadedById: userId,
+              objectKey: tempObjectKey,
+              tempObjectKey,
+              filename,
+              contentType,
+              sizeBytes: 0,
+              status: PhotoStatus.PENDING,
+              uploadedAt: null,
+              confirmedAt: null,
+            },
+          });
+        }
+      }
 
       // Generate presigned PUT URL for TEMP key (5 minutes expiry)
       const uploadUrl = await createPresignedUploadUrl(tempObjectKey, contentType, 300);
 
+      // The response carries only the presigned upload URL and ids. Storage
+      // object keys (temp or final) are never exposed: the client uploads to
+      // the URL and references the asset by photoId from here on.
       return NextResponse.json({
         uploadUrl,
-        objectKey: tempObjectKey,
-        finalObjectKey, // Client doesn't use this directly but server knows it
         photoId: photoAsset.id,
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
       });

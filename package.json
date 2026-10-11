@@ -9,14 +9,15 @@
     "postinstall": "prisma generate",
     "lint": "eslint",
     "test": "jest --runInBand",
-    "db:reset": "prisma migrate reset --force && prisma db seed",
-    "db:seed": "prisma db seed",
+    "test:e2e:layout": "playwright test e2e/installer-layout.spec.ts",
+    "db:reset": "tsx scripts/db-guard.ts reset && prisma migrate reset --force && prisma db seed",
+    "db:seed": "tsx scripts/db-guard.ts seed && prisma db seed",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push"
+    "db:push": "tsx scripts/db-guard.ts push && prisma db push"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
@@ -32,6 +33,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.0",
     "@tailwindcss/postcss": "^4",
     "@types/jest": "^29.5.0",
     "@types/node": "^20",

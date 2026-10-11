@@ -134,6 +134,17 @@ export async function validateCredentials(email: string, password: string): Prom
   }
   if (user.status !== "ACTIVE") return null;
 
+  // Account lockout: a lockout set by repeated failures stays enforced until
+  // it expires, even with the correct password. Attempts during an active
+  // lockout cost the same uniform bcrypt comparison (no timing oracle, no
+  // lockout-state leak) but neither extend the lockout nor reset counters —
+  // so attackers cannot lock accounts permanently, and recovery is automatic
+  // once attempts stop. Failures after expiry re-lock via handleFailedLogin.
+  if (user.lockedUntil && user.lockedUntil > new Date()) {
+    await verifyPassword(password, user.passwordHash);
+    return null;
+  }
+
   const isValid = await verifyPassword(password, user.passwordHash);
   if (!isValid) {
     await handleFailedLogin(user.id);
@@ -191,7 +202,11 @@ export async function registerUser(data: {
   name?: string;
   organizationName: string;
   organizationSlug: string;
-  role?: UserRole;
+  // Self-service signup always creates a brand-new organization, so the only
+  // grantable role is that organization's admin. The parameter is kept for
+  // explicitness but typed so no caller — and no client input — can escalate
+  // to any other role (e.g. SUPER_ADMIN) through this path.
+  role?: "ORG_ADMIN";
 }): Promise<SessionUser> {
   const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
   if (existingUser) {
@@ -255,7 +270,11 @@ export function getSessionCookieOptions(rememberMe = false) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
+    // Consistent with setSessionCookie: Strict for this first-party,
+    // non-OAuth session cookie (the Auth.js session cookie intentionally
+    // stays Lax — see auth-config.ts — so the two policies are documented
+    // per cookie instead of drifting silently).
+    sameSite: "strict" as const,
     maxAge: rememberMe ? SESSION_MAX_AGE_REMEMBER : SESSION_MAX_AGE,
     path: "/",
   };

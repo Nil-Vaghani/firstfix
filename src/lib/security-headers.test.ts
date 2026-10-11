@@ -6,11 +6,15 @@
  */
 import nextConfig from "../../next.config";
 
-async function getCspValue(): Promise<string> {
+async function getHeaderValue(key: string): Promise<string> {
   const routes = await nextConfig.headers!();
-  const csp = routes[0].headers.find((h) => h.key === "Content-Security-Policy");
-  if (!csp) throw new Error("CSP header missing");
-  return csp.value;
+  const header = routes[0].headers.find((h) => h.key === key);
+  if (!header) throw new Error(`${key} header missing`);
+  return header.value;
+}
+
+async function getCspValue(): Promise<string> {
+  return getHeaderValue("Content-Security-Policy");
 }
 
 describe("Content-Security-Policy header", () => {
@@ -35,5 +39,26 @@ describe("Content-Security-Policy header", () => {
     ]) {
       expect(value).toContain(directive);
     }
+  });
+});
+
+describe("Permissions-Policy header", () => {
+  // Deliberate policy: the installer photo-capture UI (getUserMedia) is a
+  // core first-party feature, so the same origin keeps camera access while
+  // every other origin is denied. A blanket camera=() would silently break
+  // photo capture; opening camera beyond self would leak the sensor.
+  it("allows camera for self only and disables the other sensors", async () => {
+    const value = await getHeaderValue("Permissions-Policy");
+    expect(value).toContain("camera=(self)");
+    expect(value).not.toContain("camera=()");
+    for (const disabled of ["microphone=()", "geolocation=()", "payment=()"]) {
+      expect(value).toContain(disabled);
+    }
+  });
+
+  it("keeps clickjacking and transport protections intact", async () => {
+    expect(await getHeaderValue("X-Frame-Options")).toBe("DENY");
+    expect(await getHeaderValue("X-Content-Type-Options")).toBe("nosniff");
+    expect(await getHeaderValue("Strict-Transport-Security")).toContain("max-age=31536000");
   });
 });

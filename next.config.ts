@@ -50,10 +50,14 @@ const nextConfig: NextConfig = {
             key: "X-Frame-Options",
             value: "DENY",
           },
-          // Permissions Policy - restrict sensitive browser features
+          // Permissions Policy - restrict sensitive browser features.
+          // camera=(self) is deliberate: the installer photo-capture UI
+          // (getUserMedia in PhotoInput) is a core first-party feature, so
+          // the same origin is allowed while every other origin is denied.
+          // All other sensors stay fully disabled.
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), payment=()",
+            value: "camera=(self), microphone=(), geolocation=(), payment=()",
           },
         ],
       },

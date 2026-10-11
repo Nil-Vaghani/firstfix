@@ -30,6 +30,31 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingPhotoId, setPendingPhotoId] = useState<string | null>(null);
+  // After a reload the server supplies photoId + CONFIRMED status but no
+  // short-lived view URL; resolve one client-side into local state only
+  // (never written back — no spurious server mutation).
+  const [fetchedViewUrl, setFetchedViewUrl] = useState<{ photoId: string; url: string } | null>(null);
+  const resolvedViewUrl =
+    photoViewUrl ?? (fetchedViewUrl?.photoId === photoId ? fetchedViewUrl.url : null);
+
+  useEffect(() => {
+    if (photoStatus !== "CONFIRMED" || !photoId || resolvedViewUrl) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
+        const viewData = await viewResponse.json();
+        if (!cancelled && viewResponse.ok && viewData.viewUrl) {
+          setFetchedViewUrl({ photoId, url: viewData.viewUrl });
+        }
+      } catch {
+        // Preview stays in the honest no-preview state; status is unaffected.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [photoStatus, photoId, resolvedViewUrl]);
 
   useEffect(() => {
     return () => {
@@ -242,9 +267,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     return (
       <div className="space-y-2">
         <div className="relative aspect-square max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
-          {photoViewUrl ? (
+          {resolvedViewUrl ? (
             <img
-              src={photoViewUrl}
+              src={resolvedViewUrl}
               alt={dePhoto.confirmedAlt}
               className="h-full w-full object-cover"
             />

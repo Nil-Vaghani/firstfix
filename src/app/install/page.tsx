@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { gateState, type CheckLike } from "@/lib/domain";
+import { gateState, EDITABLE_STATUSES, type CheckLike } from "@/lib/domain";
 import { deEmptyStates, deInstaller, jobTypeLabelDe } from "@/lib/de";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { requireServerInstallerOrAbove, getServerUserId } from "@/lib/server-auth";
+import { requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
 
 // Revalidate every 30 seconds (installer needs fresher data)
 export const revalidate = 30;
@@ -21,6 +21,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
   const pageNum = Math.max(1, parseInt(searchParams.page || "1"));
 
   const userId = await getServerUserId();
+  const orgId = await getServerOrgId();
   await requireServerInstallerOrAbove();
 
   // Get current user's name for filtering assigned jobs
@@ -39,12 +40,19 @@ export default async function InstallerList(props: InstallerListPageProps) {
     );
   }
 
-  // Fetch paginated jobs assigned to this installer within their organization
+  // Fetch paginated jobs assigned to this installer within their organization.
+  // Both predicates come from the authenticated Auth.js session (user.name +
+  // organizationId) — never from client input — so an installer only ever
+  // sees jobs in their own organization, even if another organization reuses
+  // the same installer display name.
+  // Checks include only the photo id/status needed for the gate counts —
+  // never storage object keys.
   const jobs = await prisma.job.findMany({
     where: {
       installerName: user.name,
+      organizationId: orgId,
     },
-    include: { checks: true, building: true },
+    include: { checks: { include: { photo: { select: { id: true, status: true } } } }, building: true },
     orderBy: { scheduledDate: "asc" },
     skip: (pageNum - 1) * JOBS_PER_PAGE,
     take: JOBS_PER_PAGE,
@@ -52,11 +60,12 @@ export default async function InstallerList(props: InstallerListPageProps) {
 
   // Get total count for pagination
   const total = await prisma.job.count({
-    where: { installerName: user.name },
+    where: { installerName: user.name, organizationId: orgId },
   });
 
-  const todo = jobs.filter((j) => ["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));
-  const done = jobs.filter((j) => !["ASSIGNED", "IN_PROGRESS", "REWORK"].includes(j.status));
+  // Open = editable per the authoritative rule; agrees with server enforcement.
+  const todo = jobs.filter((j) => (EDITABLE_STATUSES as readonly string[]).includes(j.status));
+  const done = jobs.filter((j) => !(EDITABLE_STATUSES as readonly string[]).includes(j.status));
   // Rework first (highest priority), otherwise earliest scheduled date.
   const open = [...todo.filter((j) => j.status === "REWORK"), ...todo.filter((j) => j.status !== "REWORK")];
   const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit" });
@@ -72,7 +81,13 @@ export default async function InstallerList(props: InstallerListPageProps) {
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Offen ({open.length})</h2>
         <div className="space-y-2">
           {open.map((j) => {
-            const g = gateState(j.checks as unknown as CheckLike[]);
+            // Hydrate the photo status loaded with the query so confirmed
+            // photos stay confirmed after reload (object keys never leave the server).
+            const checks = j.checks.map((c) => ({
+              ...c,
+              photoStatus: c.photo?.status ?? null,
+            })) as unknown as CheckLike[];
+            const g = gateState(checks);
             const rework = j.status === "REWORK";
             return (
               <Link key={j.id} href={`/install/${j.id}`} className={`block rounded-xl border bg-white p-4 hover:bg-emerald-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 ${rework ? "border-rose-300 hover:border-rose-400" : "border-slate-200 hover:border-emerald-300"}`}>

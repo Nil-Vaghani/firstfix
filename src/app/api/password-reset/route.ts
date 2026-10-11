@@ -6,6 +6,7 @@ import { hashPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { setCsrfCookie } from "@/lib/csrf";
+import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
@@ -48,6 +49,18 @@ export async function POST(request: NextRequest) {
       } catch (emailError) {
         console.error("[PasswordReset] Failed to send email:", emailError);
       }
+
+      // Security-event audit for the known-account path only (unknown emails
+      // cannot be org-scoped and stay unaudited — also enumeration-safe).
+      // Best-effort: never changes the normalized response.
+      await logAnonymousAudit({
+        organizationId: user.organizationId,
+        userId: user.id,
+        action: "PASSWORD_RESET_REQUEST",
+        entity: "User",
+        entityId: user.id,
+        requestHeaders: innerRequest.headers,
+      });
 
       // Same normalized message as the unknown-email path: the response must
       // not reveal whether the account exists.
@@ -109,6 +122,17 @@ export async function PUT(request: NextRequest) {
         prisma.verificationToken.delete({ where: { token } }),
         prisma.session.deleteMany({ where: { userId: user.id } }),
       ]);
+
+      // Security-event audit (best-effort, never fails the reset; the used
+      // token itself is never recorded — ids only).
+      await logAnonymousAudit({
+        organizationId: user.organizationId,
+        userId: user.id,
+        action: "PASSWORD_RESET_CONFIRM",
+        entity: "User",
+        entityId: user.id,
+        requestHeaders: innerRequest.headers,
+      });
 
       return NextResponse.json({ message: "Password reset successfully" }, { status: 200 });
     } catch (error) {

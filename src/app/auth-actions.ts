@@ -9,6 +9,7 @@ import { checkLoginAllowed } from "@/lib/login-throttle";
 import { getClientIpFromHeaders } from "@/lib/rate-limit";
 import { validatePasswordStrength } from "@/lib/password";
 import { ActionResult, errorResult, successResult, ValidationError } from "@/lib/errors";
+import { verifyCsrfAction } from "@/lib/csrf";
 import { reportError } from "@/lib/monitoring";
 
 const loginSchema = z.object({
@@ -81,8 +82,16 @@ export async function loginAction(formData: FormData): Promise<ActionResult<Redi
   }
 }
 
-export async function logoutAction(): Promise<ActionResult<RedirectResult>> {
+export async function logoutAction(csrfToken: string): Promise<ActionResult<RedirectResult>> {
   try {
+    // CSRF: sign-out destroys the session, so the double-submit token is
+    // required exactly like any other cookie-authenticated mutation. A
+    // cross-origin attacker cannot read the cookie value and therefore
+    // cannot forge a sign-out.
+    if (!(await verifyCsrfAction(csrfToken))) {
+      return errorResult(new Error("Invalid CSRF token"));
+    }
+
     const cookieStore = await import("next/headers").then((m) => m.cookies());
     const sessionToken = cookieStore.get("firstfix_session")?.value;
 

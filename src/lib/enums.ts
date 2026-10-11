@@ -56,11 +56,19 @@ export type Unit = (typeof Unit)[keyof typeof Unit];
 /**
  * Statuses that allow job editing/submission.
  * Extracted to a constant so it's used consistently everywhere.
+ *
+ * Authoritative rule (single source of truth — all UI filters, job
+ * mutations and photo routes must reuse this instead of inline literals):
+ * an installer works a job while it is ASSIGNED or IN_PROGRESS, and reworks
+ * it after ops requests changes (REWORK). SUBMITTED hands the job to ops
+ * review and locks installer edits; VERIFIED/CLOSED are terminal.
+ * This matches the rework workflow (requestRework → installer edits →
+ * resubmit), the installer list partition, and the documented state machine.
  */
 export const EDITABLE_JOB_STATUSES = [
   JobStatus.ASSIGNED,
   JobStatus.IN_PROGRESS,
-  JobStatus.SUBMITTED,
+  JobStatus.REWORK,
 ] as const;
 
 export type EditableJobStatus = (typeof EDITABLE_JOB_STATUSES)[number];

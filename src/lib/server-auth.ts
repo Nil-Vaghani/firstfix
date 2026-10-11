@@ -65,6 +65,42 @@ export async function requireServerInstallerOrAbove(): Promise<ServerSession> {
   return requireServerRole("INSTALLER", "OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER");
 }
 
+/**
+ * Action-safe Auth.js session helpers for cookie-authenticated server
+ * actions (e.g. job mutations in `src/app/actions.ts`) and audit logging.
+ *
+ * Unlike `requireServerAuth`/`requireServerRole` (which `redirect("/login")`
+ * for page renders), these throw `UnauthorizedError` so server actions can
+ * return their documented `{ success: false, error, message }` shape instead
+ * of triggering a `NEXT_REDIRECT`. The authenticated actor, role and
+ * organization always come from the verified Auth.js JWT session
+ * (re-validated against the DB in `getServerSession`) — never from
+ * client-supplied IDs.
+ */
+export async function requireActionAuth(): Promise<ServerSession> {
+  const session = await getServerSession();
+  if (!session) {
+    throw new UnauthorizedError("Unauthorized");
+  }
+  return session;
+}
+
+export async function requireActionRole(...allowedRoles: string[]): Promise<ServerSession> {
+  const session = await requireActionAuth();
+  if (!allowedRoles.includes(session.user.role)) {
+    throw new ForbiddenError("Insufficient permissions");
+  }
+  return session;
+}
+
+export async function requireActionOpsOrAdmin(): Promise<ServerSession> {
+  return requireActionRole("OPS", "ORG_ADMIN", "SUPER_ADMIN");
+}
+
+export async function requireActionInstallerOrAbove(): Promise<ServerSession> {
+  return requireActionRole("INSTALLER", "OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER");
+}
+
 export async function getServerOrgId(): Promise<string> {
   const session = await getServerSession();
   if (!session) {

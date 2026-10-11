@@ -59,6 +59,13 @@ export class InvalidStateError extends AppError {
   }
 }
 
+export class RateLimitError extends AppError {
+  constructor(message: string = "Too many requests, please retry shortly") {
+    super("RATE_LIMITED", message, 429);
+    this.name = "RateLimitError";
+  }
+}
+
 /**
  * Type-safe result wrapper for server actions.
  * Ensures consistent return format: { success: boolean, data?: T, error?: string, message?: string }

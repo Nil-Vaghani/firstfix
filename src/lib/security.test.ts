@@ -1,7 +1,53 @@
 import { hashPassword, validatePasswordStrength } from "./password";
+import { gateState, type CheckLike } from "./domain";
+import { UnauthorizedError } from "./errors";
+import { authConfig } from "./auth-config";
+import { getServerOrgId, requireActionInstallerOrAbove } from "./server-auth";
+import { auth } from "./auth-config";
+import { prisma } from "./db";
 
-// These tests verify the auth logic without database dependencies
-// Database integration tests would require a separate test database setup
+// `next-auth` ships ESM that Jest (CommonJS) cannot parse — mock the module
+// boundaries and test the pure config object plus the DB-backed session
+// helpers, exactly like `auth-session.test.ts` does.
+jest.mock("next-auth", () => ({
+  __esModule: true,
+  default: jest.fn(() => ({
+    auth: jest.fn(),
+    handlers: {},
+    signIn: jest.fn(),
+    signOut: jest.fn(),
+  })),
+}));
+
+jest.mock("@auth/prisma-adapter", () => ({
+  PrismaAdapter: jest.fn(() => ({})),
+}));
+
+jest.mock("next-auth/providers/credentials", () => ({
+  __esModule: true,
+  default: jest.fn((opts: Record<string, unknown>) => ({ id: "credentials", ...opts })),
+}));
+
+jest.mock("@/lib/db", () => ({
+  prisma: {
+    user: { findUnique: jest.fn() },
+  },
+}));
+
+jest.mock("@/lib/auth", () => ({
+  validateCredentials: jest.fn(),
+}));
+
+jest.mock("@/lib/login-throttle", () => ({
+  checkLoginAllowed: jest.fn(),
+}));
+
+jest.mock("@/lib/rate-limit", () => ({
+  getClientIpFromHeaders: jest.fn(),
+}));
+
+const mockAuth = auth as jest.Mock;
+const mockUserFind = prisma.user.findUnique as unknown as jest.Mock;
 
 describe("Authentication & Authorization - Unit Logic", () => {
   describe("Password Strength Validation", () => {
@@ -63,51 +109,131 @@ describe("Authentication & Authorization - Unit Logic", () => {
   });
 
   describe("Role Definitions", () => {
-    it("should have correct role hierarchy", () => {
-      const roles = ["SUPER_ADMIN", "ORG_ADMIN", "OPS", "INSTALLER", "SUBCONTRACTOR_MANAGER", "VIEWER"];
-      // Verify all roles are defined
-      expect(roles).toContain("SUPER_ADMIN");
-      expect(roles).toContain("ORG_ADMIN");
-      expect(roles).toContain("OPS");
-      expect(roles).toContain("INSTALLER");
-      expect(roles).toContain("SUBCONTRACTOR_MANAGER");
-      expect(roles).toContain("VIEWER");
+    // The documented hierarchy is enforced by the server role gates — an
+    // INSTALLER must never pass an ops gate, while every ops-level role does.
+    it.each(["OPS", "ORG_ADMIN", "SUPER_ADMIN"])("admits %s through the ops gate", async (role) => {
+      mockAuth.mockResolvedValue({ user: { id: "u" }, expires: new Date().toISOString() });
+      mockUserFind.mockResolvedValue({
+        id: "u",
+        email: "u@example.com",
+        name: "U",
+        role,
+        status: "ACTIVE",
+        organizationId: "org-1",
+        organization: { id: "org-1", slug: "demo" },
+      });
+      const { requireActionOpsOrAdmin } = await import("./server-auth");
+      await expect(requireActionOpsOrAdmin()).resolves.toMatchObject({ user: { role } });
     });
+
+    it.each(["INSTALLER", "VIEWER", "SUBCONTRACTOR_MANAGER"])(
+      "rejects %s at the ops gate",
+      async (role) => {
+        mockAuth.mockResolvedValue({ user: { id: "u" }, expires: new Date().toISOString() });
+        mockUserFind.mockResolvedValue({
+          id: "u",
+          email: "u@example.com",
+          name: "U",
+          role,
+          status: "ACTIVE",
+          organizationId: "org-1",
+          organization: { id: "org-1", slug: "demo" },
+        });
+        const { requireActionOpsOrAdmin } = await import("./server-auth");
+        await expect(requireActionOpsOrAdmin()).rejects.toThrow("Insufficient permissions");
+      },
+    );
   });
 
   describe("Session Constants", () => {
-    it("should have reasonable session durations", () => {
-      const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
-      const SESSION_MAX_AGE_REMEMBER = 60 * 60 * 24 * 365; // 1 year
-      
-      expect(SESSION_MAX_AGE).toBe(2592000); // 30 days in seconds
-      expect(SESSION_MAX_AGE_REMEMBER).toBe(31536000); // 1 year in seconds
+    it("pins the 30-day JWT session max age", () => {
+      expect(authConfig.session?.strategy).toBe("jwt");
+      expect(authConfig.session?.maxAge).toBe(60 * 60 * 24 * 30);
     });
   });
 });
 
+function booleanCheck(overrides: Partial<CheckLike> = {}): CheckLike {
+  return {
+    id: "check-1",
+    label: "Check",
+    labelDe: "Prüfpunkt",
+    type: "BOOLEAN",
+    required: true,
+    unit: null,
+    expectedMin: null,
+    expectedMax: null,
+    valueText: "true",
+    photoData: null,
+    photoId: null,
+    photoStatus: null,
+    photoViewUrl: null,
+    done: true,
+    order: 0,
+    ...overrides,
+  };
+}
+
 describe("Verification Gate Logic", () => {
-  // These tests verify the core business logic that prevents bypassing the verification gate
-  // They are in domain.test.ts and pass successfully
-  
-  it("should have verification gate tests passing", () => {
-    // This is a placeholder - actual tests are in domain.test.ts
-    expect(true).toBe(true);
+  // The server-side submit gate (see submitJob): submission is possible if
+  // and only if every required check passes — the rule that makes the
+  // second site visit avoidable.
+  it("blocks submission while a required check is incomplete", () => {
+    const gate = gateState([booleanCheck(), booleanCheck({ id: "check-2", done: false, valueText: "false" })]);
+    expect(gate.canSubmit).toBe(false);
+    expect(gate.blocking.map((c) => c.id)).toEqual(["check-2"]);
+  });
+
+  it("allows submission once every required check passes", () => {
+    const gate = gateState([booleanCheck(), booleanCheck({ id: "check-2" })]);
+    expect(gate.canSubmit).toBe(true);
+    expect(gate.requiredPassing).toBe(gate.requiredTotal);
   });
 });
 
 describe("Multi-Tenancy Principles", () => {
-  it("should scope all queries by organizationId", () => {
-    // This principle is enforced in:
-    // - Server Actions (actions.ts) - all queries use getUserOrgId()
-    // - Server Components (pages) - all queries use getServerOrgId()
-    // - Audit logs - automatically scoped by session
-    expect(true).toBe(true);
+  beforeEach(() => {
+    jest.clearAllMocks();
   });
 
-  it("should enforce resource-level authorization for installers", () => {
-    // Installers can only access jobs assigned to them (by installerName)
-    // This is enforced in actions.ts via verifyJobAssignment()
-    expect(true).toBe(true);
+  it("rejects organization resolution for unauthenticated requests", async () => {
+    mockAuth.mockResolvedValue(null);
+
+    await expect(getServerOrgId()).rejects.toBeInstanceOf(UnauthorizedError);
+    expect(mockUserFind).not.toHaveBeenCalled();
+  });
+
+  it("derives the organization from the database user, never client input", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user-1" }, expires: new Date().toISOString() });
+    mockUserFind.mockResolvedValue({
+      id: "user-1",
+      email: "ops@example.com",
+      name: "Ops",
+      role: "OPS",
+      status: "ACTIVE",
+      organizationId: "org-db",
+      organization: { id: "org-db", slug: "db-org" },
+    });
+
+    await expect(getServerOrgId()).resolves.toBe("org-db");
+    expect(mockUserFind).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      include: { organization: { select: { id: true, slug: true } } },
+    });
+  });
+
+  it("rejects installer-level operations for disallowed roles", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user-9" }, expires: new Date().toISOString() });
+    mockUserFind.mockResolvedValue({
+      id: "user-9",
+      email: "viewer@example.com",
+      name: "Viewer",
+      role: "VIEWER",
+      status: "ACTIVE",
+      organizationId: "org-1",
+      organization: { id: "org-1", slug: "demo" },
+    });
+
+    await expect(requireActionInstallerOrAbove()).rejects.toThrow("Insufficient permissions");
   });
 });

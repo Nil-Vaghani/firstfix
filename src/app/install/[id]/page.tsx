@@ -36,9 +36,21 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
       organizationId: orgId,
       installerName: user.name,
     },
-    include: { checks: { orderBy: { order: "asc" } }, building: true },
+    // Photo relation carries only id/status for gate + preview state —
+    // storage object keys never leave the server (view URLs are minted
+    // per-request via /api/photos/view).
+    include: {
+      checks: { orderBy: { order: "asc" }, include: { photo: { select: { id: true, status: true } } } },
+      building: true,
+    },
   });
   if (!job) notFound();
+
+  // Hydrate confirmed-photo state so it survives reload.
+  const initialChecks = job.checks.map((c) => ({
+    ...c,
+    photoStatus: c.photo?.status ?? null,
+  })) as unknown as CheckLike[];
 
   const locked = !EDITABLE_STATUSES.includes(job.status as JobStatus);
   // Server-side capability flag only — no storage is contacted or activated.
@@ -75,7 +87,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
           <InstallerJob
             jobId={job.id}
             locked={locked}
-            initialChecks={job.checks as unknown as CheckLike[]}
+            initialChecks={initialChecks}
             storageAvailable={storageAvailable}
           />
         </div>
