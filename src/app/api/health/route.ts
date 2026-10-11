@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getBuildInfo } from "@/lib/build-info";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const start = Date.now();
+  // Safe non-secret identifiers: package version locally, Vercel commit
+  // short-SHA fallback on deployments (npm_package_version is unset at
+  // Vercel runtime, which previously forced `version: "unknown"`).
+  const build = getBuildInfo();
+  const buildFields = {
+    version: build.version,
+    ...(build.commitSha ? { commitSha: build.commitSha } : {}),
+  };
   
   try {
     // Test database connectivity
@@ -23,7 +32,7 @@ export async function GET() {
       // Shared PostgreSQL backend also backs throttling: a healthy probe
       // means rate limiting is enforced (active), not unverified.
       rateLimitBackend: "active",
-      version: process.env.npm_package_version || "unknown",
+      ...buildFields,
     });
   } catch (error) {
     const latency = Date.now() - start;
@@ -42,7 +51,7 @@ export async function GET() {
           latencyMs: latency,
         },
         rateLimitBackend: "unverified",
-        version: process.env.npm_package_version || "unknown",
+        ...buildFields,
       },
       { status: 503 }
     );

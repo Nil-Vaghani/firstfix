@@ -94,7 +94,10 @@ jobs:
         working-directory: .
 
       - name: Run Jest tests
-        run: npx jest --verbose
+        # Real-database coverage lives only in the disposable-service job
+        # below; the unit job has no database service so it ignores that
+        # file (mocked suites only, unchanged).
+        run: npx jest --verbose --testPathIgnorePatterns="ci-postgres-coverage"
         working-directory: .
 
   build:
@@ -208,6 +211,17 @@ jobs:
 
       - name: Seed synthetic demo data
         run: npm run db:seed
+        working-directory: .
+
+      - name: Run real-database Jest coverage (disposable service only)
+        # High-value regression coverage that mocks cannot prove: Auth.js
+        # credential validation, cross-org read/mutation rejection,
+        # verification-gate and guarded state transitions, duplicate
+        # submission/rework no-ops, and R2-disabled safe behavior — all on
+        # synthetic ci-* fixtures. The suite calls assertSafeDbTarget before
+        # any write and never prints DATABASE_URL; R2 stays disabled here
+        # (no R2_* vars set) so photo API assertions need no credentials.
+        run: npx jest src/app/ci-postgres-coverage.test.ts --verbose --runInBand
         working-directory: .
 
       - name: Production build
