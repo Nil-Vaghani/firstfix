@@ -32,6 +32,9 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
   const [checks, setChecks] = useState<CheckLike[]>(initialChecks);
   const [pending, start] = useTransition();
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
+  // Checks with a real client upload currently in flight (reported by
+  // PhotoInput). Server-hydrated PENDING alone never implies activity.
+  const [activeUploads, setActiveUploads] = useState<ReadonlySet<string>>(new Set());
 
   const gate = gateState(checks);
   const pct = gate.requiredTotal ? (gate.requiredPassing / gate.requiredTotal) * 100 : 0;
@@ -63,6 +66,20 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
   function onPhoto(c: CheckLike, data: { photoId?: string | null; photoStatus?: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null; photoViewUrl?: string | null }) {
     patchLocal(c.id, { ...data, done: data.photoStatus === "CONFIRMED" });
     persist(c.id, { photoId: data.photoId, done: data.photoStatus === "CONFIRMED" });
+  }
+
+  function onUploadActiveChange(checkId: string, active: boolean) {
+    setActiveUploads((prev) => {
+      if (active === prev.has(checkId)) return prev;
+      const next = new Set(prev);
+      if (active) next.add(checkId);
+      else next.delete(checkId);
+      return next;
+    });
+  }
+
+  function hintFor(c: CheckLike): string | null {
+    return checkHintDe(c, { storageAvailable, uploadActive: activeUploads.has(c.id) });
   }
 
   function onSubmit() {
@@ -119,7 +136,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                       className="flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-left text-sm hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
                     >
                       <span className="font-medium text-slate-800">{c.labelDe}</span>
-                      <span className="shrink-0 text-xs text-amber-800">{checkHintDe(c)}</span>
+                      <span className="shrink-0 text-xs text-amber-800">{hintFor(c)}</span>
                     </button>
                   </li>
                 ))}
@@ -177,7 +194,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
       <ul className="order-2 min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
         {checks.map((c) => {
           const pass = checkPasses(c);
-          const hint = checkHintDe(c);
+          const hint = hintFor(c);
           const statusNode = pass ? (
             <span className="shrink-0 text-base text-emerald-700" aria-hidden="true">✓<span className="sr-only">Erledigt</span></span>
           ) : (
@@ -222,6 +239,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                     checkId={c.id}
                     storageAvailable={storageAvailable}
                     onChange={(v) => onPhoto(c, v)}
+                    onUploadActiveChange={(active) => onUploadActiveChange(c.id, active)}
                   />
                 )}
                 {c.type === CheckType.BOOLEAN && (

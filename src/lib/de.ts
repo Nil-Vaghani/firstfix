@@ -66,8 +66,17 @@ export const deEmptyStates = {
  * German hint for a blocking check (installer UI).
  * Mirrors `checkProblem` in `src/lib/domain.ts` but never replaces it:
  * returns null exactly when the domain gate considers the check passing.
+ *
+ * Photo-upload honesty: a server-side PENDING asset alone never means an
+ * upload is running (seed placeholders, interrupted attempts and R2-disabled
+ * environments all hydrate as PENDING). "Läuft" is therefore shown only when
+ * the caller confirms a real client upload is active; with storage disabled
+ * the hint matches the unavailable box instead.
  */
-export function checkHintDe(c: CheckLike): string | null {
+export function checkHintDe(
+  c: CheckLike,
+  opts?: { storageAvailable?: boolean; uploadActive?: boolean },
+): string | null {
   if (checkPasses(c)) return null;
   if (!c.done) return "Noch nicht erledigt";
   if (c.type === "READING") {
@@ -77,13 +86,38 @@ export function checkHintDe(c: CheckLike): string | null {
   }
   if (c.type === "PHOTO") {
     if (!c.photoId && !c.photoData) return "Foto fehlt";
-    if (c.photoId && c.photoStatus === "PENDING") return "Foto-Upload läuft";
+    if (c.photoId && (c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED")) {
+      if (opts?.storageAvailable === false) return dePhoto.storageDisabledTitle;
+      if (c.photoStatus === "UPLOADED") return "Foto wartet auf Bestätigung";
+      return opts?.uploadActive ? "Foto-Upload läuft" : "Foto-Upload ausstehend";
+    }
     if (c.photoId && c.photoStatus === "FAILED") return "Foto-Upload fehlgeschlagen";
-    if (c.photoId && c.photoStatus === "UPLOADED") return "Foto wartet auf Bestätigung";
     return "Foto fehlt";
   }
   if (c.type === "BOOLEAN") return "Nicht bestätigt";
   return "Unvollständig";
+}
+
+/**
+ * Which photo box PhotoInput renders. Pure derivation of the same inputs the
+ * component receives, so the mapping is unit-testable without rendering:
+ * - confirmed → preview (status truth, independent of storage)
+ * - R2 disabled → unavailable box (never an in-progress implication)
+ * - a real client upload in flight → uploading box
+ * - stale PENDING/UPLOADED with no active upload → stalled box with retry
+ * - FAILED → error box with retry; otherwise the idle upload options.
+ */
+export function photoDisplayState(args: {
+  photoStatus: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null;
+  uploading: boolean;
+  storageAvailable: boolean;
+}): "confirmed" | "disabled" | "uploading" | "stalled" | "failed" | "idle" {
+  if (args.photoStatus === "CONFIRMED") return "confirmed";
+  if (!args.storageAvailable) return "disabled";
+  if (args.uploading) return "uploading";
+  if (args.photoStatus === "PENDING" || args.photoStatus === "UPLOADED") return "stalled";
+  if (args.photoStatus === "FAILED") return "failed";
+  return "idle";
 }
 
 /** Installer list / detail copy (German). */
@@ -131,6 +165,9 @@ export const dePhoto = {
   uploading: "Foto wird hochgeladen …",
   uploadStalled:
     "Der Upload dauert länger als erwartet. Bitte warten Sie oder laden Sie die Seite neu.",
+  uploadStaleTitle: "Foto-Upload ausstehend",
+  uploadStaleBody:
+    "Der Upload wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.",
   failedPrefix: "Upload fehlgeschlagen",
   authorizeFailed: "Der Upload konnte nicht gestartet werden. Bitte erneut versuchen.",
   storageFailed:

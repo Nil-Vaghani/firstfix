@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { csrfHeaders } from "@/lib/csrf-client";
-import { deActions, dePhoto } from "@/lib/de";
+import { deActions, dePhoto, photoDisplayState } from "@/lib/de";
 import { Button } from "@/components/ui/Button";
 
 interface PhotoInputProps {
@@ -19,9 +19,14 @@ interface PhotoInputProps {
    */
   storageAvailable: boolean;
   onChange: (data: { photoId?: string | null; photoStatus?: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null; photoViewUrl?: string | null }) => void;
+  /**
+   * Reports whether a real client upload operation is currently in flight
+   * for this check, so surrounding hints show "uploading" only while true.
+   */
+  onUploadActiveChange?: (active: boolean) => void;
 }
 
-export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, checkId, storageAvailable, onChange }: PhotoInputProps) {
+export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, checkId, storageAvailable, onChange, onUploadActiveChange }: PhotoInputProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -140,6 +145,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   const uploadPhoto = async (file: File | Blob, filename: string) => {
     setError(null);
     setUploading(true);
+    onUploadActiveChange?.(true);
 
     try {
       // 1. Request upload authorization (CSRF-protected session mutation)
@@ -233,6 +239,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       }
     } finally {
       setUploading(false);
+      onUploadActiveChange?.(false);
     }
   };
 
@@ -258,12 +265,12 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     }
   };
 
-  const isPending = photoStatus === "PENDING" || photoStatus === "UPLOADED";
-  const isConfirmed = photoStatus === "CONFIRMED";
-  const hasError = photoStatus === "FAILED";
+  // Single derivation shared with unit tests: a server-hydrated PENDING
+  // with no upload in flight is "stalled", never "uploading".
+  const displayState = photoDisplayState({ photoStatus, uploading, storageAvailable });
 
   // Display existing photo
-  if (isConfirmed) {
+  if (displayState === "confirmed") {
     return (
       <div className="space-y-2">
         <div className="relative aspect-square max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
@@ -296,7 +303,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   // file actions are hidden instead of failing with a raw exception.
   // Applies to missing, pending and failed photos alike — the check
   // remains failing in the verification gate either way.
-  if (!storageAvailable) {
+  if (displayState === "disabled") {
     return (
       <div className="space-y-2">
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
@@ -308,8 +315,8 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     );
   }
 
-  // Show indeterminate progress for pending uploads (no fabricated %)
-  if (isPending) {
+  // A real client upload is in flight (never a hydrated server PENDING).
+  if (displayState === "uploading") {
     return (
       <div className="space-y-2">
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
@@ -324,8 +331,31 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     );
   }
 
+  // Stale server-side PENDING/UPLOADED with no upload in flight (seed
+  // placeholder, interrupted attempt, or reload): honest, with a retry that
+  // clears back to the idle upload options. The gate still fails.
+  if (displayState === "stalled") {
+    return (
+      <div className="space-y-2">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-medium text-amber-800">{dePhoto.uploadStaleTitle}</p>
+          <p className="mt-1 text-xs text-amber-800">{dePhoto.uploadStaleBody}</p>
+        </div>
+        <Button
+          variant="secondary"
+          size="field"
+          onClick={() => onChange({ photoId: null, photoStatus: null, photoViewUrl: null })}
+          disabled={disabled}
+        >
+          {deActions.retry}
+        </Button>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      </div>
+    );
+  }
+
   // Show error state
-  if (hasError) {
+  if (displayState === "failed") {
     return (
       <div className="space-y-2">
         <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">

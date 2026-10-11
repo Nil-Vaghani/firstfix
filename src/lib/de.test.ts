@@ -69,7 +69,7 @@ describe("checkHintDe gate parity", () => {
     { name: "missing photo", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null }), hint: "Noch nicht erledigt" },
     { name: "photo marked done without asset", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, done: true }), hint: "Foto fehlt" },
     { name: "seed placeholder photo never passes", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoData: "seed://photo-placeholder", done: true }), hint: "Foto fehlt" },
-    { name: "pending photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "PENDING", done: true }), hint: "Foto-Upload läuft" },
+    { name: "pending photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "PENDING", done: true }), hint: "Foto-Upload ausstehend" },
     { name: "uploaded photo awaits confirmation", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "UPLOADED", done: true }), hint: "Foto wartet auf Bestätigung" },
     { name: "failed photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "FAILED", done: true }), hint: "Foto-Upload fehlgeschlagen" },
     { name: "confirmed linked photo passes", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "CONFIRMED", done: true }), hint: null },
