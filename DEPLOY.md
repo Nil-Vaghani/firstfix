@@ -246,12 +246,15 @@ After deployment, check:
 # Health endpoint
 curl https://your-domain.vercel.app/api/health
 
-# Expected response:
+# Expected response (production build reports package version locally;
+# Preview/Vercel deployments fall back to the short commit SHA):
 {
   "status": "healthy",
   "timestamp": "2026-...",
   "database": { "connected": true, "latencyMs": 12 },
-  "version": "0.1.0"
+  "rateLimitBackend": "active",
+  "version": "0.1.0",
+  "commitSha": "1fecdbc"
 }
 ```
 
@@ -395,15 +398,6 @@ npm run db:migrate:deploy                    # Apply pending migrations
 # Vercel Deploy (migrations are NOT part of the build)
 # Build command: prisma generate && next build
 ```
-## 12. Security Hardening (Phase 5)
-
-- **Content Security Policy**: Configured in  with a narrow allowlist:
-  - 
-  - 
-  - 
-  - 
-  -  (via )
-  - 
 
 ## 12. Security Hardening (Phase 5)
 
@@ -423,7 +417,7 @@ npm run db:migrate:deploy                    # Apply pending migrations
 ### Other Security Headers
 - `X-Content-Type-Options: nosniff`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()` (`camera=(self)` is deliberate: first-party installer photo capture uses `getUserMedia`)
 
 ### CSRF Protection
 - Session cookie `SameSite: strict` (changed from `lax`)
@@ -441,7 +435,7 @@ npm run db:migrate:deploy                    # Apply pending migrations
   - Photo confirmation: 20 requests per 1-minute window per IP
 - Uses IP-aware filtering (trusts `X-Forwarded-For` behind Vercel proxy)
 - Rate limit info returned in response headers: `x-rate-limit-limit`, `x-rate-limit-remaining`, `x-rate-limit-reset`
-- For production cross-instance safety, Vercel KV (Redis) is recommended; current implementation uses per-deployment state
+- Shared PostgreSQL counters (`RateLimitCounter`) work across instances within one environment (per-environment DB state, no cross-region Redis); health reports `rateLimitBackend: active` vs `unverified`.
 
 ### R2 Upload Limits
 - Maximum upload size: 5MB (configured via `MAX_UPLOAD_SIZE_BYTES`)
