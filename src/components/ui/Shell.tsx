@@ -28,7 +28,7 @@ export function ShellHeader() {
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
         <Link
           href="/"
           className="flex min-h-11 items-center gap-2 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
@@ -36,7 +36,7 @@ export function ShellHeader() {
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white" aria-hidden="true">F</span>
           FirstFix
         </Link>
-        <nav aria-label={copy.navLabel} className="flex items-center gap-1 text-sm">
+        <nav aria-label={copy.navLabel} className="flex flex-wrap items-center justify-end gap-1 text-sm">
           <Link href="/ops" aria-current={active === "ops" ? "page" : undefined} className={linkCls(active === "ops")}>
             {copy.opsLink}
           </Link>

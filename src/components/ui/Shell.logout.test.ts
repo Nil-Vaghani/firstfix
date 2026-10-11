@@ -45,4 +45,11 @@ describe("Shell header logout wiring", () => {
     const onLogout = shellSource.slice(shellSource.indexOf("function onLogout"));
     expect(onLogout).toMatch(/if \(res\.success\)[\s\S]*router\.push\("\/login"\)/);
   });
+
+  it("keeps the header within narrow viewports (no horizontal overflow)", () => {
+    // Regression for CI E2E `no horizontal overflow` at 360px: the third
+    // nav item must wrap instead of pushing the document wider.
+    expect(shellSource).toContain("flex-wrap items-center justify-between");
+    expect(shellSource).toContain("flex flex-wrap items-center justify-end");
+  });
 });
