@@ -21,6 +21,7 @@ interface ShellCopy {
   navLabel: string;
   opsLink: string;
   installLink: string;
+  logout: string;
   footer: string;
 }
 
@@ -29,12 +30,14 @@ export const shellCopy: Record<ShellLang, ShellCopy> = {
     navLabel: "Primary",
     opsLink: "Ops dashboard",
     installLink: "Installer app",
+    logout: "Logout",
     footer: "FirstFix — demo build. Synthetic data only.",
   },
   de: {
     navLabel: "Hauptnavigation",
     opsLink: "Ops-Dashboard",
     installLink: "Monteure-App",
+    logout: "Abmelden",
     footer: "FirstFix — Demo-Version. Nur Testdaten.",
   },
 };

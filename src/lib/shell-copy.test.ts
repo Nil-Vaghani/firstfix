@@ -30,6 +30,7 @@ describe("shellCopyForPath", () => {
     const copy = shellCopyForPath("/ops");
     expect(copy.opsLink).toBe("Ops dashboard");
     expect(copy.installLink).toBe("Installer app");
+    expect(copy.logout).toBe("Logout");
     expect(copy.footer).toContain("demo build");
   });
 
@@ -37,6 +38,7 @@ describe("shellCopyForPath", () => {
     const copy = shellCopyForPath("/install/job-1");
     expect(copy.opsLink).toBe("Ops-Dashboard");
     expect(copy.installLink).toBe("Monteure-App");
+    expect(copy.logout).toBe("Abmelden");
     expect(copy.footer).toContain("Demo-Version");
     expect(copy.navLabel).toBe("Hauptnavigation");
   });

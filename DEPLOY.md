@@ -421,9 +421,9 @@ npm run db:migrate:deploy                    # Apply pending migrations
 
 ### CSRF Protection
 - Session cookie `SameSite: strict` (changed from `lax`)
-- Double-submit cookie pattern: CSRF token set on GET, validated on POST
-- CSRF middleware `withRateLimit` wraps protected API routes
-- Endpoints protected: register, password-reset, upload-authorize, confirm
+- Double-submit cookie pattern (`src/lib/csrf.ts`): CSRF token set on GET, validated on POST via constant-time comparison
+- Rate-limit helper `withRateLimit` (`src/lib/rate-limit.ts`) wraps API routes for throttling — separate from CSRF
+- CSRF-enforced: photo upload-authorize / confirm / delete routes and job-mutation server actions; register, password-reset and NextAuth routes intentionally out of scope (Auth.js built-in CSRF)
 - CSRF token available via `X-CSRF-Token` header or form field
 
 ### Rate Limiting
@@ -464,7 +464,7 @@ npm run db:migrate:deploy                    # Apply pending migrations
 - Final stored photo reference is the one used by the verification gate
 
 ### Database Migration Audit
-- Migration history is consistent: 2 migrations applied to Neon PostgreSQL
+- Migration history is consistent: `prisma migrate status` is the source of truth (it lists applied vs pending entries; do not rely on a hardcoded count here)
 - `prisma migrate status` shows "Database schema is up to date!"
 - Migration SQL matches Prisma schema definitions
 - No schema changes made outside the migration workflow

@@ -1,8 +1,11 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { shellCopyForPath, shellActiveForPath } from "@/lib/shell-copy";
+import { ensureCsrfToken } from "@/lib/csrf-client";
+import { logoutAction } from "@/app/auth-actions";
 
 /**
  * Route-aware shared shell (Phase D).
@@ -40,9 +43,62 @@ export function ShellHeader() {
           <Link href="/install" aria-current={active === "install" ? "page" : undefined} className={linkCls(active === "install")}>
             {copy.installLink}
           </Link>
+          <LogoutButton label={copy.logout} buttonClassName={linkCls(false)} />
         </nav>
       </div>
     </header>
+  );
+}
+
+/**
+ * Visible sign-out control for every authenticated shell route.
+ *
+ * Uses the existing supported mechanism (`logoutAction`): CSRF-checked
+ * server action that deletes the session row and clears the session
+ * cookie, then returns `{ redirectTo: "/login" }`. The client navigates
+ * there only on success and refreshes, so a failed sign-out never fakes
+ * a logged-out state. Pending and failure states are announced inline.
+ */
+export function LogoutButton({ label, buttonClassName }: { label: string; buttonClassName: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function onLogout() {
+    setError(null);
+    start(async () => {
+      const csrfToken = await ensureCsrfToken();
+      if (!csrfToken) {
+        setError("Logout unavailable right now. Please reload and try again.");
+        return;
+      }
+      const res = await logoutAction(csrfToken);
+      if (res.success) {
+        router.push("/login");
+        router.refresh();
+      } else {
+        setError("Logout failed. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={onLogout}
+        disabled={pending}
+        className={`${buttonClassName} disabled:cursor-wait disabled:opacity-60`}
+      >
+        {pending ? `${label} …` : label}
+      </button>
+      {error ? (
+        <span role="alert" className="ml-1 text-xs text-rose-700">
+          {error}
+        </span>
+      ) : null}
+    </>
   );
 }
 
