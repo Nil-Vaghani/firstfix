@@ -136,7 +136,10 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                       className="flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-left text-sm hover:border-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
                     >
                       <span className="font-medium text-slate-800">{c.labelDe}</span>
-                      <span className="shrink-0 text-xs text-amber-800">{hintFor(c)}</span>
+                      {/* min-w-0 (not shrink-0): long honest hints such as the
+                          R2-disabled message must wrap instead of forcing
+                          horizontal overflow on narrow viewports. */}
+                      <span className="min-w-0 text-right text-xs text-amber-800">{hintFor(c)}</span>
                     </button>
                   </li>
                 ))}
@@ -198,7 +201,8 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
           const statusNode = pass ? (
             <span className="shrink-0 text-base text-emerald-700" aria-hidden="true">✓<span className="sr-only">Erledigt</span></span>
           ) : (
-            <span className="shrink-0 text-xs font-medium text-rose-700">{hint}</span>
+            // min-w-0 (not shrink-0): see blocker hint above — long hints wrap.
+            <span className="min-w-0 text-right text-xs font-medium text-rose-700">{hint}</span>
           );
           return (
             <li
