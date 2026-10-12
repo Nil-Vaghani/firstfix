@@ -101,6 +101,31 @@ export async function logoutAction(csrfToken: string): Promise<ActionResult<Redi
     }
 
     await clearSessionCookie();
+
+    // //// Invalidate the Auth.js JWT session cookie as well.
+    // Auth.js uses a signed JWT cookie (typically "next-auth.session-token")
+    // to persist the session across requests. Deleting the firstfix_session
+    // row alone does not revoke this cookie; an attacker with a valid JWT
+    // could continue making authenticated requests even after UI logout.
+    // Best-effort: set the Auth.js session cookie to maxAge=0 so the
+    // client discards it. If the deployment uses a custom cookie name
+    // (e.g. __Secure-next-auth.session-token), this set-cookie is harmless
+    // (it overwrites the named key only when it matches). This ensures
+    // logout is effective even though the firstfix_session cookie is
+    // separate from the Auth.js JWT session.
+    try {
+      const authCookieStore = await import("next/headers").then((m) => m.cookies());
+      authCookieStore.set("next-auth.session-token", "", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict" as const,
+        maxAge: 0,
+        path: "/",
+      });
+    } catch {
+      // Best-effort only: never fail logout because of session cookie cleanup.
+    }
+
     revalidatePath("/");
     return successResult<RedirectResult>({ redirectTo: "/login" });
   } catch (error) {

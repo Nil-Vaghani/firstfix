@@ -109,6 +109,18 @@ describe("logoutAction CSRF", () => {
     expect(result).toEqual({ success: true, data: { redirectTo: "/login" } });
     expect(mockClearCookie).toHaveBeenCalled();
   });
+
+  it("invalidate Auth.js JWT session cookie on logout (best-effort)", async () => {
+    mockVerifyCsrf.mockResolvedValue(true);
+    mockCookies.mockResolvedValue({ get: () => ({ value: "session-token" }) });
+
+    const result = await logoutAction("valid-csrf-token");
+
+    expect(result).toEqual({ success: true, data: { redirectTo: "/login" } });
+    expect(mockClearCookie).toHaveBeenCalled();
+    // verify cookies() was called twice (firstfix_session + Auth.js cookie)
+    expect(mockCookies).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("registerAction privilege", () => {

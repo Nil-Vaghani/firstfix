@@ -1,4 +1,4 @@
-const requiredEnvVars = ["DATABASE_URL"] as const;
+const requiredEnvVars = ["DATABASE_URL", "NEXTAUTH_SECRET"] as const;
 
 export function validateEnv(): void {
   if (typeof window !== "undefined") {

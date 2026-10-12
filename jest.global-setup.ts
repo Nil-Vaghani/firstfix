@@ -13,4 +13,8 @@ export default async function () {
   if (!isDisposablePostgres) {
     process.env.DATABASE_URL = "file:./dev.db";
   }
+  // Ensure NEXTAUTH_SECRET is available for auth-dependent tests.
+  if (!process.env.NEXTAUTH_SECRET) {
+    process.env.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars";
+  }
 }
