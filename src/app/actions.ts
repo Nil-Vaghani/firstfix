@@ -375,6 +375,13 @@ export async function verifyJob(jobId: string, csrfToken: string): Promise<Actio
           id: validatedJobId,
           organizationId: orgId,
         },
+        include: {
+          checks: {
+            include: {
+              photo: true,
+            },
+          },
+        },
       });
 
       if (!job) {
@@ -389,6 +396,21 @@ export async function verifyJob(jobId: string, csrfToken: string): Promise<Actio
       if (job.status !== JobStatus.SUBMITTED) {
         throw new InvalidStateError(
           `Only submitted jobs can be verified. Current status: ${job.status}`,
+        );
+      }
+
+      // Check verification gate with photo status — a job with incomplete
+      // or failing required checks cannot be verified.
+      const checksForGate = job.checks.map((c) => ({
+        ...c,
+        photoId: c.photoId,
+        photoStatus: c.photo?.status || null,
+      })) as unknown as CheckLike[];
+
+      const gate = gateState(checksForGate);
+      if (!gate.canSubmit) {
+        throw new InvalidStateError(
+          `Cannot verify: ${gate.blocking.length} required check(s) failing or incomplete`,
         );
       }
 

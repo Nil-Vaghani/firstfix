@@ -202,7 +202,7 @@ describe("unified Auth.js session for job mutations", () => {
     const session = opsSession();
     mockRequireOps.mockResolvedValue(session);
     mockGetServerSession.mockResolvedValue(session);
-    mockJobFindFirst.mockResolvedValue({ id: "job-1", status: "SUBMITTED", organizationId: "org-1" });
+    mockJobFindFirst.mockResolvedValue({ id: "job-1", status: "SUBMITTED", organizationId: "org-1", checks: [{ id: "check-1", required: true, type: "BOOLEAN", done: true, valueText: "true", photoId: null, photoData: null, photo: null }] });
 
     const result = await verifyJob("job-1", "csrf-token");
 

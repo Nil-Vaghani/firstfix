@@ -118,6 +118,32 @@ function failingCheck() {
   };
 }
 
+function pendingPhotoCheck() {
+  return {
+    id: "check-1",
+    required: true,
+    type: "PHOTO",
+    done: true,
+    valueText: null,
+    photoId: "photo-123",
+    photoData: null,
+    photo: { status: "PENDING" as const },
+  };
+}
+
+function failingPhotoCheck() {
+  return {
+    id: "check-1",
+    required: true,
+    type: "PHOTO",
+    done: true,
+    valueText: null,
+    photoId: "photo-123",
+    photoData: null,
+    photo: { status: "FAILED" as const },
+  };
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockVerifyCsrf.mockResolvedValue(true);
@@ -212,7 +238,12 @@ describe("verifyJob idempotency and atomicity", () => {
 
   it("reports a concurrent transition as generic INVALID_STATE", async () => {
     asOps();
-    mockJobFindFirst.mockResolvedValue({ id: "job-1", status: "SUBMITTED", organizationId: "org-1" });
+    mockJobFindFirst.mockResolvedValue({
+      id: "job-1",
+      status: "SUBMITTED",
+      organizationId: "org-1",
+      checks: [passingCheck()],
+    });
     mockJobUpdateMany.mockResolvedValue({ count: 0 });
 
     const result = await verifyJob("job-1", "csrf-token");
@@ -223,7 +254,68 @@ describe("verifyJob idempotency and atomicity", () => {
     }
     expect(mockLogAudit).not.toHaveBeenCalled();
   });
-});
+
+  it("rejects verification when a required check is incomplete", async () => {
+    asOps();
+    mockJobFindFirst.mockResolvedValue({
+      id: "job-1",
+      status: "SUBMITTED",
+      organizationId: "org-1",
+      checks: [failingCheck()],
+    });
+
+    const result = await verifyJob("job-1", "csrf-token");
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toBe("INVALID_STATE");
+      expect(result.message).toMatch(/required check\(s\) failing or incomplete/);
+    }
+    expect(mockJobUpdateMany).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects verification when a required photo check is PENDING", async () => {
+    asOps();
+    mockJobFindFirst.mockResolvedValue({
+      id: "job-1",
+      status: "SUBMITTED",
+      organizationId: "org-1",
+      checks: [pendingPhotoCheck()],
+    });
+
+    const result = await verifyJob("job-1", "csrf-token");
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toBe("INVALID_STATE");
+      expect(result.message).toMatch(/required check\(s\) failing or incomplete/);
+    }
+    expect(mockJobUpdateMany).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
+
+  it("rejects verification when a required photo check has FAILED status", async () => {
+    asOps();
+    mockJobFindFirst.mockResolvedValue({
+      id: "job-1",
+      status: "SUBMITTED",
+      organizationId: "org-1",
+      checks: [failingPhotoCheck()],
+    });
+
+    const result = await verifyJob("job-1", "csrf-token");
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error).toBe("INVALID_STATE");
+      expect(result.message).toMatch(/required check\(s\) failing or incomplete/);
+    }
+    expect(mockJobUpdateMany).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
+
+  });
 
 describe("requestRework idempotency and atomicity", () => {
   it("does not create a duplicate visit when the job is already REWORK", async () => {
