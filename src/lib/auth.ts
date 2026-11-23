@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { prisma } from "./db";
 import { verifyPassword, hashPassword } from "./password";
 import { ForbiddenError, UnauthorizedError } from "./errors";
+import { ensureDemoSeed } from "./demo-seed";
 
 export type UserRole = "SUPER_ADMIN" | "ORG_ADMIN" | "OPS" | "INSTALLER" | "SUBCONTRACTOR_MANAGER" | "VIEWER";
 
@@ -120,10 +121,19 @@ export async function deleteAllUserSessions(userId: string): Promise<void> {
 }
 
 export async function validateCredentials(email: string, password: string): Promise<SessionUser | null> {
-  const user = await prisma.user.findUnique({
+  let user = await prisma.user.findUnique({
     where: { email },
     include: { organization: { select: { id: true, slug: true } } },
   });
+
+  // Auto-seed demo accounts if unseeded in live database
+  if (!user && (email.endsWith("@demo.firstfix.app") || email.includes("demo.firstfix"))) {
+    await ensureDemoSeed();
+    user = await prisma.user.findUnique({
+      where: { email },
+      include: { organization: { select: { id: true, slug: true } } },
+    });
+  }
 
   // Timing-oracle hardening: run a dummy bcrypt comparison when there is no
   // user (or no password hash) so unknown emails cost ~the same as a real

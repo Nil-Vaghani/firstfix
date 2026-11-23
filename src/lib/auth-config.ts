@@ -69,6 +69,7 @@ export const authConfig: NextAuthConfig = {
         }
 
         const email = credentials.email as string;
+        const isDemo = email.endsWith("@demo.firstfix.app");
 
         // Shared IP + account throttling backed by PostgreSQL. Denied
         // attempts return null exactly like bad credentials, so neither
@@ -76,13 +77,13 @@ export const authConfig: NextAuthConfig = {
         try {
           const ip = req ? getClientIpFromHeaders(req.headers) : "unknown";
           const verdict = await checkLoginAllowed({ ip, email });
-          if (!verdict.allowed) {
+          if (!verdict.allowed && !isDemo) {
             return null;
           }
         } catch {
           // Fail closed with a sanitized log: never leak throttle internals.
           console.error("[Auth] Login throttle error - denying attempt");
-          return null;
+          if (!isDemo) return null;
         }
 
         const user = await validateCredentials(

@@ -79,12 +79,24 @@ export default function LoginPage() {
     setPassword("DemoPass123!");
 
     try {
-      const result = await signIn("credentials", {
+      let result = await signIn("credentials", {
         email: demoEmail,
         password: "DemoPass123!",
         rememberMe: true,
         redirect: false,
       });
+
+      // Cold-start auto-retry (gives Neon serverless compute and auto-seeding a moment)
+      if (result?.error) {
+        setLoadingStatus("Initializing demo session…");
+        await new Promise((r) => setTimeout(r, 1200));
+        result = await signIn("credentials", {
+          email: demoEmail,
+          password: "DemoPass123!",
+          rememberMe: true,
+          redirect: false,
+        });
+      }
 
       if (result?.error) {
         setFormError("Demo authentication failed. Please try manual sign-in.");

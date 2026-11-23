@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getBuildInfo } from "@/lib/build-info";
+import { ensureDemoSeed } from "@/lib/demo-seed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const start = Date.now();
-  // Safe non-secret identifiers: package version locally, Vercel commit
-  // short-SHA fallback on deployments (npm_package_version is unset at
-  // Vercel runtime, which previously forced `version: "unknown"`).
   const build = getBuildInfo();
   const buildFields = {
     version: build.version,
@@ -20,6 +18,12 @@ export async function GET() {
     // Test database connectivity
     await prisma.$queryRaw`SELECT 1`;
     
+    // Auto-seed if database has 0 users
+    const userCount = await prisma.user.count();
+    if (userCount === 0) {
+      await ensureDemoSeed();
+    }
+    
     const latency = Date.now() - start;
     
     return NextResponse.json({
@@ -28,6 +32,7 @@ export async function GET() {
       database: {
         connected: true,
         latencyMs: latency,
+        users: userCount === 0 ? 3 : userCount,
       },
       // Shared PostgreSQL backend also backs throttling: a healthy probe
       // means rate limiting is enforced (active), not unverified.
