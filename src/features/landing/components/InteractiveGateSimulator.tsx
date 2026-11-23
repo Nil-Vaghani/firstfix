@@ -53,7 +53,7 @@ export function InteractiveGateSimulator() {
           <span
             className={`absolute -inset-1 rounded-full blur-xs transition-opacity duration-300 ${
               canSubmit
-                ? "bg-gradient-to-r from-emerald-500 to-teal-400 opacity-60 animate-pulse"
+                ? "bg-gradient-to-r from-emerald-500 to-teal-400 opacity-60"
                 : "bg-amber-400 opacity-30"
             }`}
           />
@@ -99,7 +99,7 @@ export function InteractiveGateSimulator() {
           <div
             className={`h-full transition-all duration-500 ${
               canSubmit
-                ? "w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 animate-pulse"
+                ? "w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600"
                 : passedCount === 2
                 ? "w-2/3 bg-gradient-to-r from-amber-400 to-amber-500"
                 : passedCount === 1

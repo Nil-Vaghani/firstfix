@@ -119,7 +119,7 @@ export function SavingsCalculator() {
 
           <div className="pt-2">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-3 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
               Recovers +{currentRevisitRate - targetRevisitRate}% First-Time-Fix Margin
             </div>
           </div>

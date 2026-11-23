@@ -20,7 +20,7 @@ export default function Home() {
 
           <div className="relative z-10 max-w-3xl">
             <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50/90 px-3.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300/80 shadow-2xs backdrop-blur-sm">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
               Precision Quality Gate · Clean-Energy Heating Workflows
             </div>
             <h1 className="mt-5 text-3xl font-black tracking-tight text-slate-900 sm:text-5xl sm:leading-tight">

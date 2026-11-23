@@ -1,24 +1,8 @@
-"use client";
-
-import { ReactLenis } from "lenis/react";
-
 /**
- * Inertia smooth-scroll provider specifically for public marketing pages.
- * Field mobile (/install) and Ops dashboard (/ops) intentionally retain
- * native 60fps instant scrolling with zero wheel interception.
+ * Clean native scroll pass-through.
+ * Keeps standard 60/120fps browser scrolling with zero wheel interception
+ * or momentum lag.
  */
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
-  return (
-    <ReactLenis
-      root
-      options={{
-        lerp: 0.12,
-        duration: 0.8,
-        smoothWheel: true,
-        wheelMultiplier: 1.1,
-      }}
-    >
-      {children}
-    </ReactLenis>
-  );
+  return <>{children}</>;
 }
