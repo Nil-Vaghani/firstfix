@@ -2,7 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict fWLFqhowA6tu9ixeWXq3wvSyoyMnmBzl5H4pAknFs1lytpccnUl3snWLDUqRoVi
 
 -- Dumped from database version 18.6 (Debian 18.6-3)
 -- Dumped by pg_dump version 18.6 (Debian 18.6-3)
@@ -237,5 +236,4 @@ INSERT INTO public."Visit" VALUES ('cmwteddkn003wcjqzx6cf487b', 'cmwteddkn003rcj
 -- PostgreSQL database dump complete
 --
 
-\unrestrict fWLFqhowA6tu9ixeWXq3wvSyoyMnmBzl5H4pAknFs1lytpccnUl3snWLDUqRoVi
 
