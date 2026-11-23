@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { auth } from "@/lib/auth-config";
 import { prisma } from "./db";
 import { redirect } from "next/navigation";
@@ -17,7 +18,7 @@ export interface ServerSession {
   expires: string;
 }
 
-export async function getServerSession(): Promise<ServerSession | null> {
+export const getServerSession = cache(async (): Promise<ServerSession | null> => {
   const session = await auth();
   if (!session?.user) return null;
 
@@ -39,7 +40,7 @@ export async function getServerSession(): Promise<ServerSession | null> {
     },
     expires: session.expires,
   };
-}
+});
 
 export async function requireServerAuth(): Promise<ServerSession> {
   const session = await getServerSession();
@@ -52,7 +53,10 @@ export async function requireServerAuth(): Promise<ServerSession> {
 export async function requireServerRole(...allowedRoles: string[]): Promise<ServerSession> {
   const session = await requireServerAuth();
   if (!allowedRoles.includes(session.user.role)) {
-    throw new ForbiddenError("Insufficient permissions");
+    // For page-level guards, redirect to login rather than throwing ForbiddenError.
+    // Throwing causes Next.js SSR to crash into the React error boundary which
+    // shows a raw error overlay instead of a clean redirect.
+    redirect("/login?reason=insufficient_permissions");
   }
   return session;
 }

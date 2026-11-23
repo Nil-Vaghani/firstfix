@@ -5,7 +5,7 @@
 // isolated CI service. Anything else (missing, Neon/Preview-like, file:)
 // falls back to the unit-test placeholder so mocked suites never touch a
 // real database. Never logs connection details.
-export default async function () {
+export default async function globalSetup() {
   const current = (process.env.DATABASE_URL ?? "").trim();
   const isDisposablePostgres =
     current.startsWith("postgresql://") &&

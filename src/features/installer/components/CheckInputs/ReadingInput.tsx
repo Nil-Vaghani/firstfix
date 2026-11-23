@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState, useEffect, useRef } from "react";
+import { Minus, Plus } from "lucide-react";
 import { deReading, formatRange } from "@/lib/de";
 
 interface ReadingInputProps {
@@ -14,8 +15,8 @@ interface ReadingInputProps {
 
 /**
  * Input component for numeric readings (e.g., temperature, pressure).
- * Range validity is display-only: out-of-range values are still saved
- * (server persists them) but never satisfy the domain verification gate.
+ * Includes tactile stepper buttons for gloved field technicians and
+ * debounced dispatch to keep UI typing snappy and responsive.
  */
 export function ReadingInput({
   value,
@@ -26,41 +27,117 @@ export function ReadingInput({
   onChange,
 }: ReadingInputProps) {
   const hintId = useId();
-  const numValue = value ? parseFloat(value) : null;
+  const [prevValue, setPrevValue] = useState(value);
+  const [localValue, setLocalValue] = useState(value ?? "");
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Adjust state when prop changes without cascading useEffect render
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setLocalValue(value ?? "");
+  }
+
+  // Clean up debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, []);
+
+  const numValue = localValue ? parseFloat(localValue) : null;
   const isValid =
-    !value || (numValue !== null && min !== null && max !== null && numValue >= min && numValue <= max);
+    !localValue || (numValue !== null && min !== null && max !== null && numValue >= min && numValue <= max);
   const range = formatRange(min, max, unit);
+  const step = unit === "bar" || unit === "°C" ? 0.1 : 1;
+
+  const handleInputChange = (newVal: string) => {
+    setLocalValue(newVal);
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => {
+      onChange(newVal);
+    }, 350);
+  };
+
+  const handleBlur = () => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+      onChange(localValue);
+    }
+  };
+
+  const handleStep = (delta: number) => {
+    if (disabled) return;
+    try {
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate?.(25);
+      }
+    } catch {
+      // Ignore vibration errors on unsupported devices
+    }
+
+    const current = numValue ?? min ?? 0;
+    const nextVal = (Math.round((current + delta) * 10) / 10).toString();
+    setLocalValue(nextVal);
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => {
+      onChange(nextVal);
+    }, 300);
+  };
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.1"
-          value={value || ""}
-          onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
-          placeholder={deReading.placeholder}
-          aria-label={deReading.inputLabel}
-          aria-invalid={!isValid || undefined}
-          aria-describedby={hintId}
-          className={`min-h-11 w-32 rounded-lg border px-3 text-base ${
-            isValid
-              ? "border-slate-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none"
-              : "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-200 focus:outline-none"
-          } ${disabled ? "bg-slate-100 text-slate-400" : ""}`}
-        />
-        {unit && <span className="text-sm font-medium text-slate-600">{unit}</span>}
-      </div>
-      <p id={hintId} className="text-xs text-slate-500">
-        {range}
-        {!isValid && value && (
-          <span role="alert" className="ml-2 text-sm font-medium text-rose-700">
-            {deReading.outOfRange}
+        <div className="flex items-center rounded-lg border border-slate-300/90 bg-white p-0.5 shadow-2xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => handleStep(-step)}
+            aria-label={`Decrease reading by ${step}`}
+            className="flex min-h-10 min-w-10 items-center justify-center rounded-md bg-slate-50 text-base font-bold text-slate-700 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-700 hover:scale-110 active:scale-90 active:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Minus className="h-4 w-4" strokeWidth={2.5} />
+          </button>
+          <input
+            type="number"
+            inputMode="decimal"
+            step={step}
+            value={localValue}
+            onChange={(e) => handleInputChange(e.target.value)}
+            onBlur={handleBlur}
+            disabled={disabled}
+            placeholder={deReading.placeholder}
+            aria-label={deReading.inputLabel}
+            aria-invalid={!isValid || undefined}
+            aria-describedby={hintId}
+            className={`min-h-10 w-28 border-0 bg-transparent px-2 text-center text-base font-semibold tabular-nums text-slate-900 transition-all focus:outline-none focus:ring-0 ${
+              !isValid && localValue ? "text-rose-900" : ""
+            } ${disabled ? "text-slate-400 cursor-not-allowed" : ""}`}
+          />
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => handleStep(step)}
+            aria-label={`Increase reading by ${step}`}
+            className="flex min-h-10 min-w-10 items-center justify-center rounded-md bg-slate-50 text-base font-bold text-slate-700 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-700 hover:scale-110 active:scale-90 active:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.5} />
+          </button>
+        </div>
+        {unit && (
+          <span className="inline-flex min-h-9 items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+            {unit}
           </span>
         )}
-      </p>
+      </div>
+      <div id={hintId} className="flex flex-wrap items-center gap-2 text-xs">
+        {range && <span className="font-medium text-slate-500">{range}</span>}
+        {!isValid && localValue && (
+          <span role="alert" className="inline-flex items-center gap-1 font-semibold text-rose-700">
+            <span aria-hidden="true">⚠</span> {deReading.outOfRange}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

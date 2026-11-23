@@ -10,10 +10,7 @@
 
 export type ShellLang = "en" | "de";
 
-export function shellLangForPath(pathname: string | null | undefined): ShellLang {
-  if (pathname && (pathname === "/install" || pathname.startsWith("/install/"))) {
-    return "de";
-  }
+export function shellLangForPath(_pathname: string | null | undefined): ShellLang {
   return "en";
 }
 
@@ -31,14 +28,14 @@ export const shellCopy: Record<ShellLang, ShellCopy> = {
     opsLink: "Ops dashboard",
     installLink: "Installer app",
     logout: "Logout",
-    footer: "FirstFix — demo build. Synthetic data only.",
+    footer: "FirstFix · Quality Gate & Commissioning for Clean-Energy Heating",
   },
   de: {
-    navLabel: "Hauptnavigation",
-    opsLink: "Ops-Dashboard",
-    installLink: "Monteure-App",
-    logout: "Abmelden",
-    footer: "FirstFix — Demo-Version. Nur Testdaten.",
+    navLabel: "Primary",
+    opsLink: "Ops dashboard",
+    installLink: "Installer app",
+    logout: "Logout",
+    footer: "FirstFix · Quality Gate & Commissioning for Clean-Energy Heating",
   },
 };
 

@@ -8,8 +8,8 @@ import { errorLangForPath, errorCopyForPath } from "./error-copy";
 
 describe("errorLangForPath", () => {
   it.each([
-    ["/install", "de"],
-    ["/install/abc-123", "de"],
+    ["/install", "en"],
+    ["/install/abc-123", "en"],
     ["/ops", "en"],
     ["/ops/jobs/abc-123", "en"],
     ["/", "en"],
@@ -38,9 +38,10 @@ describe("errorCopyForPath", () => {
     expect(copy.back).toBe("Go back");
   });
 
-  it("is German inside the installer", () => {
+  it("is English inside the installer", () => {
     const copy = errorCopyForPath("/install/job-1");
-    expect(copy.title).toBe("Etwas ist schiefgelaufen");
-    expect(copy.reload).toBe("Seite neu laden");
+    expect(copy.title).toBe("Something went wrong");
+    expect(copy.reload).toBe("Reload page");
+    expect(copy.back).toBe("Go back");
   });
 });

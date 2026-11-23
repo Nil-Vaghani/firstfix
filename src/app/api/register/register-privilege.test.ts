@@ -11,6 +11,7 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(), create: jest.fn() },
     organization: { findUnique: jest.fn(), create: jest.fn() },
+    $transaction: jest.fn(),
   },
 }));
 
@@ -51,6 +52,9 @@ beforeEach(() => {
   (prisma.organization.findUnique as unknown as jest.Mock).mockResolvedValue(null);
   (prisma.organization.create as unknown as jest.Mock).mockResolvedValue({ id: "org-new" });
   (prisma.user.create as unknown as jest.Mock).mockResolvedValue({ id: "user-1", email: signup.email });
+  (prisma.$transaction as unknown as jest.Mock).mockImplementation(async (cb: (tx: unknown) => unknown) => {
+    return cb(prisma);
+  });
 });
 
 describe("public registration privilege", () => {
@@ -101,6 +105,15 @@ describe("public registration privilege", () => {
     expect(res.status).toBe(409);
     expect(prisma.user.create).not.toHaveBeenCalled();
     expect(prisma.organization.create).not.toHaveBeenCalled();
+  });
+
+  it("handles concurrent duplicate email inside transaction atomically (returns 409)", async () => {
+    (prisma.user.create as unknown as jest.Mock).mockRejectedValueOnce({ code: "P2002" });
+
+    const res = await POST(request(signup));
+    expect(res.status).toBe(409);
+    const data = (await res.json()) as { message?: string };
+    expect(data.message).toContain("already registered");
   });
 
   it("audits account creation with ids only (no emails, passwords or secrets)", async () => {

@@ -79,7 +79,7 @@ export const authConfig: NextAuthConfig = {
           if (!verdict.allowed) {
             return null;
           }
-        } catch (error) {
+        } catch {
           // Fail closed with a sanitized log: never leak throttle internals.
           console.error("[Auth] Login throttle error - denying attempt");
           return null;
@@ -129,11 +129,8 @@ export const authConfig: NextAuthConfig = {
     },
   },
   events: {
-    async signIn({ user }) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { lastLoginAt: new Date() },
-      });
+    async signIn() {
+      // Identity and lastLoginAt are already recorded atomically during validateCredentials
     },
   },
   debug: process.env.NODE_ENV === "development",

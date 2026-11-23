@@ -25,10 +25,25 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    // Never trap Next.js router control-flow exceptions (redirect, notFound)
+    if (
+      (error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT") ||
+      (error as { digest?: string })?.digest?.startsWith("NEXT_HTTP_ERROR_FALLBACK") ||
+      error.message === "NEXT_REDIRECT"
+    ) {
+      throw error;
+    }
     return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    if (
+      (error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT") ||
+      (error as { digest?: string })?.digest?.startsWith("NEXT_HTTP_ERROR_FALLBACK") ||
+      error.message === "NEXT_REDIRECT"
+    ) {
+      return;
+    }
     // Log to error tracking service in production
     console.error("ErrorBoundary caught:", error, errorInfo);
   }

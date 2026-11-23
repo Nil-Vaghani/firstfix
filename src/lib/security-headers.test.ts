@@ -27,10 +27,9 @@ describe("Content-Security-Policy header", () => {
     const value = await getCspValue();
     for (const directive of [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://js.stripe.com",
+      "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
-      "r2.cloudflarestorage.com",
       "font-src 'self'",
       "connect-src 'self'",
       "frame-ancestors 'none'",
@@ -39,6 +38,12 @@ describe("Content-Security-Policy header", () => {
     ]) {
       expect(value).toContain(directive);
     }
+  });
+
+  it("never injects undefined R2 origin or unused Stripe script", async () => {
+    const value = await getCspValue();
+    expect(value).not.toContain("undefined.r2.cloudflarestorage.com");
+    expect(value).not.toContain("https://js.stripe.com");
   });
 });
 

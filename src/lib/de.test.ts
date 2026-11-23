@@ -62,19 +62,19 @@ describe("jobStatusLabelDe / jobTypeLabelDe", () => {
 
 describe("checkHintDe gate parity", () => {
   const cases: Array<{ name: string; check: CheckLike; hint: string | null }> = [
-    { name: "incomplete reading", check: baseCheck(), hint: "Noch nicht erledigt" },
+    { name: "incomplete reading", check: baseCheck(), hint: "Not completed yet" },
     { name: "valid reading", check: baseCheck({ valueText: "38.5", done: true }), hint: null },
-    { name: "out-of-range reading still fails", check: baseCheck({ valueText: "60", done: true }), hint: expect.stringContaining("Sollbereichs") as unknown as string },
-    { name: "non-numeric reading fails", check: baseCheck({ valueText: "abc", done: true }), hint: "Kein Messwert eingetragen" },
-    { name: "missing photo", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null }), hint: "Noch nicht erledigt" },
-    { name: "photo marked done without asset", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, done: true }), hint: "Foto fehlt" },
-    { name: "seed placeholder photo never passes", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoData: "seed://photo-placeholder", done: true }), hint: "Foto fehlt" },
-    { name: "pending photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "PENDING", done: true }), hint: "Foto-Upload ausstehend" },
-    { name: "uploaded photo awaits confirmation", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "UPLOADED", done: true }), hint: "Foto wartet auf Bestätigung" },
-    { name: "failed photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "FAILED", done: true }), hint: "Foto-Upload fehlgeschlagen" },
+    { name: "out-of-range reading still fails", check: baseCheck({ valueText: "60", done: true }), hint: expect.stringContaining("Out of range") as unknown as string },
+    { name: "non-numeric reading fails", check: baseCheck({ valueText: "abc", done: true }), hint: "No reading entered" },
+    { name: "missing photo", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null }), hint: "Not completed yet" },
+    { name: "photo marked done without asset", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, done: true }), hint: "Photo required" },
+    { name: "seed placeholder photo never passes", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoData: "seed://photo-placeholder", done: true }), hint: "Photo required" },
+    { name: "pending photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "PENDING", done: true }), hint: "Photo upload pending" },
+    { name: "uploaded photo awaits confirmation", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "UPLOADED", done: true }), hint: "Photo awaiting confirmation" },
+    { name: "failed photo upload", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "FAILED", done: true }), hint: "Photo upload failed" },
     { name: "confirmed linked photo passes", check: baseCheck({ type: "PHOTO", unit: null, expectedMin: null, expectedMax: null, photoId: "p1", photoStatus: "CONFIRMED", done: true }), hint: null },
-    { name: "unconfirmed checkbox", check: baseCheck({ type: "BOOLEAN", unit: null, expectedMin: null, expectedMax: null, valueText: "false", done: false }), hint: "Noch nicht erledigt" },
-    { name: "unchecked-but-done checkbox fails", check: baseCheck({ type: "BOOLEAN", unit: null, expectedMin: null, expectedMax: null, valueText: "false", done: true }), hint: "Nicht bestätigt" },
+    { name: "unconfirmed checkbox", check: baseCheck({ type: "BOOLEAN", unit: null, expectedMin: null, expectedMax: null, valueText: "false", done: false }), hint: "Not completed yet" },
+    { name: "unchecked-but-done checkbox fails", check: baseCheck({ type: "BOOLEAN", unit: null, expectedMin: null, expectedMax: null, valueText: "false", done: true }), hint: "Not confirmed" },
     { name: "confirmed checkbox passes", check: baseCheck({ type: "BOOLEAN", unit: null, expectedMin: null, expectedMax: null, valueText: "true", done: true }), hint: null },
   ];
 
@@ -97,19 +97,19 @@ describe("checkHintDe gate parity", () => {
 });
 
 describe("error copy never leaks internals", () => {
-  it("submit error is German and contains no infrastructure text", () => {
+  it("submit error is English and contains no infrastructure text", () => {
     const msg = submitErrorDe();
-    expect(msg).toContain("Pflichtprüfungen");
+    expect(msg).toContain("required checks");
     expect(msg).not.toMatch(/R2|prisma|stack|Error:/i);
   });
 
-  it("CSRF error is German", () => {
-    expect(CSRF_ERROR_DE).toContain("neu laden");
+  it("CSRF error is English", () => {
+    expect(CSRF_ERROR_DE).toContain("reload");
   });
 
   it("still-open count uses correct singular/plural", () => {
-    expect(formatStillOpen(1)).toBe("Noch 1 Pflichtpunkt offen");
-    expect(formatStillOpen(3)).toBe("Noch 3 Pflichtpunkte offen");
+    expect(formatStillOpen(1)).toBe("1 required item still open");
+    expect(formatStillOpen(3)).toBe("3 required items still open");
   });
 });
 

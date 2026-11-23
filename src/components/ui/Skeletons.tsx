@@ -5,13 +5,13 @@
 
 export function JobCardSkeleton() {
   return (
-    <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4">
+    <div className="animate-pulse rounded-xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
       <div className="flex items-start justify-between">
         <div className="space-y-2">
-          <div className="h-5 w-40 rounded bg-slate-200"></div>
-          <div className="h-3 w-32 rounded bg-slate-100"></div>
+          <div className="h-5 w-40 rounded-md bg-slate-200"></div>
+          <div className="h-3 w-32 rounded-md bg-slate-100"></div>
         </div>
-        <div className="h-6 w-20 rounded bg-slate-200"></div>
+        <div className="h-6 w-20 rounded-full bg-slate-200"></div>
       </div>
       <div className="mt-4 space-y-2">
         <div className="h-3 w-full rounded bg-slate-100"></div>

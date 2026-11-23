@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
+import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
 import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize, buildFinalObjectKey, StorageUnavailableError } from "@/lib/storage";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";

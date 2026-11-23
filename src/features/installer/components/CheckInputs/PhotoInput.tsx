@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Camera, Image as ImageIcon, Trash2, AlertTriangle } from "lucide-react";
 import { csrfHeaders } from "@/lib/csrf-client";
 import { deActions, dePhoto, photoDisplayState } from "@/lib/de";
 import { Button } from "@/components/ui/Button";
@@ -62,10 +63,11 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   }, [photoStatus, photoId, resolvedViewUrl]);
 
   useEffect(() => {
+    const camera = cameraRef.current;
     return () => {
       // Clean up camera stream on unmount
-      if (cameraRef.current.stream) {
-        cameraRef.current.stream.getTracks().forEach((track) => track.stop());
+      if (camera.stream) {
+        camera.stream.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -275,6 +277,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       <div className="space-y-2">
         <div className="relative aspect-square max-w-sm overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
           {resolvedViewUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={resolvedViewUrl}
               alt={dePhoto.confirmedAlt}
@@ -291,7 +294,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
           size="field"
           onClick={removePhoto}
           disabled={disabled || uploading}
+          className="inline-flex items-center justify-center gap-2"
         >
+          <Trash2 className="h-4 w-4" />
           {deActions.removePhoto}
         </Button>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
@@ -306,11 +311,18 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "disabled") {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <p className="text-sm font-semibold text-amber-900">{dePhoto.storageDisabledTitle}</p>
-          <p className="mt-1 text-sm text-amber-800">{dePhoto.storageDisabledBody}</p>
+        <div className="rounded-xl border border-amber-300/80 bg-amber-50/50 p-3.5 shadow-2xs">
+          <div className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-bold text-amber-900" aria-hidden="true">
+              <AlertTriangle className="h-3 w-3" />
+            </span>
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-900">
+              {dePhoto.storageDisabledTitle}
+            </p>
+          </div>
+          <p className="mt-1.5 text-xs text-amber-800 leading-relaxed">{dePhoto.storageDisabledBody}</p>
         </div>
-        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
       </div>
     );
   }
@@ -319,14 +331,14 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "uploading") {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <p className="text-sm font-medium text-amber-800">{dePhoto.uploading}</p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-amber-100" aria-hidden="true">
+        <div className="rounded-xl border border-amber-300/80 bg-amber-50/60 p-3.5 shadow-2xs">
+          <p className="text-sm font-semibold text-amber-900">{dePhoto.uploading}</p>
+          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-amber-200/60" aria-hidden="true">
             <div className="h-full w-1/2 animate-pulse rounded-full bg-amber-500" />
           </div>
           <p className="mt-2 text-xs text-amber-800">{dePhoto.uploadStalled}</p>
         </div>
-        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
       </div>
     );
   }
@@ -337,8 +349,8 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "stalled") {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
-          <p className="text-sm font-medium text-amber-800">{dePhoto.uploadStaleTitle}</p>
+        <div className="rounded-xl border border-amber-300/80 bg-amber-50/60 p-3.5 shadow-2xs">
+          <p className="text-sm font-semibold text-amber-900">{dePhoto.uploadStaleTitle}</p>
           <p className="mt-1 text-xs text-amber-800">{dePhoto.uploadStaleBody}</p>
         </div>
         <Button
@@ -349,7 +361,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
         >
           {deActions.retry}
         </Button>
-        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
       </div>
     );
   }
@@ -358,8 +370,8 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "failed") {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
-          {dePhoto.failedPrefix}: {error}
+        <div className="rounded-xl border border-rose-300 bg-rose-50/70 p-3.5 text-sm text-rose-800 shadow-2xs">
+          <span className="font-semibold">{dePhoto.failedPrefix}:</span> {error}
         </div>
         <Button
           variant="secondary"
@@ -383,7 +395,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
             ref={videoRef}
             autoPlay
             playsInline
-            aria-label="Kamera-Vorschau"
+            aria-label="Camera preview"
             className="aspect-square w-full rounded-lg border border-slate-300 bg-black"
           />
           <canvas ref={canvasRef} className="hidden" />
@@ -412,21 +424,23 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
           {cameraSupported && (
             <Button
               size="field"
-              className="flex-1"
+              className="flex-1 inline-flex items-center justify-center gap-2"
               onClick={startCamera}
               disabled={disabled || uploading}
             >
-              Kamera
+              <Camera className="h-4 w-4" />
+              Camera
             </Button>
           )}
           <Button
             variant="secondary"
             size="field"
-            className="flex-1"
+            className="flex-1 inline-flex items-center justify-center gap-2"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || uploading}
-            aria-label="Bilddatei wählen"
+            aria-label="Choose image file"
           >
+            <ImageIcon className="h-4 w-4" />
             {deActions.chooseFile}
           </Button>
           <input

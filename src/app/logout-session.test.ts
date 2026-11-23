@@ -70,7 +70,11 @@ beforeEach(() => {
       },
     },
   };
-  cookieJar = { firstfix_session: "session-token" };
+  cookieJar = {
+    firstfix_session: "session-token",
+    "__Secure-authjs.session-token": "jwt-token",
+    "authjs.session-token": "jwt-token",
+  };
   mockCookies.mockResolvedValue({
     get: (name: string) => (cookieJar[name] ? { value: cookieJar[name] } : undefined),
     set: jest.fn((name: string, value: string) => {
@@ -99,6 +103,8 @@ describe("logout invalidates the session", () => {
     expect(result).toEqual({ success: true, data: { redirectTo: "/login" } });
     expect(mockDeleteMany).toHaveBeenCalledWith({ where: { sessionToken: "session-token" } });
     expect(cookieJar["firstfix_session"]).toBeUndefined();
+    expect(cookieJar["__Secure-authjs.session-token"]).toBeUndefined();
+    expect(cookieJar["authjs.session-token"]).toBeUndefined();
 
     // After logout the cookie's token resolves to no session anywhere.
     expect(await getSession()).toBeNull();

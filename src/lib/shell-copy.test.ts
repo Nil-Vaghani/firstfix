@@ -8,8 +8,8 @@ import { shellLangForPath, shellCopyForPath, shellActiveForPath } from "./shell-
 
 describe("shellLangForPath", () => {
   it.each([
-    ["/install", "de"],
-    ["/install/abc-123", "de"],
+    ["/install", "en"],
+    ["/install/abc-123", "en"],
     ["/ops", "en"],
     ["/ops/jobs/abc-123", "en"],
     ["/", "en"],
@@ -31,16 +31,16 @@ describe("shellCopyForPath", () => {
     expect(copy.opsLink).toBe("Ops dashboard");
     expect(copy.installLink).toBe("Installer app");
     expect(copy.logout).toBe("Logout");
-    expect(copy.footer).toContain("demo build");
+    expect(copy.footer).toContain("Quality Gate");
   });
 
-  it("renders installer shell German", () => {
+  it("renders installer shell English", () => {
     const copy = shellCopyForPath("/install/job-1");
-    expect(copy.opsLink).toBe("Ops-Dashboard");
-    expect(copy.installLink).toBe("Monteure-App");
-    expect(copy.logout).toBe("Abmelden");
-    expect(copy.footer).toContain("Demo-Version");
-    expect(copy.navLabel).toBe("Hauptnavigation");
+    expect(copy.opsLink).toBe("Ops dashboard");
+    expect(copy.installLink).toBe("Installer app");
+    expect(copy.logout).toBe("Logout");
+    expect(copy.footer).toContain("Quality Gate");
+    expect(copy.navLabel).toBe("Primary");
   });
 });
 

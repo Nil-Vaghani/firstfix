@@ -34,12 +34,12 @@ function photoCheck(overrides: Partial<CheckLike> = {}): CheckLike {
 
 describe("checkHintDe photo honesty", () => {
   it("never implies an active upload for a hydrated PENDING by default", () => {
-    expect(checkHintDe(photoCheck())).toBe("Foto-Upload ausstehend");
+    expect(checkHintDe(photoCheck())).toBe("Photo upload pending");
   });
 
   it("shows running only while a real client upload is active", () => {
     expect(checkHintDe(photoCheck(), { storageAvailable: true, uploadActive: true })).toBe(
-      "Foto-Upload läuft",
+      "Uploading photo...",
     );
   });
 
@@ -52,14 +52,14 @@ describe("checkHintDe photo honesty", () => {
 
   it("preserves uploaded, failed and missing states", () => {
     expect(checkHintDe(photoCheck({ photoStatus: "UPLOADED" }), { storageAvailable: true })).toBe(
-      "Foto wartet auf Bestätigung",
+      "Photo awaiting confirmation",
     );
     expect(checkHintDe(photoCheck({ photoStatus: "FAILED" }), { storageAvailable: true })).toBe(
-      "Foto-Upload fehlgeschlagen",
+      "Photo upload failed",
     );
     expect(
       checkHintDe(photoCheck({ photoId: null, photoStatus: null, done: false }), { storageAvailable: false }),
-    ).toBe("Noch nicht erledigt");
+    ).toBe("Not completed yet");
   });
 
   it("keeps gate parity: every non-passing hint still fails the gate", () => {

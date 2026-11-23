@@ -1,4 +1,18 @@
-import { gateState, checkPasses, checkProblem, metrics, scorecards, topReworkDriver, type CheckLike, type JobLike, PhotoStatus } from "./domain";
+import {
+  gateState,
+  checkPasses,
+  checkProblem,
+  metrics,
+  scorecards,
+  topReworkDriver,
+  formatHeatingType,
+  formatReworkReason,
+  formatVisitReason,
+  formatCheckLabel,
+  type CheckLike,
+  type JobLike,
+  PhotoStatus,
+} from "./domain";
 import { CheckType, JobStatus, JobType } from "./enums";
 
 describe("Domain Logic - Verification Gate", () => {
@@ -396,6 +410,49 @@ describe("Domain Logic - Metrics", () => {
       ];
       const driver = topReworkDriver(jobs);
       expect(driver).toBeNull();
+    });
+  });
+
+  describe("Domain Translation Formatters", () => {
+    it("formats heating types correctly to English", () => {
+      expect(formatHeatingType("Ölheizung (Bestand)")).toBe("Oil heating (existing)");
+      expect(formatHeatingType("Gasheizung (Bestand)")).toBe("Gas heating (existing)");
+      expect(formatHeatingType("Fernwärme (Bestand)")).toBe("District heating (existing)");
+      expect(formatHeatingType("Wärmepumpe")).toBe("Heat pump");
+      expect(formatHeatingType(null)).toBe("Not specified");
+      expect(formatHeatingType("Solar")).toBe("Solar");
+    });
+
+    it("formats rework reasons correctly to English", () => {
+      expect(formatReworkReason("Kondensatablauf fehlte, Dämmung unvollständig")).toBe(
+        "Condensate drain was missing, pipe insulation incomplete"
+      );
+      expect(formatReworkReason("Nacharbeit: Kondensatablauf fehlte, Dämmung unvollständig")).toBe(
+        "Rework: Condensate drain was missing, pipe insulation incomplete"
+      );
+      expect(formatReworkReason(null)).toBeNull();
+      expect(formatReworkReason("Custom English reason")).toBe("Custom English reason");
+    });
+
+    it("formats visit reasons correctly to English", () => {
+      expect(formatVisitReason("Erstanfahrt")).toBe("Initial site visit");
+      expect(formatVisitReason("Nacharbeit: Kondensatablauf nachrüsten")).toBe(
+        "Rework: Retrofit condensate drain"
+      );
+      expect(formatVisitReason("Nacharbeit: Dämmung ergänzen")).toBe(
+        "Rework: Complete pipe insulation"
+      );
+      expect(formatVisitReason("Site survey")).toBe("Site survey");
+    });
+
+    it("formats check labels correctly to English", () => {
+      expect(formatCheckLabel({ label: "Custom English Check", labelDe: "Prüfpunkt" })).toBe(
+        "Custom English Check"
+      );
+      expect(formatCheckLabel({ label: null, labelDe: "Foto: Bestandsheizung" })).toBe(
+        "Photo: existing heating system"
+      );
+      expect(formatCheckLabel({ label: "", labelDe: "Anlagendruck" })).toBe("System pressure");
     });
   });
 });

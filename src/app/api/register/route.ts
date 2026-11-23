@@ -48,26 +48,28 @@ export async function POST(request: NextRequest) {
 
       const passwordHash = await hashPassword(password);
 
-      const organization = await prisma.organization.create({
-        data: {
-          name: organizationName,
-          slug: organizationSlug,
-        },
-      });
-
-      // Use a transaction with find-create to handle race condition on email uniqueness
-      // The Prisma @unique constraint on User.email will enforce DB-level uniqueness
       try {
-        const user = await prisma.user.create({
-          data: {
-            email,
-            passwordHash,
-            name,
-            role: "ORG_ADMIN",
-            organizationId: organization.id,
-            status: "ACTIVE",
-            emailVerified: new Date(),
-          },
+        const { organization, user } = await prisma.$transaction(async (tx) => {
+          const org = await tx.organization.create({
+            data: {
+              name: organizationName,
+              slug: organizationSlug,
+            },
+          });
+
+          const usr = await tx.user.create({
+            data: {
+              email,
+              passwordHash,
+              name,
+              role: "ORG_ADMIN",
+              organizationId: org.id,
+              status: "ACTIVE",
+              emailVerified: new Date(),
+            },
+          });
+
+          return { organization: org, user: usr };
         });
 
         // Security-event audit (best-effort, never fails signup; ids only —
@@ -94,8 +96,8 @@ export async function POST(request: NextRequest) {
           ((createError as { code?: unknown }).code === "P2003" ||
             (createError as { code?: unknown }).code === "P2002")
         ) {
-          // P2002 = Unique constraint failed (email already registered)
-          return NextResponse.json({ message: "Email already registered" }, { status: 409 });
+          // P2002 = Unique constraint failed (email or organization slug already registered)
+          return NextResponse.json({ message: "Email or organization slug already registered" }, { status: 409 });
         }
         // Re-throw unexpected errors
         throw createError;

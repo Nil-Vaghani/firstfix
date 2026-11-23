@@ -102,13 +102,13 @@ async function main() {
   // Single source of truth for the live-installer demo identity: the OPEN
   // ASSIGNED demo jobs below must use this name, because the installer app
   // matches jobs via `installerName === authenticated user.name`.
-  const DEMO_INSTALLER_NAME = "Demo Installer";
+  const DEMO_INSTALLER_NAME = "Marcus Weber";
 
-  const adminUser = await prisma.user.create({
+  await prisma.user.create({
     data: {
       email: "admin@demo.firstfix.app",
       passwordHash,
-      name: "Demo Admin",
+      name: "Alex Becker",
       role: "ORG_ADMIN",
       organizationId: org.id,
       status: "ACTIVE",
@@ -116,11 +116,11 @@ async function main() {
     },
   });
 
-  const opsUser = await prisma.user.create({
+  await prisma.user.create({
     data: {
       email: "ops@demo.firstfix.app",
       passwordHash,
-      name: "Demo Ops",
+      name: "Kara Fischer",
       role: "OPS",
       organizationId: org.id,
       status: "ACTIVE",
@@ -141,24 +141,24 @@ async function main() {
   });
 
   const subs = await Promise.all([
-    prisma.subcontractor.create({ data: { name: "Wärmetechnik Brandt GmbH", region: "Rhein-Neckar", contactName: "Stefan Brandt", organizationId: org.id } }),
-    prisma.subcontractor.create({ data: { name: "HeizProfi Montage UG", region: "Berlin-Brandenburg", contactName: "Katrin Loose", organizationId: org.id } }),
-    prisma.subcontractor.create({ data: { name: "Klima & Sanitär Yilmaz", region: "Rhein-Neckar", contactName: "Mehmet Yilmaz", organizationId: org.id } }),
-    prisma.subcontractor.create({ data: { name: "Nordwärme Service GmbH", region: "Nürnberg", contactName: "Andrea Pohl", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Apex Climate Systems", region: "Austin, TX", contactName: "Stefan Brandt", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Vanguard Hydronics", region: "Denver, CO", contactName: "Katrin Loose", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Nordic Heat Partners", region: "Boston, MA", contactName: "Mehmet Yilmaz", organizationId: org.id } }),
+    prisma.subcontractor.create({ data: { name: "Summit Mechanical", region: "Seattle, WA", contactName: "Andrea Pohl", organizationId: org.id } }),
   ]);
 
   const blds = await Promise.all([
-    prisma.building.create({ data: { street: "Augustaanlage 32", city: "Mannheim", postalCode: "68165", units: 18, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
-    prisma.building.create({ data: { street: "Seckenheimer Str. 110", city: "Mannheim", postalCode: "68165", units: 24, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
-    prisma.building.create({ data: { street: "Rudower Chaussee 54", city: "Berlin", postalCode: "12489", units: 40, heatingType: "Ölheizung (Bestand)", organizationId: org.id } }),
-    prisma.building.create({ data: { street: "Karl-Marx-Allee 90", city: "Berlin", postalCode: "10243", units: 32, heatingType: "Fernwärme (Bestand)", organizationId: org.id } }),
-    prisma.building.create({ data: { street: "Thurn-und-Taxis-Str. 24", city: "Nürnberg", postalCode: "90411", units: 12, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
-    prisma.building.create({ data: { street: "Käfertaler Str. 190", city: "Mannheim", postalCode: "68167", units: 28, heatingType: "Gasheizung (Bestand)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "1204 Congress Ave", city: "Austin", postalCode: "78701", units: 18, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "850 E 17th Ave", city: "Denver", postalCode: "80218", units: 24, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "340 Commonwealth Ave", city: "Boston", postalCode: "02115", units: 40, heatingType: "Oil Boiler (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "2201 Westlake Ave", city: "Seattle", postalCode: "98121", units: 32, heatingType: "District Steam (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "450 Colorado Blvd", city: "Denver", postalCode: "80206", units: 12, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "701 Brazos St", city: "Austin", postalCode: "78701", units: 28, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
   ]);
 
   const D = (s: string) => new Date(s);
   let n = 1000;
-  const jobNo = (city: string) => `PNZ-${city.slice(0, 2).toUpperCase()}-${++n}`;
+  const jobNo = (city: string) => `FF-${city.slice(0, 2).toUpperCase()}-${++n}`;
 
   // Helper to create a job + its checks + visits
   async function job(opts: {
@@ -196,32 +196,34 @@ async function main() {
   }
 
   // ---- Sub 0 (Brandt): strong performer — mostly first-time-fix ----
-  const j1 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Erstanfahrt" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
-  const j2 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Erstanfahrt" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
-  const j3 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Erstanfahrt" }], submittedAt: "2026-05-02" });
+  const j1 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Initial Visit" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
+  const j2 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Initial Visit" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
+  const j3 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Initial Visit" }], submittedAt: "2026-05-02" });
 
-  // ---- Sub 1 (HeizProfi Berlin): problem performer — repeat visits / rework ----
-  const j4 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Kondensatablauf fehlte, Dämmung unvollständig", visits: [{ date: "2026-03-20", reason: "Erstanfahrt" }, { date: "2026-03-28", reason: "Nacharbeit: Kondensatablauf nachrüsten" }, { date: "2026-04-05", reason: "Nacharbeit: Dämmung ergänzen" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
-  const j5 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "Anlagendruck zu niedrig bei Erstanfahrt", visits: [{ date: "2026-04-02", reason: "Erstanfahrt" }, { date: "2026-04-11", reason: "Nacharbeit: Druck einstellen" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
-  const j6 = await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf", visits: [{ date: "2026-05-10", reason: "Erstanfahrt" }], submittedAt: "2026-05-10", badReading: true });
+  // ---- Sub 1 (Vanguard Hydronics): problem performer — repeat visits / rework ----
+  const j4 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Condensate drain was missing, pipe insulation incomplete", visits: [{ date: "2026-03-20", reason: "Initial Visit" }, { date: "2026-03-28", reason: "Rework: Install condensate drain" }, { date: "2026-04-05", reason: "Rework: Add pipe insulation" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
+  const j5 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 3, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "System pressure too low during initial visit", visits: [{ date: "2026-04-02", reason: "Initial Visit" }, { date: "2026-04-11", reason: "Rework: Adjust system pressure" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
+  const j6 = await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 2, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Supply temperature outside target range; control display photo blurred", visits: [{ date: "2026-05-10", reason: "Initial Visit" }], submittedAt: "2026-05-10", badReading: true });
 
-  // ---- Sub 2 (Yilmaz): average ----
-  const j7 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Erstanfahrt" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
-  const j8 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulischer Abgleich nicht dokumentiert", visits: [{ date: "2026-04-29", reason: "Erstanfahrt" }, { date: "2026-05-06", reason: "Nacharbeit: Abgleich dokumentieren" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
-  const j9 = await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Erstanfahrt" }], submittedAt: "2026-05-18" });
+  // ---- Sub 2 (Nordic Heat Partners): average ----
+  const j7 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 0, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Initial Visit" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
+  const j8 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 5, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulic balancing not documented", visits: [{ date: "2026-04-29", reason: "Initial Visit" }, { date: "2026-05-06", reason: "Rework: Document hydraulic balancing" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
+  const j9 = await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 0, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Initial Visit" }], submittedAt: "2026-05-18" });
 
-  // ---- Sub 3 (Nordwärme): strong ----
-  const j10 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Erstanfahrt" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
-  const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Erstanfahrt" }], submittedAt: "2026-05-12" });
+  // ---- Sub 3 (Summit Mechanical): strong ----
+  const j10 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Initial Visit" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
+  const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 4, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Initial Visit" }], submittedAt: "2026-05-12" });
 
   // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
-  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Erstanfahrt" }] });
-  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Erstanfahrt" }] });
+  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 1, sub: 0, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Initial Visit" }] });
+  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 1, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Initial Visit" }] });
+  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 4, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Initial Visit" }] });
 
   // Create PhotoAsset records for demo PHOTO checks that have photoData (placeholder)
-  // These are marked PENDING (not CONFIRMED) since they are just placeholders
-  // and should not satisfy production verification gate
+  // Historical completed/submitted jobs (CLOSED, VERIFIED, SUBMITTED) get status "CONFIRMED"
+  // so check counts on /ops accurately reflect completed checks.
+  // Incomplete/in-progress jobs (ASSIGNED, REWORK) remain "PENDING" so live verification
+  // requires actual installer photo uploads.
   const allJobs = [j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14];
   
   for (const j of allJobs) {
@@ -230,11 +232,14 @@ async function main() {
       select: { id: true, photoData: true, done: true },
     });
 
+    const isHistorical =
+      j.status === JobStatus.CLOSED ||
+      j.status === JobStatus.VERIFIED ||
+      j.status === JobStatus.SUBMITTED;
+
     for (const check of photoChecks) {
       if (check.photoData && check.done) {
-        // Create a PhotoAsset record for demo purposes
-        // Mark as PENDING so it does NOT satisfy production verification gate
-        // The installer will need to actually upload a photo in the UI
+        const isConfirmed = isHistorical;
         const photoAsset = await prisma.photoAsset.create({
           data: {
             organizationId: org.id,
@@ -247,9 +252,9 @@ async function main() {
             sizeBytes: 1024,
             width: 800,
             height: 600,
-            status: "PENDING",
-            uploadedAt: new Date(),
-            confirmedAt: null,
+            status: isConfirmed ? "CONFIRMED" : "PENDING",
+            uploadedAt: j.submittedAt ?? new Date(),
+            confirmedAt: isConfirmed ? (j.submittedAt ?? new Date()) : null,
           },
         });
 

@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+const r2Origin = process.env.R2_ACCOUNT_ID
+  ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
+  : "";
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -9,7 +13,7 @@ const nextConfig: NextConfig = {
           // Content Security Policy - narrow allowlist based on app requirements
           // - 'self' for scripts/styles
           // - data: for inline images (avatars, etc.)
-          // - R2 bucket for photo uploads/views
+          // - R2 bucket for photo uploads (connect-src) and views (img-src)
           // - 'unsafe-inline' only for Tailwind CSS
           {
             key: "Content-Security-Policy",
@@ -18,11 +22,11 @@ const nextConfig: NextConfig = {
             // reject every response with ERR_INVALID_CHAR).
             value: `
               default-src 'self';
-              script-src 'self' 'unsafe-inline' https://js.stripe.com;
+              script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""};
               style-src 'self' 'unsafe-inline';
-              img-src 'self' data: https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com;
+              img-src 'self' data:${r2Origin ? ` ${r2Origin}` : ""};
               font-src 'self';
-              connect-src 'self';
+              connect-src 'self'${r2Origin ? ` ${r2Origin}` : ""}${process.env.NODE_ENV === "development" ? " ws: wss:" : ""};
               frame-ancestors 'none';
               base-uri 'self';
               form-action 'self';

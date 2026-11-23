@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { ShellHeader, ShellFooter } from "@/components/ui/Shell";
 import { validateEnv } from "@/lib/env";
@@ -8,10 +8,22 @@ if (typeof window === "undefined") {
   validateEnv();
 }
 
+export const viewport: Viewport = {
+  themeColor: "#059669",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+};
+
 export const metadata: Metadata = {
   title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
   description:
     "Make repeat site visits and rework impossible to hide. A verification gate for field installs, plus first-time-fix analytics and subcontractor scorecards.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "FirstFix",
+  },
 };
 
 export default function RootLayout({

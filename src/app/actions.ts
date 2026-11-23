@@ -2,11 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { EDITABLE_STATUSES, gateState, type CheckLike } from "@/lib/domain";
+import { EDITABLE_STATUSES, gateState, DEFAULT_CHECK_TEMPLATES, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
 import { requireActionInstallerOrAbove, requireActionOpsOrAdmin, getServerSession } from "@/lib/server-auth";
 import { validateCheckId, validateCheckPatch, validateReason } from "@/lib/validation";
-import { NotFoundError, InvalidStateError, AppError, errorResult, successResult, type ActionResult, ForbiddenError, RateLimitError } from "@/lib/errors";
+import { NotFoundError, InvalidStateError, AppError, ValidationError, errorResult, successResult, type ActionResult, ForbiddenError, RateLimitError } from "@/lib/errors";
 import { reportError } from "@/lib/monitoring";
 import { logAudit, summarizeCheckPatchForAudit } from "@/lib/audit";
 import { verifyCsrfAction } from "@/lib/csrf";
@@ -22,11 +22,13 @@ import { headers } from "next/headers";
  */
 const JOB_MUTATION_RATE_LIMIT = 120;
 
-async function requireActionRateLimit(): Promise<ActionResult | null> {
+type ActionErrorResult = { success: false; error: string; message: string };
+
+async function requireActionRateLimit(): Promise<ActionErrorResult | null> {
   const headerList = await headers();
   const verdict = await checkServerActionRateLimit(headerList, "job-mutation", JOB_MUTATION_RATE_LIMIT);
   if (!verdict.allowed) {
-    return errorResult(new RateLimitError());
+    return errorResult(new RateLimitError()) as ActionErrorResult;
   }
   return null;
 }
@@ -37,9 +39,9 @@ async function requireActionRateLimit(): Promise<ActionResult | null> {
  * against the double-submit cookie server-side. Returns an error result when
  * the token is missing or invalid — callers must not proceed.
  */
-async function requireActionCsrf(csrfToken: string): Promise<ActionResult | null> {
+async function requireActionCsrf(csrfToken: string): Promise<ActionErrorResult | null> {
   if (!(await verifyCsrfAction(csrfToken))) {
-    return errorResult(new Error("Invalid CSRF token"));
+    return errorResult(new Error("Invalid CSRF token")) as ActionErrorResult;
   }
   return null;
 }
@@ -167,7 +169,14 @@ export async function updateCheck(
       }
 
       // Handle photoId linking (for confirmed photos from R2)
-      if (validatedPatch.photoId !== undefined && validatedPatch.photoId !== null) {
+      // Only validate photo assets for PHOTO-type checks. BOOLEAN and
+      // READING checks may include photoId in patches (e.g. legacy data);
+      // the gate correctly rejects non-confirmed photos regardless.
+      if (
+        validatedPatch.photoId !== undefined &&
+        validatedPatch.photoId !== null &&
+        check.type === "PHOTO"
+      ) {
         // Verify the photo asset exists and belongs to this organization/check
         const photoAsset = await tx.photoAsset.findFirst({
           where: {
@@ -522,7 +531,7 @@ export async function requestRework(jobId: string, reason: string, csrfToken: st
       await tx.visit.create({
         data: {
           jobId: validatedJobId,
-          reason: `Nacharbeit: ${validatedReason}`,
+          reason: `Rework: ${validatedReason}`,
         },
       });
       return true;
@@ -548,5 +557,220 @@ export async function requestRework(jobId: string, reason: string, csrfToken: st
       return errorResult(error);
     }
     return errorResult(new Error("Failed to request rework"));
+  }
+}
+
+export type CreateJobInput = {
+  jobNumber?: string;
+  type: string;
+  scheduledDate: string;
+  installerName: string;
+  subcontractorId: string;
+  buildingStreet: string;
+  buildingCity: string;
+  buildingPostalCode: string;
+  buildingUnits?: number;
+  buildingHeatingType?: string;
+};
+
+/**
+ * Creates a new job with its initial verification checklist and initial visit.
+ * Restricts access to OPS or Admin roles within the authenticated organization.
+ */
+export async function createJob(input: CreateJobInput, csrfToken: string): Promise<ActionResult<{ id: string; jobNumber: string }>> {
+  try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
+    const rateLimitError = await requireActionRateLimit();
+    if (rateLimitError) return rateLimitError;
+
+    await requireActionOpsOrAdmin();
+
+    if (!input.installerName?.trim()) {
+      return errorResult(new ValidationError("Installer name is required"));
+    }
+    if (!input.subcontractorId?.trim()) {
+      return errorResult(new ValidationError("Subcontractor is required"));
+    }
+    if (!input.buildingStreet?.trim() || !input.buildingCity?.trim() || !input.buildingPostalCode?.trim()) {
+      return errorResult(new ValidationError("Complete building address is required"));
+    }
+    if (!input.scheduledDate || isNaN(new Date(input.scheduledDate).getTime())) {
+      return errorResult(new ValidationError("A valid scheduled date is required"));
+    }
+
+    const orgId = await getUserOrgId();
+
+    // Verify subcontractor belongs to organization
+    const sub = await prisma.subcontractor.findFirst({
+      where: { id: input.subcontractorId, organizationId: orgId },
+    });
+    if (!sub) {
+      throw new NotFoundError("Subcontractor");
+    }
+
+    // Find or create building in the organization
+    let building = await prisma.building.findFirst({
+      where: {
+        organizationId: orgId,
+        street: input.buildingStreet.trim(),
+        city: input.buildingCity.trim(),
+        postalCode: input.buildingPostalCode.trim(),
+      },
+    });
+
+    if (!building) {
+      building = await prisma.building.create({
+        data: {
+          organizationId: orgId,
+          street: input.buildingStreet.trim(),
+          city: input.buildingCity.trim(),
+          postalCode: input.buildingPostalCode.trim(),
+          units: Math.max(1, Number(input.buildingUnits) || 1),
+          heatingType: input.buildingHeatingType?.trim() || "Gas heating (existing)",
+        },
+      });
+    }
+
+    const cityPrefix = input.buildingCity.trim().slice(0, 3).toUpperCase();
+    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const jobNo = input.jobNumber?.trim() || `FF-${cityPrefix}-${randomSuffix}`;
+    const jobType = (input.type in DEFAULT_CHECK_TEMPLATES ? input.type : "INSTALL") as keyof typeof DEFAULT_CHECK_TEMPLATES;
+    const templates = DEFAULT_CHECK_TEMPLATES[jobType] || DEFAULT_CHECK_TEMPLATES.INSTALL;
+
+    const newJob = await prisma.job.create({
+      data: {
+        jobNumber: jobNo,
+        type: jobType,
+        status: JobStatus.ASSIGNED,
+        scheduledDate: new Date(input.scheduledDate),
+        installerName: input.installerName.trim(),
+        organizationId: orgId,
+        buildingId: building.id,
+        subcontractorId: sub.id,
+        checks: {
+          create: templates.map((tpl, idx) => ({
+            label: tpl.label,
+            labelDe: tpl.labelDe,
+            type: tpl.type,
+            required: tpl.required,
+            unit: tpl.unit ?? null,
+            expectedMin: tpl.expectedMin ?? null,
+            expectedMax: tpl.expectedMax ?? null,
+            order: idx,
+          })),
+        },
+        visits: {
+          create: [
+            {
+              date: new Date(input.scheduledDate),
+              reason: "Initial Visit",
+            },
+          ],
+        },
+      },
+    });
+
+    await logAudit({
+      action: "JOB_CREATE",
+      entity: "Job",
+      entityId: newJob.id,
+      metadata: { jobNumber: newJob.jobNumber, type: newJob.type, subcontractor: sub.name },
+    });
+
+    revalidatePath("/ops");
+    revalidatePath("/install");
+
+    return successResult({ id: newJob.id, jobNumber: newJob.jobNumber });
+  } catch (error) {
+    reportError(error, { action: "createJob", input });
+    if (error instanceof AppError) {
+      return errorResult(error);
+    }
+    return errorResult(new Error("Failed to create job"));
+  }
+}
+
+export interface CreateSubcontractorInput {
+  name: string;
+  region: string;
+  contactName: string;
+}
+
+export async function createSubcontractor(
+  input: CreateSubcontractorInput,
+  csrfToken: string
+): Promise<ActionResult<{ id: string; name: string }>> {
+  try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
+    const rateLimitError = await requireActionRateLimit();
+    if (rateLimitError) return rateLimitError;
+
+    await requireActionOpsOrAdmin();
+
+    const name = input.name?.trim();
+    const region = input.region?.trim();
+    const contactName = input.contactName?.trim();
+
+    if (!name || name.length < 2) {
+      return errorResult(new ValidationError("Subcontractor company name must be at least 2 characters"));
+    }
+    if (name.length > 100) {
+      return errorResult(new ValidationError("Subcontractor company name cannot exceed 100 characters"));
+    }
+    if (!region || region.length < 2) {
+      return errorResult(new ValidationError("Region must be at least 2 characters"));
+    }
+    if (region.length > 100) {
+      return errorResult(new ValidationError("Region cannot exceed 100 characters"));
+    }
+    if (!contactName || contactName.length < 2) {
+      return errorResult(new ValidationError("Primary contact name must be at least 2 characters"));
+    }
+    if (contactName.length > 100) {
+      return errorResult(new ValidationError("Primary contact name cannot exceed 100 characters"));
+    }
+
+    const orgId = await getUserOrgId();
+
+    const existing = await prisma.subcontractor.findFirst({
+      where: {
+        organizationId: orgId,
+        name,
+      },
+    });
+
+    if (existing) {
+      return errorResult(new ValidationError(`A subcontractor named "${name}" already exists in your organization.`));
+    }
+
+    const sub = await prisma.subcontractor.create({
+      data: {
+        name,
+        region,
+        contactName,
+        organizationId: orgId,
+      },
+    });
+
+    await logAudit({
+      action: "SUBCONTRACTOR_CREATE",
+      entity: "Subcontractor",
+      entityId: sub.id,
+      metadata: { name: sub.name, region: sub.region, contactName: sub.contactName },
+    });
+
+    revalidatePath("/ops");
+
+    return successResult({ id: sub.id, name: sub.name });
+  } catch (error) {
+    reportError(error, { action: "createSubcontractor", input });
+    if (error instanceof AppError) {
+      return errorResult(error);
+    }
+    return errorResult(new Error("Failed to create subcontractor"));
   }
 }

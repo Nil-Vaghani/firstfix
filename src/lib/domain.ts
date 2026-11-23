@@ -1,7 +1,7 @@
 // Pure domain logic: the verification gate and the operational metrics.
 // Kept free of Prisma/React so it can run on server or client and be reasoned about.
 
-import { JobStatus, JobType, CheckType, EDITABLE_JOB_STATUSES } from "./enums";
+import { JobStatus, CheckType, EDITABLE_JOB_STATUSES } from "./enums";
 
 export type PhotoStatus = "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED";
 
@@ -63,6 +63,39 @@ export const TYPE_LABEL: Record<string, string> = {
 
 export const EDITABLE_STATUSES: readonly JobStatus[] = EDITABLE_JOB_STATUSES;
 
+export type TemplateCheck = {
+  label: string;
+  labelDe: string;
+  type: CheckType;
+  required: boolean;
+  unit?: string | null;
+  expectedMin?: number | null;
+  expectedMax?: number | null;
+};
+
+export const DEFAULT_CHECK_TEMPLATES: Record<string, TemplateCheck[]> = {
+  SURVEY: [
+    { label: "Photo: existing heating system", labelDe: "Foto: Bestandsheizung", type: CheckType.PHOTO, required: true },
+    { label: "Photo: meter / connection point", labelDe: "Foto: Zähler / Hausanschluss", type: CheckType.PHOTO, required: true },
+    { label: "Boiler room accessible", labelDe: "Heizraum zugänglich", type: CheckType.BOOLEAN, required: true },
+    { label: "Flow temperature (existing)", labelDe: "Vorlauftemperatur (Bestand)", type: CheckType.READING, required: true, unit: "°C", expectedMin: 40, expectedMax: 80 },
+  ],
+  INSTALL: [
+    { label: "Photo: heat pump unit installed", labelDe: "Foto: Wärmepumpe installiert", type: CheckType.PHOTO, required: true },
+    { label: "Photo: hydraulic connections", labelDe: "Foto: Hydraulische Anschlüsse", type: CheckType.PHOTO, required: true },
+    { label: "Photo: electrical connection", labelDe: "Foto: Elektrischer Anschluss", type: CheckType.PHOTO, required: true },
+    { label: "Pipework insulated", labelDe: "Rohrleitungen gedämmt", type: CheckType.BOOLEAN, required: true },
+    { label: "Condensate drain connected", labelDe: "Kondensatablauf angeschlossen", type: CheckType.BOOLEAN, required: true },
+  ],
+  COMMISSION: [
+    { label: "System pressure", labelDe: "Anlagendruck", type: CheckType.READING, required: true, unit: "bar", expectedMin: 1.0, expectedMax: 2.0 },
+    { label: "Flow temperature", labelDe: "Vorlauftemperatur", type: CheckType.READING, required: true, unit: "°C", expectedMin: 30, expectedMax: 55 },
+    { label: "Photo: control unit display", labelDe: "Foto: Reglerdisplay", type: CheckType.PHOTO, required: true },
+    { label: "Hydraulic balancing done", labelDe: "Hydraulischer Abgleich erfolgt", type: CheckType.BOOLEAN, required: true },
+    { label: "Customer handover signed", labelDe: "Kundenübergabe unterschrieben", type: CheckType.BOOLEAN, required: true },
+  ],
+};
+
 // Does a single check satisfy its requirement?
 export function checkPasses(c: CheckLike): boolean {
   if (!c.done) return false;
@@ -123,7 +156,10 @@ export function gateState(checks: CheckLike[]): GateState {
 
 // ---- Operational metrics --------------------------------------------------
 const COUNTED = [JobStatus.VERIFIED, JobStatus.CLOSED]; // jobs that reached a finished state
-const COST_PER_REVISIT_EUR = 280; // illustrative loaded cost of a Mehrfachanfahrt
+export const REWORK_COST_USD = 280; // loaded cost ($) of a repeat callback visit
+export const COST_PER_REVISIT_USD = REWORK_COST_USD;
+export const REWORK_COST_EUR = REWORK_COST_USD;
+export const COST_PER_REVISIT_EUR = REWORK_COST_USD;
 
 export type Metrics = {
   finishedJobs: number;
@@ -132,6 +168,7 @@ export type Metrics = {
   reworkVisits: number;
   awaitingReview: number;
   reworkOpen: number;
+  estReworkCostUsd: number;
   estReworkCostEur: number;
   reworkCostPer1000Units: number; // projection at the current rework rate
 };
@@ -145,6 +182,7 @@ export function metrics(jobs: JobLike[]): Metrics {
   );
   // Avoidable return visits per finished job, projected to a 1,000-unit rollout.
   const reworkPerFinished = finished.length ? reworkVisits / finished.length : 0;
+  const estCost = reworkVisits * REWORK_COST_USD;
   return {
     finishedJobs: finished.length,
     firstTimeFix: ftf,
@@ -152,8 +190,9 @@ export function metrics(jobs: JobLike[]): Metrics {
     reworkVisits,
     awaitingReview: jobs.filter((j) => j.status === JobStatus.SUBMITTED).length,
     reworkOpen: jobs.filter((j) => j.status === JobStatus.REWORK).length,
-    estReworkCostEur: reworkVisits * COST_PER_REVISIT_EUR,
-    reworkCostPer1000Units: Math.round(reworkPerFinished * 1000 * COST_PER_REVISIT_EUR),
+    estReworkCostUsd: estCost,
+    estReworkCostEur: estCost,
+    reworkCostPer1000Units: Math.round(reworkPerFinished * 1000 * REWORK_COST_USD),
   };
 }
 
@@ -162,6 +201,7 @@ export function metrics(jobs: JobLike[]): Metrics {
 export type ReworkDriver = {
   subcontractorId: string;
   reworkVisits: number;
+  costUsd: number;
   costEur: number;
   costShare: number; // 0..1 of total rework cost
   firstTimeFixRate: number;
@@ -169,18 +209,19 @@ export type ReworkDriver = {
 
 export function topReworkDriver(jobs: JobLike[]): ReworkDriver | null {
   const cards = scorecards(jobs);
-  const totalCost = cards.reduce((s, c) => s + c.reworkVisits * COST_PER_REVISIT_EUR, 0);
+  const totalCost = cards.reduce((s, c) => s + c.reworkVisits * REWORK_COST_USD, 0);
   if (totalCost === 0) return null;
   const worst = cards
     .filter((c) => c.reworkVisits > 0)
     .sort((a, b) => b.reworkVisits - a.reworkVisits)[0];
   if (!worst) return null;
-  const costEur = worst.reworkVisits * COST_PER_REVISIT_EUR;
+  const costUsd = worst.reworkVisits * REWORK_COST_USD;
   return {
     subcontractorId: worst.subcontractorId,
     reworkVisits: worst.reworkVisits,
-    costEur,
-    costShare: costEur / totalCost,
+    costUsd,
+    costEur: costUsd,
+    costShare: costUsd / totalCost,
     firstTimeFixRate: worst.firstTimeFixRate,
   };
 }
@@ -212,5 +253,76 @@ export function scorecards(jobs: JobLike[]): Scorecard[] {
 }
 
 export const fmtPct = (x: number) => `${Math.round(x * 100)}%`;
-export const fmtEur = (x: number) =>
-  new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(x);
+export const fmtUsd = (x: number) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(x);
+export const fmtEur = fmtUsd; // Formats in USD ($) for international consistency
+
+export function formatHeatingType(heatingType: string | null | undefined): string {
+  if (!heatingType) return "Not specified";
+  const map: Record<string, string> = {
+    "Ölheizung (Bestand)": "Oil heating (existing)",
+    "Gasheizung (Bestand)": "Gas heating (existing)",
+    "Fernwärme (Bestand)": "District heating (existing)",
+    "Wärmepumpe": "Heat pump",
+    "Pelletheizung": "Pellet heating",
+  };
+  return map[heatingType] || heatingType;
+}
+
+export function formatReworkReason(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  const translations: Record<string, string> = {
+    "Kondensatablauf fehlte, Dämmung unvollständig": "Condensate drain was missing, pipe insulation incomplete",
+    "Anlagendruck zu niedrig bei Erstanfahrt": "System pressure too low during initial visit",
+    "Vorlauftemperatur außerhalb des Sollbereichs; Reglerfoto unscharf": "Flow temperature outside target range; controller photo blurry",
+    "Hydraulischer Abgleich nicht dokumentiert": "Hydraulic balancing not documented",
+  };
+  if (translations[reason]) return translations[reason];
+  if (reason.startsWith("Nacharbeit: ")) {
+    const core = reason.slice("Nacharbeit: ".length).trim();
+    return `Rework: ${translations[core] || core}`;
+  }
+  return reason;
+}
+
+export function formatVisitReason(reason: string | null | undefined): string {
+  if (!reason) return "Site visit";
+  const map: Record<string, string> = {
+    "Erstanfahrt": "Initial site visit",
+    "Nacharbeit: Kondensatablauf nachrüsten": "Rework: Retrofit condensate drain",
+    "Nacharbeit: Dämmung ergänzen": "Rework: Complete pipe insulation",
+    "Nacharbeit: Druck einstellen": "Rework: Adjust system pressure",
+    "Nacharbeit: Abgleich dokumentieren": "Rework: Document hydraulic balancing",
+  };
+  if (map[reason]) return map[reason];
+  if (reason.startsWith("Nacharbeit: ")) {
+    const core = reason.slice("Nacharbeit: ".length).trim();
+    return `Rework: ${core}`;
+  }
+  return reason;
+}
+
+export function formatCheckLabel(c: { label?: string | null; labelDe?: string | null }): string {
+  if (c.label && c.label.trim()) return c.label;
+  if (!c.labelDe) return "Verification check";
+  const deToEn: Record<string, string> = {
+    "Foto: Bestandsheizung": "Photo: existing heating system",
+    "Foto: Zähler / Hausanschluss": "Photo: meter / connection point",
+    "Heizraum zugänglich": "Boiler room accessible",
+    "Vorlauftemperatur (Bestand)": "Flow temperature (existing)",
+    "Foto: Wärmepumpe installiert": "Photo: heat pump unit installed",
+    "Foto: Hydraulische Anschlüsse": "Photo: hydraulic connections",
+    "Foto: Elektrischer Anschluss": "Photo: electrical connection",
+    "Rohrleitungen gedämmt": "Pipework insulated",
+    "Kondensatablauf angeschlossen": "Condensate drain connected",
+    "Anlagendruck": "System pressure",
+    "Vorlauftemperatur": "Flow temperature",
+    "Foto: Reglerdisplay": "Photo: control unit display",
+    "Hydraulischer Abgleich erfolgt": "Hydraulic balancing done",
+    "Kundenübergabe unterschrieben": "Customer handover signed",
+    "Foto": "Photo proof",
+    "Prüfpunkt": "Verification check",
+  };
+  return deToEn[c.labelDe] || c.labelDe;
+}
+

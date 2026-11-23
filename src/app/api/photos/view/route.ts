@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession, getServerOrgId } from "@/lib/server-auth";
+import { getServerSession } from "@/lib/server-auth";
 import { createPresignedViewUrl, isR2Configured } from "@/lib/storage";
 import { withRateLimit } from "@/lib/rate-limit";
 
@@ -22,7 +22,6 @@ export async function GET(request: NextRequest) {
 
     const orgId = session.user.organizationId;
     const userId = session.user.id;
-    const userRole = session.user.role;
 
     // Get photo ID from query params
     const searchParams = innerRequest.nextUrl.searchParams;

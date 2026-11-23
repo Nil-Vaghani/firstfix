@@ -9,10 +9,7 @@
 
 export type ErrorLang = "en" | "de";
 
-export function errorLangForPath(pathname: string | null | undefined): ErrorLang {
-  if (pathname && (pathname === "/install" || pathname.startsWith("/install/"))) {
-    return "de";
-  }
+export function errorLangForPath(_pathname: string | null | undefined): ErrorLang {
   return "en";
 }
 
@@ -33,11 +30,11 @@ export const errorCopy: Record<ErrorLang, ErrorCopy> = {
     details: "Details (dev only)",
   },
   de: {
-    title: "Etwas ist schiefgelaufen",
-    fallbackMessage: "Ein unerwarteter Fehler ist aufgetreten",
-    reload: "Seite neu laden",
-    back: "Zurück",
-    details: "Details (nur Entwicklung)",
+    title: "Something went wrong",
+    fallbackMessage: "An unexpected error occurred",
+    reload: "Reload page",
+    back: "Go back",
+    details: "Details (dev only)",
   },
 };
 

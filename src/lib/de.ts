@@ -1,14 +1,13 @@
 /**
- * German installer-facing copy foundation (Phase A + B).
+ * Installer-facing copy foundation (Full English).
  *
  * Status/type labels are the single source of truth in
  * `src/lib/enums.ts` (`JobStatusLabels`, `JobTypeLabels`) — this module
  * reuses them via typed helpers with safe fallbacks instead of
- * duplicating translations. `/ops` stays English; nothing here is
- * imported by ops components.
+ * duplicating translations.
  *
  * Pass/fail semantics always come from `src/lib/domain.ts`
- * (`checkPasses`); this module only provides German wording.
+ * (`checkPasses`).
  */
 
 import {
@@ -37,75 +36,69 @@ export function jobTypeLabelDe(type: string): string {
 
 export { JobStatus, JobType };
 
-/** Shared installer actions (German). */
+/** Shared installer actions. */
 export const deActions = {
-  back: "Zurück",
-  cancel: "Abbrechen",
-  retry: "Erneut versuchen",
-  reload: "Seite neu laden",
-  save: "Speichern",
-  removePhoto: "Foto entfernen",
-  takePhoto: "Foto machen",
-  chooseFile: "Datei wählen",
-  allJobs: "Alle Aufträge",
+  back: "Back",
+  cancel: "Cancel",
+  retry: "Try again",
+  reload: "Reload page",
+  save: "Save",
+  removePhoto: "Remove photo",
+  takePhoto: "Take photo",
+  chooseFile: "Choose file",
+  allJobs: "All jobs",
 } as const;
 
-/** Shared installer empty states (German). */
+/** Shared installer empty states. */
 export const deEmptyStates = {
   noOpenJobs: {
-    title: "Keine offenen Aufträge.",
-    description: "Neue Aufträge erscheinen hier, sobald sie zugewiesen werden.",
+    title: "No open jobs.",
+    description: "New jobs will appear here as soon as they are assigned.",
   },
   noCompletedJobs: {
-    title: "Noch keine abgeschlossenen Aufträge.",
-    description: "Eingereichte Aufträge erscheinen hier zur Nachverfolgung.",
+    title: "No completed jobs yet.",
+    description: "Submitted jobs will appear here for review.",
   },
 } as const;
 
 /**
- * German hint for a blocking check (installer UI).
+ * Hint for a blocking check (installer UI).
  * Mirrors `checkProblem` in `src/lib/domain.ts` but never replaces it:
  * returns null exactly when the domain gate considers the check passing.
- *
- * Photo-upload honesty: a server-side PENDING asset alone never means an
- * upload is running (seed placeholders, interrupted attempts and R2-disabled
- * environments all hydrate as PENDING). "Läuft" is therefore shown only when
- * the caller confirms a real client upload is active; with storage disabled
- * the hint matches the unavailable box instead.
  */
 export function checkHintDe(
   c: CheckLike,
   opts?: { storageAvailable?: boolean; uploadActive?: boolean },
 ): string | null {
   if (checkPasses(c)) return null;
-  if (!c.done) return "Noch nicht erledigt";
+  if (!c.done) return "Not completed yet";
   if (c.type === "READING") {
     const v = Number(c.valueText);
-    if (c.valueText == null || Number.isNaN(v)) return "Kein Messwert eingetragen";
-    return `Außerhalb des Sollbereichs (${c.expectedMin}–${c.expectedMax} ${c.unit ?? ""})`;
+    if (c.valueText == null || Number.isNaN(v)) return "No reading entered";
+    return `Out of range (${c.expectedMin}–${c.expectedMax} ${c.unit ?? ""})`;
   }
   if (c.type === "PHOTO") {
-    if (!c.photoId && !c.photoData) return "Foto fehlt";
+    if (!c.photoId && !c.photoData) return "Photo required";
     if (c.photoId && (c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED")) {
       if (opts?.storageAvailable === false) return dePhoto.storageDisabledTitle;
-      if (c.photoStatus === "UPLOADED") return "Foto wartet auf Bestätigung";
-      return opts?.uploadActive ? "Foto-Upload läuft" : "Foto-Upload ausstehend";
+      if (c.photoStatus === "UPLOADED") return "Photo awaiting confirmation";
+      return opts?.uploadActive ? "Uploading photo..." : "Photo upload pending";
     }
-    if (c.photoId && c.photoStatus === "FAILED") return "Foto-Upload fehlgeschlagen";
-    return "Foto fehlt";
+    if (c.photoId && c.photoStatus === "FAILED") return "Photo upload failed";
+    return "Photo required";
   }
-  if (c.type === "BOOLEAN") return "Nicht bestätigt";
-  return "Unvollständig";
+  if (c.type === "BOOLEAN") return "Not confirmed";
+  return "Incomplete";
 }
 
 /**
  * Which photo box PhotoInput renders. Pure derivation of the same inputs the
- * component receives, so the mapping is unit-testable without rendering:
- * - confirmed → preview (status truth, independent of storage)
- * - R2 disabled → unavailable box (never an in-progress implication)
+ * component receives:
+ * - confirmed → preview
+ * - R2 disabled → unavailable box
  * - a real client upload in flight → uploading box
  * - stale PENDING/UPLOADED with no active upload → stalled box with retry
- * - FAILED → error box with retry; otherwise the idle upload options.
+ * - FAILED → error box with retry; otherwise idle upload options.
  */
 export function photoDisplayState(args: {
   photoStatus: "PENDING" | "UPLOADED" | "CONFIRMED" | "FAILED" | null;
@@ -120,80 +113,78 @@ export function photoDisplayState(args: {
   return "idle";
 }
 
-/** Installer list / detail copy (German). */
+/** Installer list / detail copy. */
 export const deInstaller = {
-  listSubtitle: "Tippen Sie auf einen Auftrag, um ihn vor Ort zu bearbeiten.",
+  listSubtitle: "Tap a job to work on it on-site.",
   listHelp:
-    "Alle Pflichtprüfungen müssen vor Ort erfüllt sein, bevor ein Auftrag abgeschickt werden kann.",
+    "All required checks must be completed before a job can be submitted.",
   profileIncomplete:
-    "Benutzerprofil unvollständig. Bitte wenden Sie sich an Ihren Administrator.",
-  checksDone: "Prüfpunkte erfüllt",
-  openBlockersTitle: "Offene Pflichtpunkte",
-  allClearTitle: "Alle Pflichtpunkte erfüllt",
-  allClearBody: "Der Auftrag ist bereit zum Abschicken.",
+    "User profile incomplete. Please contact your administrator.",
+  checksDone: "Checks completed",
+  openBlockersTitle: "Open required items",
+  allClearTitle: "All required checks completed",
+  allClearBody: "The job is ready to submit.",
   submitHint:
-    "Tippen Sie oben auf einen offenen Punkt, um direkt dorthin zu springen. Erst wenn alle Pflichtpunkte erfüllt sind, lässt sich der Auftrag abschicken — so vermeiden wir Mehrfachanfahrten.",
+    "Tap an open item above to jump directly to it. Only when all required checks pass can the job be submitted — preventing repeat site visits.",
   detailHelp:
-    "Füllen Sie alle Pflichtprüfungen aus. Der Auftrag lässt sich erst dann abschicken.",
-  reworkPriority: "Nacharbeit — bitte vorrangig erledigen.",
+    "Complete all required checks. The job can only be submitted once all checks pass.",
+  reworkPriority: "Rework required — please prioritize this job.",
 } as const;
 
 export function formatStillOpen(n: number): string {
-  return n === 1 ? "Noch 1 Pflichtpunkt offen" : `Noch ${n} Pflichtpunkte offen`;
+  return n === 1 ? "1 required item still open" : `${n} required items still open`;
 }
 
-/** CSRF failure message (German). No diagnostics exposed. */
+/** CSRF failure message. */
 export const CSRF_ERROR_DE =
-  "Anfrage konnte nicht verifiziert werden. Bitte Seite neu laden und erneut versuchen.";
+  "Request could not be verified. Please reload the page and try again.";
 
 /**
- * Submission failure message (German).
- * The raw server message is logged to the console by the caller and
- * never rendered, so internal details never reach the installer UI.
+ * Submission failure message.
  */
 export function submitErrorDe(): string {
-  return "Abschluss blockiert: Es sind noch Pflichtprüfungen offen oder die Anfrage ist fehlgeschlagen. Bitte prüfen Sie die Liste oben und versuchen Sie es erneut.";
+  return "Submission blocked: There are still required checks open or the request failed. Please check the list above and try again.";
 }
 
-/** Photo input copy (German). */
+/** Photo input copy. */
 export const dePhoto = {
-  storageDisabledTitle: "Foto-Upload derzeit nicht verfügbar",
+  storageDisabledTitle: "Photo storage currently unavailable",
   storageDisabledBody:
-    "In dieser Vorschau-Umgebung ist der Foto-Speicher deaktiviert. Kamera und Dateiauswahl sind daher ausgeblendet. Dieser Foto-Prüfpunkt bleibt offen, bis ein Foto hochgeladen werden kann — der Auftrag kann noch nicht abgeschickt werden.",
-  confirmedAlt: "Hochgeladenes Foto",
-  confirmedNoPreview: "Foto bestätigt (Vorschau derzeit nicht verfügbar).",
-  uploading: "Foto wird hochgeladen …",
+    "In this preview environment, photo storage is disabled. Camera and file upload are therefore hidden. This photo check remains open until photo storage is configured — the job cannot be submitted yet.",
+  confirmedAlt: "Uploaded photo",
+  confirmedNoPreview: "Photo confirmed (preview currently unavailable).",
+  uploading: "Uploading photo …",
   uploadStalled:
-    "Der Upload dauert länger als erwartet. Bitte warten Sie oder laden Sie die Seite neu.",
-  uploadStaleTitle: "Foto-Upload ausstehend",
+    "Upload is taking longer than expected. Please wait or reload the page.",
+  uploadStaleTitle: "Photo upload pending",
   uploadStaleBody:
-    "Der Upload wurde nicht abgeschlossen. Bitte versuchen Sie es erneut.",
-  failedPrefix: "Upload fehlgeschlagen",
-  authorizeFailed: "Der Upload konnte nicht gestartet werden. Bitte erneut versuchen.",
+    "The upload did not complete. Please try again.",
+  failedPrefix: "Upload failed",
+  authorizeFailed: "Could not initiate upload. Please try again.",
   storageFailed:
-    "Der Foto-Speicher ist derzeit deaktiviert. Dieser Prüfpunkt bleibt offen, bis ein Upload möglich ist.",
-  uploadFailed: "Der Upload ist fehlgeschlagen. Bitte erneut versuchen.",
-  confirmFailed: "Das Foto konnte nicht bestätigt werden. Bitte erneut versuchen.",
-  captureFailed: "Das Foto konnte nicht aufgenommen werden. Bitte Datei wählen.",
-  deleteFailed: "Das Foto konnte nicht entfernt werden. Bitte erneut versuchen.",
+    "Photo storage is currently disabled. This check remains open until uploads are enabled.",
+  uploadFailed: "Upload failed. Please try again.",
+  confirmFailed: "Could not confirm photo. Please try again.",
+  captureFailed: "Could not take photo. Please choose a file instead.",
+  deleteFailed: "Could not remove photo. Please try again.",
   cameraDenied:
-    "Kamerazugriff nicht möglich. Bitte Datei wählen oder die Kameraberechtigung erlauben.",
+    "Camera access denied. Please choose a file or grant camera permissions.",
   cameraHint:
-    "Für ein Beweisfoto die Kamera erlauben — oder stattdessen eine Datei wählen.",
+    "Allow camera access for evidence photos — or choose an existing file instead.",
   cameraNotFound:
-    "Keine Kamera gefunden. Bitte eine Bilddatei wählen.",
+    "No camera found. Please select an image file.",
   cameraUnsupported:
-    "Die Kamera steht in diesem Browser nicht zur Verfügung. Bitte eine Bilddatei wählen.",
+    "Camera is not supported in this browser. Please select an image file.",
 } as const;
 
-/** Reading input copy (German). */
+/** Reading input copy. */
 export const deReading = {
-  inputLabel: "Messwert",
-  placeholder: "Wert eingeben",
-  outOfRange: "Außerhalb des Sollbereichs",
+  inputLabel: "Reading",
+  placeholder: "Enter value",
+  outOfRange: "Out of range",
 } as const;
 
 export function formatRange(min: number | null, max: number | null, unit: string | null): string | null {
   if (min == null || max == null) return null;
-  return `Soll: ${min.toFixed(1)}–${max.toFixed(1)}${unit ? ` ${unit}` : ""}`;
+  return `Target: ${min.toFixed(1)}–${max.toFixed(1)}${unit ? ` ${unit}` : ""}`;
 }

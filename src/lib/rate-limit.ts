@@ -142,7 +142,11 @@ export async function checkRateLimitWithKey(
     }
 
     // Opportunistic bounded-table maintenance; never fail the request.
-    void pruneRateLimitCounters().catch(() => {});
+    // Prune probabilistically (~1 in 20 requests) to avoid hogging database
+    // connection pool with DELETE queries on every single mutation.
+    if (Math.random() < 0.05) {
+      void pruneRateLimitCounters().catch(() => {});
+    }
 
     const count = record.count;
     return {

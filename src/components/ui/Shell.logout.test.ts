@@ -15,9 +15,9 @@ import { shellCopyForPath } from "@/lib/shell-copy";
 const shellSource = fs.readFileSync(path.join(__dirname, "Shell.tsx"), "utf8");
 
 describe("shell logout copy", () => {
-  it("labels sign-out per route language", () => {
+  it("labels sign-out consistently as Logout", () => {
     expect(shellCopyForPath("/ops").logout).toBe("Logout");
-    expect(shellCopyForPath("/install/job-1").logout).toBe("Abmelden");
+    expect(shellCopyForPath("/install/job-1").logout).toBe("Logout");
   });
 });
 

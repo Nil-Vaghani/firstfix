@@ -74,19 +74,19 @@ export const EDITABLE_JOB_STATUSES = [
 export type EditableJobStatus = (typeof EDITABLE_JOB_STATUSES)[number];
 
 /**
- * German labels for display (for the installer app UI).
+ * English labels for display across the application.
  */
 export const JobStatusLabels: Record<JobStatus, string> = {
-  [JobStatus.ASSIGNED]: "Zugewiesen",
-  [JobStatus.IN_PROGRESS]: "Läuft...",
-  [JobStatus.SUBMITTED]: "Eingereicht",
-  [JobStatus.REWORK]: "Nacharbeit nötig",
-  [JobStatus.VERIFIED]: "Verifiziert",
-  [JobStatus.CLOSED]: "Abgeschlossen",
+  [JobStatus.ASSIGNED]: "Assigned",
+  [JobStatus.IN_PROGRESS]: "In progress",
+  [JobStatus.SUBMITTED]: "Submitted",
+  [JobStatus.REWORK]: "Rework needed",
+  [JobStatus.VERIFIED]: "Verified",
+  [JobStatus.CLOSED]: "Closed",
 };
 
 export const JobTypeLabels: Record<JobType, string> = {
-  [JobType.SURVEY]: "Besichtigung",
+  [JobType.SURVEY]: "Survey",
   [JobType.INSTALL]: "Installation",
-  [JobType.COMMISSION]: "Inbetriebnahme",
+  [JobType.COMMISSION]: "Commissioning",
 };

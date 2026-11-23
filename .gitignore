@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/test-results
 
 # next.js
 /.next/
@@ -47,6 +48,7 @@ prisma/dev.db
 prisma/dev.db-journal
 
 # local planning / session artifacts
+first-fix.md
 CODE_QUALITY_ANALYSIS.md
 CODE_REVIEW.md
 IMPROVEMENT_PLAN.md

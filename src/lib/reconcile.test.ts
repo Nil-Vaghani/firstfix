@@ -273,7 +273,7 @@ describe("reconcilePhotoOrphans", () => {
       tempObjectKey: "org-1/job-1/check-1/temp/gone.jpg",
     });
     objects.add(finalKey);
-    const res = await reconcilePhotoOrphans(60 * 60 * 1000, fakeOps());
+    await reconcilePhotoOrphans(60 * 60 * 1000, fakeOps());
     expect(rows.get("c2")?.tempObjectKey).toBeNull();
     expect(objects.has(finalKey)).toBe(true);
   });

@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
+import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
 import { deleteObject, isR2Configured } from "@/lib/storage";
 import { requireCsrf } from "@/lib/csrf";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { withRateLimit } from "@/lib/rate-limit";
-import { PhotoStatus } from "@prisma/client";
 
 export const DELETE = withRateLimit(
   "photo-delete",

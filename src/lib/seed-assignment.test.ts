@@ -17,7 +17,7 @@ const seedSource = fs.readFileSync(
 
 describe("demo installer job assignments", () => {
   it("defines a single DEMO_INSTALLER_NAME used for the demo installer user", () => {
-    expect(seedSource).toContain('const DEMO_INSTALLER_NAME = "Demo Installer"');
+    expect(seedSource).toContain('const DEMO_INSTALLER_NAME = "Marcus Weber"');
     expect(seedSource).toMatch(/name:\s*DEMO_INSTALLER_NAME/);
   });
 

@@ -457,7 +457,7 @@ async function recoverConfirmedRow(
           data: { tempObjectKey: null },
         });
       }
-    } catch (error) {
+    } catch {
       console.error("[Cleanup] Temp removal after recovery failed, will retry:", asset.id);
     }
     return "recovered";

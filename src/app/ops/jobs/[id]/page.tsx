@@ -1,9 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { TYPE_LABEL, checkPasses, checkProblem, type CheckLike } from "@/lib/domain";
+import {
+  TYPE_LABEL,
+  checkPasses,
+  checkProblem,
+  formatCheckLabel,
+  formatReworkReason,
+  formatVisitReason,
+  type CheckLike,
+} from "@/lib/domain";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { OpsJobActions } from "@/features/ops/components/OpsJobActions";
+import { PrintButton } from "@/components/ui/PrintButton";
 import { Card } from "@/components/ui/Card";
 import { getServerOrgId, requireServerOpsOrAdmin } from "@/lib/server-auth";
 
@@ -24,8 +34,8 @@ function photoEvidence(c: { photoId: string | null; photoStatus?: string | null;
 
 export default async function OpsJobDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const orgId = await getServerOrgId();
   await requireServerOpsOrAdmin();
+  const orgId = await getServerOrgId();
 
   const job = await prisma.job.findFirst({
     where: { id, organizationId: orgId },
@@ -49,60 +59,83 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
-      <Link href="/ops" className="inline-flex min-h-10 items-center rounded text-sm text-slate-500 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">← Back to dashboard</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-500">
+        <Link href="/ops" className="font-medium hover:text-slate-900 transition-colors">
+          Operations
+        </Link>
+        <span className="text-slate-300" aria-hidden="true">/</span>
+        <span className="font-semibold text-slate-900" aria-current="page">
+          {job.jobNumber}
+        </span>
+      </nav>
 
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{job.jobNumber}</h1>
-          <StatusBadge status={job.status} />
-        </div>
-        <p className="mt-2 text-slate-600">
-          {TYPE_LABEL[job.type] ?? job.type} · {job.building.street}, {job.building.postalCode} {job.building.city} · {job.building.units} units
-        </p>
-        <dl className="mt-3 grid gap-x-8 gap-y-1 text-sm sm:grid-cols-2">
-          <div className="flex gap-2">
-            <dt className="shrink-0 font-medium text-slate-500">Subcontractor</dt>
-            <dd className="text-slate-800">{job.subcontractor.name} ({job.subcontractor.region})</dd>
+      <div className="card-premium rounded-2xl p-6 sm:p-7 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{job.jobNumber}</h1>
+            <StatusBadge status={job.status} />
           </div>
-          <div className="flex gap-2">
-            <dt className="shrink-0 font-medium text-slate-500">Installer</dt>
-            <dd className="text-slate-800">{job.installerName}</dd>
+          <div className="flex items-center gap-3">
+            <PrintButton label="Export / Print Protocol" />
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
+              {TYPE_LABEL[job.type] ?? job.type}
+            </span>
+          </div>
+        </div>
+        <p className="mt-2 text-sm font-semibold text-slate-800">
+          {job.building.street}, {job.building.postalCode} {job.building.city} · <span className="font-normal text-slate-500">{job.building.units} units</span>
+        </p>
+        <dl className="mt-4 grid gap-x-8 gap-y-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+          <div className="flex items-center gap-2">
+            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-slate-400">Subcontractor:</dt>
+            <dd className="font-medium text-slate-800">{job.subcontractor.name} ({job.subcontractor.region})</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-slate-400">Installer:</dt>
+            <dd className="font-medium text-slate-800">{job.installerName}</dd>
           </div>
         </dl>
-      </Card>
+      </div>
 
       {job.visits.length > 1 && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 shadow-sm">
-          <span className="font-semibold">Rework history.</span> This job required{" "}
-          <span className="font-semibold">{job.visits.length} visits</span> — {job.visits.length - 1} avoidable return trip(s).
-          {job.reworkReason ? <> Last reason: <span className="font-medium">{job.reworkReason}</span></> : null}
+        <div className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50/70 p-4 text-sm text-rose-900 shadow-2xs">
+          <span className="mt-0.5 shrink-0 rounded-full bg-rose-200 p-1 text-rose-700" aria-hidden="true">
+            <AlertTriangle className="h-4 w-4" />
+          </span>
+          <div>
+            <span className="font-bold">Rework History:</span> This job required{" "}
+            <span className="font-bold">{job.visits.length} visits</span> — {job.visits.length - 1} avoidable return trip(s).
+            {job.reworkReason ? <> Last reason: <span className="font-semibold text-rose-950">&ldquo;{formatReworkReason(job.reworkReason)}&rdquo;</span></> : null}
+          </div>
         </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-3">
         <section aria-label="Verification checklist" className="md:col-span-2">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Verification checklist</h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Verification Checklist</h2>
+          <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
             <ul className="divide-y divide-slate-100">
               {checks.map((c) => {
                 const pass = checkPasses(c);
                 const problem = checkProblem(c);
                 return (
-                  <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                  <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/60">
                     <div className="min-w-0">
-                      <div className="font-medium text-slate-800">
-                        {c.label} {c.required && <span className="ml-1 text-xs font-medium text-slate-500">· required</span>}
+                      <div className="font-semibold text-slate-900 tracking-tight">
+                        {formatCheckLabel(c)} {c.required && <span className="ml-1 text-xs font-medium text-slate-400">· Required</span>}
                       </div>
-                      <div className="mt-0.5 text-xs text-slate-500">
-                        {c.type === "READING" && <>Reading: <span className="font-medium tabular-nums">{c.valueText ?? "—"} {c.unit}</span> <span className="text-slate-500">(range {c.expectedMin}–{c.expectedMax})</span></>}
+                      <div className="mt-1 text-xs text-slate-500">
+                        {c.type === "READING" && <>Reading: <span className="font-bold tabular-nums text-slate-800">{c.valueText ?? "—"} {c.unit}</span> <span className="text-slate-400 font-medium">(target range {c.expectedMin}–{c.expectedMax})</span></>}
                         {c.type === "PHOTO" && <>{photoEvidence(c)}</>}
-                        {c.type === "BOOLEAN" && <>{c.valueText === "true" ? "Confirmed" : "Not confirmed"}</>}
+                        {c.type === "BOOLEAN" && <span className="font-medium">{c.valueText === "true" ? "Confirmed on-site" : "Not confirmed"}</span>}
                       </div>
                     </div>
                     {pass ? (
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">✓ pass</span>
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                        <CheckCircle2 className="h-3 w-3" /> Pass
+                      </span>
                     ) : (
-                      <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-200">{problem}</span>
+                      <span className="shrink-0 inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">{problem}</span>
                     )}
                   </li>
                 );
@@ -113,25 +146,45 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
 
         <div className="space-y-6">
           <section aria-label="Review">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Review</h2>
-            <Card>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Quality Review</h2>
+            <Card className="shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
               <OpsJobActions jobId={job.id} status={job.status} />
             </Card>
           </section>
           <section aria-label="Visit history">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Visit history</h2>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Visit History</h2>
             <ol className="space-y-2">
               {job.visits.map((v, i) => (
-                <li key={v.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-sm">
+                <li key={v.id} className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-sm shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">Visit {i + 1}</span>
-                    <span className="text-xs tabular-nums text-slate-500">{dateFmt.format(v.date)}</span>
+                    <span className="font-semibold text-slate-900">Visit {i + 1}</span>
+                    <span className="text-xs font-medium tabular-nums text-slate-400">{dateFmt.format(v.date)}</span>
                   </div>
-                  <div className={i > 0 ? "text-rose-700" : "text-slate-600"}>{v.reason}</div>
+                  <div className={`mt-1 text-xs font-medium ${i > 0 ? "text-rose-700" : "text-slate-600"}`}>{formatVisitReason(v.reason)}</div>
                 </li>
               ))}
             </ol>
           </section>
+        </div>
+      </div>
+
+      {/* Official Sign-Off Certificate Block (Print Only) */}
+      <div className="print-only mt-10 border-t-2 border-slate-800 pt-6">
+        <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
+          Final Acceptance &amp; Quality Protocol (Commissioning Certificate)
+        </h3>
+        <p className="mt-1 text-xs text-slate-600">
+          The quality checks, tightness testing, and hydraulic calibration have been executed and verified in accordance with manufacturer technical specifications and industry standards.
+        </p>
+        <div className="mt-12 grid grid-cols-2 gap-16">
+          <div className="border-t border-slate-700 pt-2 text-xs">
+            <div className="font-bold text-slate-900">{job.installerName} · {job.subcontractor.name}</div>
+            <div className="text-slate-500">Lead Technician / Authorized Installer Signature &amp; Date</div>
+          </div>
+          <div className="border-t border-slate-700 pt-2 text-xs">
+            <div className="font-bold text-slate-900">Client / Facility Signatory</div>
+            <div className="text-slate-500">Customer Acceptance Signature &amp; Date</div>
+          </div>
         </div>
       </div>
     </div>
