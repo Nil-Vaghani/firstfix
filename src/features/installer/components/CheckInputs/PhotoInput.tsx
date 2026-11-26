@@ -311,18 +311,18 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "disabled") {
     return (
       <div className="space-y-2">
-        <div className="rounded-xl border border-amber-300/80 bg-amber-50/50 p-3.5 shadow-2xs">
+        <div className="rounded-xl border border-warning-border bg-warning-bg p-3.5">
           <div className="flex items-center gap-2">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-bold text-amber-900" aria-hidden="true">
-              <AlertTriangle className="h-3 w-3" />
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-200 text-review-amber" aria-hidden="true">
+              <AlertTriangle className="h-3.5 w-3.5" />
             </span>
-            <p className="text-xs font-bold uppercase tracking-wide text-amber-900">
+            <p className="text-sm font-bold text-review-amber">
               {dePhoto.storageDisabledTitle}
             </p>
           </div>
-          <p className="mt-1.5 text-xs text-amber-800 leading-relaxed">{dePhoto.storageDisabledBody}</p>
+          <p className="mt-1.5 text-sm text-review-amber leading-relaxed">{dePhoto.storageDisabledBody}</p>
         </div>
-        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rework-rose">{error}</p>}
       </div>
     );
   }
@@ -331,14 +331,14 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "uploading") {
     return (
       <div className="space-y-2">
-        <div className="rounded-xl border border-amber-300/80 bg-amber-50/60 p-3.5 shadow-2xs">
-          <p className="text-sm font-semibold text-amber-900">{dePhoto.uploading}</p>
-          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-amber-200/60" aria-hidden="true">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-amber-500" />
+        <div className="rounded-xl border border-warning-border bg-warning-bg p-3.5">
+          <p className="text-sm font-semibold text-review-amber">{dePhoto.uploading}</p>
+          <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-amber-200" aria-hidden="true">
+            <div className="h-full w-1/2 rounded-full bg-review-amber" />
           </div>
-          <p className="mt-2 text-xs text-amber-800">{dePhoto.uploadStalled}</p>
+          <p className="mt-2 text-sm text-review-amber">{dePhoto.uploadStalled}</p>
         </div>
-        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rework-rose">{error}</p>}
       </div>
     );
   }
@@ -349,9 +349,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "stalled") {
     return (
       <div className="space-y-2">
-        <div className="rounded-xl border border-amber-300/80 bg-amber-50/60 p-3.5 shadow-2xs">
-          <p className="text-sm font-semibold text-amber-900">{dePhoto.uploadStaleTitle}</p>
-          <p className="mt-1 text-xs text-amber-800">{dePhoto.uploadStaleBody}</p>
+        <div className="rounded-xl border border-warning-border bg-warning-bg p-3.5">
+          <p className="text-sm font-semibold text-review-amber">{dePhoto.uploadStaleTitle}</p>
+          <p className="mt-1 text-sm text-review-amber">{dePhoto.uploadStaleBody}</p>
         </div>
         <Button
           variant="secondary"
@@ -361,7 +361,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
         >
           {deActions.retry}
         </Button>
-        {error && <p role="alert" className="text-sm font-medium text-rose-700">{error}</p>}
+        {error && <p role="alert" className="text-sm font-medium text-rework-rose">{error}</p>}
       </div>
     );
   }
@@ -370,7 +370,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
   if (displayState === "failed") {
     return (
       <div className="space-y-2">
-        <div className="rounded-xl border border-rose-300 bg-rose-50/70 p-3.5 text-sm text-rose-800 shadow-2xs">
+        <div role="alert" className="rounded-xl border border-danger-border bg-danger-bg p-3.5 text-sm text-rework-rose">
           <span className="font-semibold">{dePhoto.failedPrefix}:</span> {error}
         </div>
         <Button
@@ -387,8 +387,8 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
 
   // No photo yet - show upload options
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-slate-500">{dePhoto.cameraHint}</p>
+    <div className="space-y-2.5">
+      <p className="text-sm text-body">{dePhoto.cameraHint}</p>
       {showCameraPreview ? (
         <div className="space-y-2">
           <video

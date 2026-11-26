@@ -1,15 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { NumberTicker } from "@/components/ui/NumberTicker";
-import { Sparkles } from "lucide-react";
+
+const usdFmt = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+const intFmt = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 0,
+});
 
 export function SavingsCalculator() {
   const [installsPerMonth, setInstallsPerMonth] = useState(75);
-  const [currentRevisitRate, setCurrentRevisitRate] = useState(16); // 16%
-
-  const costPerRevisit = 280; // $280 loaded return visit cost
-  const targetRevisitRate = 3; // 3% target under FirstFix verification gate
+  const [currentRevisitRate, setCurrentRevisitRate] = useState(16);
+  const [costPerRevisit, setCostPerRevisit] = useState(280);
+  const [targetRevisitRate, setTargetRevisitRate] = useState(3);
 
   const baselineRevisitsPerMonth = Math.round((installsPerMonth * currentRevisitRate) / 100);
   const firstfixRevisitsPerMonth = Math.round((installsPerMonth * targetRevisitRate) / 100);
@@ -19,111 +26,128 @@ export function SavingsCalculator() {
   const annualSavings = annualAvoidedVisits * costPerRevisit;
 
   return (
-    <div className="bento-frame relative overflow-hidden p-6 sm:p-8 bg-gradient-to-br from-white via-white to-slate-50/70">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+    <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] lg:items-start">
+      <div className="space-y-5">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-            Interactive ROI Calculator
-          </span>
-          <h3 className="mt-1 text-xl font-black tracking-tight text-slate-900">
-            Calculate your avoided callback expenses
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Based on an industry-standard loaded cost of $280 per avoidable return visit.
-          </p>
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <label htmlFor="installs-range" className="text-sm font-semibold text-ink">
+              Monthly installation volume
+            </label>
+            <span className="font-mono text-sm font-bold tabular-nums text-ink">
+              {installsPerMonth} jobs / month
+            </span>
+          </div>
+          <input
+            id="installs-range"
+            type="range"
+            min="10"
+            max="350"
+            step="5"
+            value={installsPerMonth}
+            onChange={(e) => setInstallsPerMonth(parseInt(e.target.value, 10))}
+            className="min-h-11 w-full accent-brand-navy cursor-pointer"
+          />
+          <div className="flex justify-between font-mono text-[13px] tabular-nums text-body">
+            <span>10 jobs</span>
+            <span>150 jobs</span>
+            <span>350 jobs</span>
+          </div>
         </div>
-        <span className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200">
-          Live Model
-        </span>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="calc-current-rate" className="block text-sm font-semibold text-ink">
+              Current callback rate (%)
+            </label>
+            <span className="block text-[13px] text-body">Assumption</span>
+            <input
+              id="calc-current-rate"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              value={currentRevisitRate}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setCurrentRevisitRate(Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 font-mono text-sm font-semibold tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="calc-target-rate" className="block text-sm font-semibold text-ink">
+              Target callback rate (%)
+            </label>
+            <span className="block text-[13px] text-body">Assumption</span>
+            <input
+              id="calc-target-rate"
+              type="number"
+              min={0}
+              max={100}
+              step={1}
+              value={targetRevisitRate}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setTargetRevisitRate(Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 font-mono text-sm font-semibold tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="calc-visit-cost" className="block text-sm font-semibold text-ink">
+              Cost per return visit ($)
+            </label>
+            <span className="block text-[13px] text-body">Assumption</span>
+            <input
+              id="calc-visit-cost"
+              type="number"
+              min={0}
+              max={5000}
+              step={10}
+              value={costPerRevisit}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setCostPerRevisit(Number.isFinite(v) ? Math.max(0, v) : 0);
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 font-mono text-sm font-semibold tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            />
+          </div>
+        </div>
+
+        <div className="divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface-subtle text-sm">
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="text-body">Baseline return visits</span>
+            <span className="font-mono font-semibold tabular-nums text-ink">
+              {intFmt.format(baselineRevisitsPerMonth * 12)} / year
+            </span>
+          </div>
+          <div className="flex items-center justify-between px-4 py-3">
+            <span className="text-body">Target return visits with gate</span>
+            <span className="font-mono font-semibold tabular-nums text-ink">
+              {intFmt.format(firstfixRevisitsPerMonth * 12)} / year
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-6 grid gap-6 md:grid-cols-2 items-center">
-        {/* Sliders on Left */}
-        <div className="space-y-5">
-          <div>
-            <div className="flex justify-between items-baseline mb-1">
-              <label htmlFor="installs-range" className="text-xs font-bold text-slate-700">
-                Monthly Installation Volume:
-              </label>
-              <span className="font-mono text-sm font-black text-slate-900">
-                {installsPerMonth} jobs / month
-              </span>
-            </div>
-            <input
-              id="installs-range"
-              type="range"
-              min="10"
-              max="350"
-              step="5"
-              value={installsPerMonth}
-              onChange={(e) => setInstallsPerMonth(parseInt(e.target.value))}
-              className="w-full accent-emerald-600 cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5">
-              <span>10 jobs</span>
-              <span>150 jobs</span>
-              <span>350+ jobs</span>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between items-baseline mb-1">
-              <label htmlFor="revisit-range" className="text-xs font-bold text-slate-700">
-                Current Repeat Callback Rate:
-              </label>
-              <span className="font-mono text-sm font-black text-rose-600">
-                {currentRevisitRate}% of jobs
-              </span>
-            </div>
-            <input
-              id="revisit-range"
-              type="range"
-              min="6"
-              max="30"
-              step="1"
-              value={currentRevisitRate}
-              onChange={(e) => setCurrentRevisitRate(parseInt(e.target.value))}
-              className="w-full accent-rose-500 cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono mt-0.5">
-              <span>6% (Low callbacks)</span>
-              <span>18% (Industry avg)</span>
-              <span>30% (High churn)</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs text-slate-600 space-y-1">
-            <div className="flex justify-between">
-              <span>Callbacks without FirstFix:</span>
-              <span className="font-mono font-bold text-slate-900">{baselineRevisitsPerMonth * 12} / year</span>
-            </div>
-            <div className="flex justify-between text-emerald-700">
-              <span>Callbacks with FirstFix Gate:</span>
-              <span className="font-mono font-bold">{firstfixRevisitsPerMonth * 12} / year</span>
-            </div>
-          </div>
+      <div className="rounded-xl border border-border-hairline bg-surface-subtle p-6 space-y-3">
+        <div className="text-sm font-semibold text-body">
+          Illustrative estimate · Annual avoided callback cost
         </div>
-
-        {/* Results Deck on Right */}
-        <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-tr from-emerald-500/10 via-white to-teal-500/10 p-6 text-center space-y-3 shadow-xs">
-          <div className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Projected Net Annual Return</span>
-          </div>
-          <div className="text-4xl sm:text-5xl font-black tracking-tight text-emerald-700 tabular-nums">
-            <NumberTicker value={annualSavings} prefix="$" decimals={0} />
-          </div>
-          <p className="text-xs font-medium text-slate-600 max-w-xs mx-auto">
-            Eliminating <strong className="text-slate-900 font-bold"><NumberTicker value={annualAvoidedVisits} /> repeat return trips</strong> annually across your subcontracted installer network.
-          </p>
-
-          <div className="pt-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-3 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              Recovers +{currentRevisitRate - targetRevisitRate}% First-Time-Fix Margin
-            </div>
-          </div>
+        <div className="text-4xl sm:text-5xl font-heading font-bold tracking-tight tabular-nums text-ink">
+          {usdFmt.format(annualSavings)}
         </div>
+        <p className="text-sm text-body leading-relaxed">
+          <strong className="font-semibold tabular-nums text-ink">
+            {intFmt.format(annualAvoidedVisits)} repeat return trips
+          </strong>{" "}
+          avoided per year based on your editable assumptions.
+        </p>
+        <p className="text-[13px] text-body">
+          Illustrative estimate only. Actual savings depend on crew compliance and local dispatch costs.
+        </p>
       </div>
     </div>
   );

@@ -57,7 +57,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         typeof window !== "undefined" ? window.location.pathname : "/",
       );
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+        <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
           <div className="w-full max-w-md rounded-lg border border-red-200 bg-red-50 p-6 shadow-sm">
             <h2 className="text-lg font-bold text-red-900">{copy.title}</h2>
             <p className="mt-2 text-sm text-red-700">

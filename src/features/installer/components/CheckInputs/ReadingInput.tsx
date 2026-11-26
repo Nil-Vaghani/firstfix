@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, useEffect, useRef } from "react";
-import { Minus, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle, CheckCircle2, Minus, Plus } from "lucide-react";
 import { deReading, formatRange } from "@/lib/de";
 
 interface ReadingInputProps {
@@ -45,8 +45,17 @@ export function ReadingInput({
   }, []);
 
   const numValue = localValue ? parseFloat(localValue) : null;
+  const hasValue = localValue.trim() !== "" && numValue !== null && !Number.isNaN(numValue);
   const isValid =
-    !localValue || (numValue !== null && min !== null && max !== null && numValue >= min && numValue <= max);
+    !localValue || (numValue !== null && !Number.isNaN(numValue) && min !== null && max !== null && numValue >= min && numValue <= max);
+  const span = min !== null && max !== null ? max - min : 0;
+  const isNearLimit =
+    hasValue &&
+    isValid &&
+    min !== null &&
+    max !== null &&
+    span > 0 &&
+    (numValue - min <= span * 0.05 || max - numValue <= span * 0.05);
   const range = formatRange(min, max, unit);
   const step = unit === "bar" || unit === "°C" ? 0.1 : 1;
 
@@ -88,15 +97,25 @@ export function ReadingInput({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center rounded-lg border border-slate-300/90 bg-white p-0.5 shadow-2xs focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20">
+        <div
+          className={`flex items-center rounded-xl border bg-surface p-1 focus-within:ring-2 focus-within:ring-focus-ring ${
+            !isValid && localValue
+              ? "border-rework-rose"
+              : isNearLimit
+                ? "border-review-amber"
+                : hasValue && isValid
+                  ? "border-pass-green"
+                  : "border-slate-300"
+          }`}
+        >
           <button
             type="button"
             disabled={disabled}
             onClick={() => handleStep(-step)}
             aria-label={`Decrease reading by ${step}`}
-            className="flex min-h-10 min-w-10 items-center justify-center rounded-md bg-slate-50 text-base font-bold text-slate-700 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-700 hover:scale-110 active:scale-90 active:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-slate-100 text-base font-bold text-ink transition-[background-color,color,transform] duration-150 hover:bg-slate-200 active:scale-95 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Minus className="h-4 w-4" strokeWidth={2.5} />
+            <Minus className="h-5 w-5" strokeWidth={2.5} />
           </button>
           <input
             type="number"
@@ -110,31 +129,44 @@ export function ReadingInput({
             aria-label={deReading.inputLabel}
             aria-invalid={!isValid || undefined}
             aria-describedby={hintId}
-            className={`min-h-10 w-28 border-0 bg-transparent px-2 text-center text-base font-semibold tabular-nums text-slate-900 transition-all focus:outline-none focus:ring-0 ${
-              !isValid && localValue ? "text-rose-900" : ""
-            } ${disabled ? "text-slate-400 cursor-not-allowed" : ""}`}
+            className={`min-h-11 w-32 border-0 bg-transparent px-2 text-center text-lg font-bold tabular-nums text-ink transition-colors focus:outline-none focus:ring-0 ${
+              !isValid && localValue ? "text-rework-rose" : ""
+            } ${disabled ? "text-body cursor-not-allowed" : ""}`}
           />
           <button
             type="button"
             disabled={disabled}
             onClick={() => handleStep(step)}
             aria-label={`Increase reading by ${step}`}
-            className="flex min-h-10 min-w-10 items-center justify-center rounded-md bg-slate-50 text-base font-bold text-slate-700 transition-all duration-150 hover:bg-emerald-50 hover:text-emerald-700 hover:scale-110 active:scale-90 active:bg-emerald-100 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-slate-100 text-base font-bold text-ink transition-[background-color,color,transform] duration-150 hover:bg-slate-200 active:scale-95 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
+            <Plus className="h-5 w-5" strokeWidth={2.5} />
           </button>
         </div>
         {unit && (
-          <span className="inline-flex min-h-9 items-center rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+          <span className="inline-flex min-h-11 items-center rounded-lg border border-border-hairline bg-surface-subtle px-3 py-1 text-sm font-semibold text-ink">
             {unit}
           </span>
         )}
       </div>
-      <div id={hintId} className="flex flex-wrap items-center gap-2 text-xs">
-        {range && <span className="font-medium text-slate-500">{range}</span>}
+      <div id={hintId} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        {range && <span className="font-medium tabular-nums text-body">{range}</span>}
         {!isValid && localValue && (
-          <span role="alert" className="inline-flex items-center gap-1 font-semibold text-rose-700">
-            <span aria-hidden="true">⚠</span> {deReading.outOfRange}
+          <span role="alert" className="inline-flex items-center gap-1.5 font-semibold text-rework-rose">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {deReading.outOfRange}
+          </span>
+        )}
+        {isValid && isNearLimit && (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-review-amber">
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Within range · near limit
+          </span>
+        )}
+        {isValid && hasValue && !isNearLimit && (
+          <span className="inline-flex items-center gap-1.5 font-semibold text-pass-green">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Within range
           </span>
         )}
       </div>
