@@ -4,10 +4,10 @@ import { jobStatusLabelDe } from "@/lib/de";
 const STATUS_DOT: Record<string, string> = {
   ASSIGNED: "bg-slate-400",
   IN_PROGRESS: "bg-sky-500",
-  SUBMITTED: "bg-amber-500",
-  REWORK: "bg-rose-500 animate-pulse",
-  VERIFIED: "bg-emerald-500",
-  CLOSED: "bg-emerald-600",
+  SUBMITTED: "bg-amber-600",
+  REWORK: "bg-rework-rose",
+  VERIFIED: "bg-pass-green",
+  CLOSED: "bg-slate-500",
 };
 
 interface StatusBadgeProps {
@@ -23,8 +23,8 @@ export function StatusBadge({ status, lang = "en" }: StatusBadgeProps) {
   const dotColor = STATUS_DOT[status] ?? "bg-slate-400";
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tracking-tight ring-1 ring-inset transition-all duration-150 hover:scale-105 cursor-default ${
-        STATUS_TONE[status] ?? "bg-slate-100 text-slate-700 ring-slate-200"
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight ring-1 ring-inset ${
+        STATUS_TONE[status] ?? "bg-slate-100 text-ink ring-border-hairline"
       }`}
     >
       <span className={`mr-1.5 inline-block h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />

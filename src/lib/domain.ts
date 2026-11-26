@@ -52,7 +52,7 @@ export const STATUS_TONE: Record<string, string> = {
   SUBMITTED: "bg-amber-100 text-amber-800 ring-amber-200",
   REWORK: "bg-rose-100 text-rose-700 ring-rose-200",
   VERIFIED: "bg-emerald-100 text-emerald-700 ring-emerald-200",
-  CLOSED: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  CLOSED: "bg-slate-100 text-body ring-slate-200",
 };
 
 export const TYPE_LABEL: Record<string, string> = {
