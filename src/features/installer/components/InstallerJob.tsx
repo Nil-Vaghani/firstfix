@@ -402,7 +402,6 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-base font-semibold text-ink tracking-tight">
                     {formatCheckLabel(c)}
-                    {c.required && <span className="ml-1.5 text-sm font-medium text-body">· Required</span>}
                   </div>
                   {statusNode}
                 </div>
@@ -434,7 +433,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                 {c.type === CheckType.BOOLEAN && (
                   <BooleanInput
                     checked={c.valueText === "true"}
-                    label={c.required ? `${formatCheckLabel(c)} · Required` : formatCheckLabel(c)}
+                    label={formatCheckLabel(c)}
                     disabled={locked}
                     onChange={(v) => onBoolean(c, v)}
                   />
