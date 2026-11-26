@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import { prisma } from "@/lib/db";
 import {
   EDITABLE_STATUSES,
+  TYPE_LABEL,
   buildCertificateStatement,
   fmtDate,
   fmtDateTime,
@@ -95,7 +96,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
       <div className="print-only border-b-2 border-slate-800 pb-4">
         <div className="flex items-baseline justify-between">
           <div>
-            <div className="text-xs font-bold tracking-wide text-slate-700">FirstFix · Commissioning &amp; Quality Protocol</div>
+            <div className="text-xs font-bold tracking-wide text-slate-700">FirstFix · {TYPE_LABEL[job.type] ?? job.type} Protocol</div>
             <div className="mt-0.5 text-sm font-semibold text-black">{job.organization?.name ?? "FirstFix"}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
