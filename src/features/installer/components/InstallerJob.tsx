@@ -257,7 +257,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
         // while scrolling (its in-flow position is after all checks). The
         // explicit `static` below lg guards against any sticky-bottom
         // regression; on lg the aside itself is sticky, so this stays static.
-        <Card className="order-3 static border-border-hairline pb-safe">
+        <Card className="order-3 static border-border-hairline p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {/* Real-time Cloud Sync State */}
           <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 text-sm">
             <span className="font-medium text-body">Cloud Sync:</span>
