@@ -54,3 +54,15 @@ CODE_REVIEW.md
 IMPROVEMENT_PLAN.md
 FULL_GUJARATI.md
 
+# QA scripts, screenshot artifacts, and local DB files
+review-shots*/
+review-shots.zip
+qa_sweep.mjs
+run_lh3.mjs
+d1_d2_d3.mjs
+shoot*.mjs
+letter-test*.mjs
+final_verify_d.mjs
+*.db
+*.sqlite*
+
