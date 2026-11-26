@@ -272,6 +272,13 @@ export const fmtUsd = (x: number) =>
   );
 export const fmtEur = fmtUsd; // Formats in USD ($) for international consistency
 
+const DATE_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+export const fmtDate = (d: Date | string): string => DATE_FMT.format(typeof d === "string" ? new Date(d) : d);
+
 export function formatHeatingType(heatingType: string | null | undefined): string {
   if (!heatingType) return "Not specified";
   const map: Record<string, string> = {

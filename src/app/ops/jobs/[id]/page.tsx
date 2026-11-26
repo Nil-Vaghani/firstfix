@@ -6,6 +6,7 @@ import {
   TYPE_LABEL,
   checkPasses,
   checkProblem,
+  fmtDate,
   formatCheckLabel,
   formatReworkReason,
   formatVisitReason,
@@ -58,7 +59,6 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
 
   const allChecksPassed = checks.length > 0 && checks.every((c) => checkPasses(c));
   const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
-  const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
   return (
     <div className="space-y-6">
@@ -70,7 +70,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
             <div className="mt-0.5 text-sm font-semibold text-black">{job.organization.name}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
-            <div>Date: {dateFmt.format(job.scheduledDate)}</div>
+            <div>Date: {fmtDate(job.scheduledDate)}</div>
             <div>Status: {job.status}</div>
           </div>
         </div>
@@ -224,7 +224,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                 <li key={v.id} className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-sm shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">Visit {i + 1}</span>
-                    <span className="text-xs font-medium tabular-nums text-body">{dateFmt.format(v.date)}</span>
+                    <span className="text-xs font-medium tabular-nums text-body">{fmtDate(v.date)}</span>
                   </div>
                   <div className={`mt-1 text-xs font-medium ${i > 0 ? "text-rose-700" : "text-slate-600"}`}>{formatVisitReason(v.reason)}</div>
                 </li>

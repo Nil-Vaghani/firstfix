@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import {
   EDITABLE_STATUSES,
   checkPasses,
+  fmtDate,
   formatHeatingType,
   formatReworkReason,
   type CheckLike,
@@ -64,7 +65,6 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
   const locked = !EDITABLE_STATUSES.includes(job.status as JobStatus);
   const allChecksPassed = initialChecks.length > 0 && initialChecks.every((c) => checkPasses(c));
   const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
-  const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
   // Server-side capability flag only — no storage is contacted or activated.
   const storageAvailable = isR2Configured();
 
@@ -78,7 +78,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
             <div className="mt-0.5 text-sm font-semibold text-black">{job.organization.name}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
-            <div>Date: {dateFmt.format(job.scheduledDate)}</div>
+            <div>Date: {fmtDate(job.scheduledDate)}</div>
             <div>Status: {job.status}</div>
           </div>
         </div>

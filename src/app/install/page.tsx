@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/db";
-import { gateState, EDITABLE_STATUSES, type CheckLike } from "@/lib/domain";
+import { gateState, fmtDate, EDITABLE_STATUSES, type CheckLike } from "@/lib/domain";
 import { deEmptyStates, deInstaller, jobTypeLabelDe } from "@/lib/de";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -69,7 +69,6 @@ export default async function InstallerList(props: InstallerListPageProps) {
   const done = jobs.filter((j) => !(EDITABLE_STATUSES as readonly string[]).includes(j.status));
   // Rework first (highest priority), otherwise earliest scheduled date.
   const open = [...todo.filter((j) => j.status === "REWORK"), ...todo.filter((j) => j.status !== "REWORK")];
-  const dateFmt = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short" });
 
   return (
     <div className="mx-auto w-full max-w-md space-y-6 md:max-w-2xl" lang="en">
@@ -124,7 +123,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
                   {j.building.street}, {j.building.city}
                 </h3>
                 <div className="mt-1 text-sm text-body">
-                  Scheduled {dateFmt.format(j.scheduledDate)}
+                  Scheduled {fmtDate(j.scheduledDate)}
                 </div>
 
                 {rework && (
@@ -193,7 +192,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
                 {j.building.street}, {j.building.city}
               </div>
               <div className="mt-1 text-sm text-body">
-                Scheduled {dateFmt.format(j.scheduledDate)}
+                Scheduled {fmtDate(j.scheduledDate)}
               </div>
             </Link>
           ))}
