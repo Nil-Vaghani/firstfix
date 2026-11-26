@@ -112,7 +112,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             }`}
           >
             All Jobs
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "all" ? "bg-brand-navy text-white" : "bg-slate-200 text-ink"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${filter === "all" ? "bg-brand-navy text-white" : "bg-slate-200 text-ink"}`}>
               {counts.all}
             </span>
           </button>
@@ -127,7 +127,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             }`}
           >
             Awaiting Review
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "review" ? "bg-review-amber text-white" : "bg-slate-200 text-ink"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${filter === "review" ? "bg-review-amber text-white" : "bg-slate-200 text-ink"}`}>
               {counts.review}
             </span>
           </button>
@@ -142,7 +142,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             }`}
           >
             Rework Open
-            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "rework" ? "bg-rework-rose text-white" : "bg-slate-200 text-ink"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${filter === "rework" ? "bg-rework-rose text-white" : "bg-slate-200 text-ink"}`}>
               {counts.rework}
             </span>
           </button>
@@ -155,14 +155,14 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search job #, address, technician…"
-            className="w-full rounded-xl border border-slate-300/90 bg-white/95 px-3 py-1.5 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
+            className="w-full rounded-xl border border-slate-300/90 bg-white/95 px-3 py-1.5 pl-9 text-xs text-ink placeholder:text-muted focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
           />
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted" />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-2 text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-2 text-xs font-bold text-body hover:text-ink cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -218,7 +218,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                           <button
                             type="button"
                             onClick={() => setExpandedJobId(isExpanded ? null : j.id)}
-                            className="flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="flex h-5 w-5 items-center justify-center rounded text-body hover:text-ink hover:bg-slate-100 transition-colors cursor-pointer"
                             title="Toggle Quick Preview"
                             aria-expanded={isExpanded}
                           >
@@ -245,7 +245,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs">
                         <div className="font-semibold text-slate-800">{j.subcontractor.name}</div>
-                        <div className="text-[11px] text-slate-500">Tech: {j.installerName}</div>
+                        <div className="text-xs text-body">Tech: {j.installerName}</div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-xs">
                         {j.visits.length > 1 ? (
@@ -285,7 +285,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                 <span className="text-xs font-mono font-bold text-slate-700">
                                   {j.jobNumber}
                                 </span>
-                                <span className="text-xs text-slate-400">·</span>
+                                <span className="text-xs text-muted">·</span>
                                 <span className="text-xs text-slate-600 font-medium">
                                   {j.visits.length} visit{j.visits.length === 1 ? "" : "s"} recorded
                                 </span>
@@ -313,7 +313,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                         {formatCheckLabel(c)}
                                       </span>
                                       <span
-                                        className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                                        className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded-full ${
                                           passes ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
                                         }`}
                                       >
@@ -327,7 +327,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                       </span>
                                     </div>
                                     {c.valueText && (
-                                      <div className="mt-1 font-mono text-[11px] text-slate-600">
+                                      <div className="mt-1 font-mono text-xs text-body">
                                         Value: {c.valueText} {c.unit ?? ""}
                                       </div>
                                     )}

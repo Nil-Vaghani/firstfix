@@ -95,7 +95,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
         <Link href="/install" className="inline-flex min-h-11 items-center font-semibold text-brand-navy hover:underline">
           {deActions.allJobs}
         </Link>
-        <span className="text-slate-400" aria-hidden="true">/</span>
+        <span className="text-muted" aria-hidden="true">/</span>
         <span className="font-mono font-semibold text-ink" aria-current="page">
           {job.jobNumber}
         </span>

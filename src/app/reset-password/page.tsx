@@ -163,7 +163,7 @@ export default function ResetPasswordPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
+                className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
                 placeholder="you@company.com"
               />
             </div>
@@ -214,7 +214,7 @@ export default function ResetPasswordPage() {
                     });
                   }
                 }}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                   fieldErrors.password
                     ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -250,7 +250,7 @@ export default function ResetPasswordPage() {
                     });
                   }
                 }}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                   fieldErrors.confirmPassword
                     ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"

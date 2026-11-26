@@ -13,7 +13,7 @@ export default function PrivacyPolicyPage() {
         <Link href="/" className="font-medium hover:text-slate-900 transition-colors">
           Home
         </Link>
-        <span className="text-slate-300" aria-hidden="true">/</span>
+        <span className="text-muted" aria-hidden="true">/</span>
         <span className="font-semibold text-slate-900" aria-current="page">
           Privacy Policy
         </span>
@@ -21,7 +21,7 @@ export default function PrivacyPolicyPage() {
 
       <Card className="p-6 sm:p-8 space-y-6">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand-700">Data Protection & GDPR</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">Data Protection & GDPR</span>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Privacy Policy</h1>
           <p className="mt-2 text-sm text-slate-500">Last updated: November 2026</p>
         </div>

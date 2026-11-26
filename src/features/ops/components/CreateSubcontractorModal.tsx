@@ -102,7 +102,7 @@ export function CreateSubcontractorModal() {
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer"
+                  className="rounded-lg p-1.5 text-body hover:bg-slate-100 hover:text-ink transition-colors cursor-pointer"
                   aria-label="Close dialog"
                 >
                   <X className="h-4 w-4" />
@@ -127,7 +127,7 @@ export function CreateSubcontractorModal() {
                   placeholder="e.g. ThermaTech GmbH"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-muted focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
                 />
               </div>
 
@@ -142,7 +142,7 @@ export function CreateSubcontractorModal() {
                   placeholder="e.g. Berlin / Brandenburg"
                   value={formData.region}
                   onChange={(e) => setFormData({ ...formData, region: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-muted focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
                 />
               </div>
 
@@ -157,7 +157,7 @@ export function CreateSubcontractorModal() {
                   placeholder="e.g. Klaus Weber"
                   value={formData.contactName}
                   onChange={(e) => setFormData({ ...formData, contactName: e.target.value })}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-muted focus:border-brand-navy focus:outline-none focus:ring-1 focus:ring-focus-ring"
                 />
               </div>
 

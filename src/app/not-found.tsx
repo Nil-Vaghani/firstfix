@@ -4,7 +4,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm text-center">
-        <span className="text-4xl font-extrabold text-slate-300">404</span>
+        <span className="text-4xl font-extrabold text-body">404</span>
         <h2 className="mt-2 text-xl font-bold tracking-tight text-slate-900">Page Not Found</h2>
         <p className="mt-2 text-sm text-slate-500">
           The requested page or job could not be found.

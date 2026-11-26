@@ -178,7 +178,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
               placeholder="you@company.com"
             />
           </div>
@@ -200,7 +200,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
               placeholder="••••••••"
             />
           </div>

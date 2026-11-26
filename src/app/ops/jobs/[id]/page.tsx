@@ -89,7 +89,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
         <Link href="/ops" className="font-medium hover:text-slate-900 transition-colors">
           Operations
         </Link>
-        <span className="text-slate-300" aria-hidden="true">/</span>
+        <span className="text-muted" aria-hidden="true">/</span>
         <span className="font-semibold text-slate-900" aria-current="page">
           {job.jobNumber}
         </span>
@@ -117,12 +117,12 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
         </p>
         <dl className="mt-4 grid gap-x-8 gap-y-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
           <div className="flex items-center gap-2">
-            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-slate-400">Subcontractor:</dt>
-            <dd className="font-medium text-slate-800">{job.subcontractor.name} ({job.subcontractor.region})</dd>
+            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-body">Subcontractor:</dt>
+            <dd className="font-medium text-ink">{job.subcontractor.name} ({job.subcontractor.region})</dd>
           </div>
           <div className="flex items-center gap-2">
-            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-slate-400">Installer:</dt>
-            <dd className="font-medium text-slate-800">{job.installerName}</dd>
+            <dt className="shrink-0 text-xs font-bold uppercase tracking-wider text-body">Installer:</dt>
+            <dd className="font-medium text-ink">{job.installerName}</dd>
           </div>
         </dl>
       </div>
@@ -154,7 +154,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                   <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/60">
                     <div className="min-w-0">
                       <div className="font-semibold text-slate-900 tracking-tight">
-                        {formatCheckLabel(c)} {c.required && <span className="ml-1 text-xs font-medium text-slate-400">· Required</span>}
+                        {formatCheckLabel(c)} {c.required && <span className="ml-1 text-xs font-medium text-body">· Required</span>}
                       </div>
                       <div className="mt-1 text-sm text-body">
                         {c.type === "READING" && (
@@ -224,7 +224,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                 <li key={v.id} className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-sm shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">Visit {i + 1}</span>
-                    <span className="text-xs font-medium tabular-nums text-slate-400">{dateFmt.format(v.date)}</span>
+                    <span className="text-xs font-medium tabular-nums text-body">{dateFmt.format(v.date)}</span>
                   </div>
                   <div className={`mt-1 text-xs font-medium ${i > 0 ? "text-rose-700" : "text-slate-600"}`}>{formatVisitReason(v.reason)}</div>
                 </li>

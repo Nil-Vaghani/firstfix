@@ -13,7 +13,7 @@ export default function TermsPage() {
         <Link href="/" className="font-medium hover:text-slate-900 transition-colors">
           Home
         </Link>
-        <span className="text-slate-300" aria-hidden="true">/</span>
+        <span className="text-muted" aria-hidden="true">/</span>
         <span className="font-semibold text-slate-900" aria-current="page">
           Terms & Legal Notice
         </span>
@@ -21,7 +21,7 @@ export default function TermsPage() {
 
       <Card className="p-6 sm:p-8 space-y-6">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand-700">Legal Disclosures & Terms</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">Legal Disclosures & Terms</span>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Terms of Service & Legal Notice</h1>
           <p className="mt-2 text-sm text-slate-500">Last updated: November 2026 · Global Edition</p>
         </div>

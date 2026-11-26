@@ -146,7 +146,7 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                 fieldErrors.name
                   ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                   : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -172,7 +172,7 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                 fieldErrors.email
                   ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                   : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -198,7 +198,7 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                 fieldErrors.password
                   ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                   : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -224,7 +224,7 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                 fieldErrors.confirmPassword
                   ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                   : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -253,7 +253,7 @@ export default function RegisterPage() {
                     const error = validateField(e.target.name, e.target.value);
                     setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
                   }}
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                     fieldErrors.organizationName
                       ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                       : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -265,7 +265,7 @@ export default function RegisterPage() {
 
               <div>
                 <label htmlFor="organizationSlug" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                  Organization slug <span className="text-slate-400 font-normal lowercase">(for URL)</span>
+                  Organization slug <span className="text-body font-normal lowercase">(for URL)</span>
                 </label>
                 <div className="flex">
                   <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300/90 bg-slate-100/80 px-3.5 py-2.5 text-xs font-mono font-medium text-slate-500">
@@ -282,7 +282,7 @@ export default function RegisterPage() {
                       const error = validateField(e.target.name, e.target.value);
                       setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
                     }}
-                    className={`flex-1 rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                    className={`flex-1 rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                       fieldErrors.organizationSlug
                         ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                         : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -291,7 +291,7 @@ export default function RegisterPage() {
                   />
                 </div>
                 {fieldErrors.organizationSlug && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.organizationSlug}</p>}
-                <p className="mt-1 text-[11px] text-slate-400">Workspace URL: firstfix.app/{formData.organizationSlug || "slug"}</p>
+                <p className="mt-1 text-xs text-body">Workspace URL: firstfix.app/{formData.organizationSlug || "slug"}</p>
               </div>
             </div>
           </div>
