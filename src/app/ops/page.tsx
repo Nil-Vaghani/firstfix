@@ -4,11 +4,13 @@ import {
   metrics,
   scorecards,
   topReworkDriver,
+  computeReworkCostUsd,
+  REWORK_COST_USD,
   fmtPct,
   fmtUsd,
   type JobLike,
 } from "@/lib/domain";
-import { ReworkChart, REWORK_COST_USD } from "@/features/ops/components/ReworkChart";
+import { ReworkChart } from "@/features/ops/components/ReworkChart";
 import { ScorecardTable } from "@/features/ops/components/ScorecardTable";
 import { CreateJobModal } from "@/features/ops/components/CreateJobModal";
 import { CreateSubcontractorModal } from "@/features/ops/components/CreateSubcontractorModal";
@@ -184,7 +186,7 @@ export default async function OpsDashboard(props: {
                   finished: c.finished,
                   firstTimeFixRate: c.firstTimeFixRate,
                   reworkVisits: c.reworkVisits,
-                  reworkCostUsd: c.reworkVisits * REWORK_COST_USD,
+                  reworkCostUsd: computeReworkCostUsd(c.reworkVisits, REWORK_COST_USD),
                 };
               })}
             />

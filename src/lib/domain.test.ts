@@ -5,6 +5,9 @@ import {
   metrics,
   scorecards,
   topReworkDriver,
+  computeReworkCostUsd,
+  REWORK_COST_USD,
+  fmtUsd,
   formatHeatingType,
   formatReworkReason,
   formatVisitReason,
@@ -453,6 +456,33 @@ describe("Domain Logic - Metrics", () => {
         "Photo: existing heating system"
       );
       expect(formatCheckLabel({ label: "", labelDe: "Anlagendruck" })).toBe("System pressure");
+    });
+  });
+
+  describe("computeReworkCostUsd & fmtUsd", () => {
+    it("computes rework cost for positive visits", () => {
+      expect(computeReworkCostUsd(2, REWORK_COST_USD)).toBe(560);
+      expect(computeReworkCostUsd(1)).toBe(REWORK_COST_USD);
+    });
+
+    it("returns 0 for zero visits", () => {
+      expect(computeReworkCostUsd(0, REWORK_COST_USD)).toBe(0);
+    });
+
+    it("returns 0 for missing, undefined, null, NaN, or negative inputs", () => {
+      expect(computeReworkCostUsd(undefined, REWORK_COST_USD)).toBe(0);
+      expect(computeReworkCostUsd(null, REWORK_COST_USD)).toBe(0);
+      expect(computeReworkCostUsd(Number.NaN, REWORK_COST_USD)).toBe(0);
+      expect(computeReworkCostUsd(2, null)).toBe(0);
+      expect(computeReworkCostUsd(2, Number.NaN)).toBe(0);
+      expect(computeReworkCostUsd(-3, REWORK_COST_USD)).toBe(0);
+    });
+
+    it("fmtUsd never returns $NaN on non-finite values", () => {
+      expect(fmtUsd(0)).toBe("$0");
+      expect(fmtUsd(560)).toBe("$560");
+      expect(fmtUsd(Number.NaN)).toBe("$0");
+      expect(fmtUsd(Number.POSITIVE_INFINITY)).toBe("$0");
     });
   });
 });

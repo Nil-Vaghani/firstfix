@@ -161,6 +161,19 @@ export const COST_PER_REVISIT_USD = REWORK_COST_USD;
 export const REWORK_COST_EUR = REWORK_COST_USD;
 export const COST_PER_REVISIT_EUR = REWORK_COST_USD;
 
+export function computeReworkCostUsd(
+  reworkVisits: number | null | undefined,
+  costPerVisit: number | null | undefined = REWORK_COST_USD,
+): number {
+  if (typeof reworkVisits !== "number" || !Number.isFinite(reworkVisits) || reworkVisits <= 0) {
+    return 0;
+  }
+  if (typeof costPerVisit !== "number" || !Number.isFinite(costPerVisit) || costPerVisit <= 0) {
+    return 0;
+  }
+  return Math.round(reworkVisits * costPerVisit);
+}
+
 export type Metrics = {
   finishedJobs: number;
   firstTimeFix: number;
@@ -252,9 +265,11 @@ export function scorecards(jobs: JobLike[]): Scorecard[] {
   });
 }
 
-export const fmtPct = (x: number) => `${Math.round(x * 100)}%`;
+export const fmtPct = (x: number) => `${Math.round((Number.isFinite(x) ? x : 0) * 100)}%`;
 export const fmtUsd = (x: number) =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(x);
+  new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(
+    Number.isFinite(x) ? x : 0,
+  );
 export const fmtEur = fmtUsd; // Formats in USD ($) for international consistency
 
 export function formatHeatingType(heatingType: string | null | undefined): string {
