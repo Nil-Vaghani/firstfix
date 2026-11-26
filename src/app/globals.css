@@ -9,7 +9,7 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-500.woff2") format("woff2");
   font-weight: 500;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 
@@ -17,7 +17,7 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-600.woff2") format("woff2");
   font-weight: 600;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 
@@ -25,7 +25,7 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-700.woff2") format("woff2");
   font-weight: 700;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 
@@ -33,7 +33,7 @@
   font-family: "Satoshi";
   src: url("/fonts/satoshi-400.woff2") format("woff2");
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 
@@ -41,7 +41,7 @@
   font-family: "Satoshi";
   src: url("/fonts/satoshi-500.woff2") format("woff2");
   font-weight: 500;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 
@@ -49,7 +49,7 @@
   font-family: "Satoshi";
   src: url("/fonts/satoshi-700.woff2") format("woff2");
   font-weight: 700;
-  font-display: swap;
+  font-display: optional;
   font-style: normal;
 }
 

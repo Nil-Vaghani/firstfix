@@ -2,7 +2,6 @@
 
 import { useState, useMemo, Fragment } from "react";
 import Link from "next/link";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { Search, X, ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -58,9 +57,6 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
   const [filter, setFilter] = useState<"all" | "review" | "rework">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedJobId, setExpandedJobId] = useState<string | null>(initialExpandedId);
-
-  // AutoAnimate hook for smooth row transitions
-  const [tableBodyRef] = useAutoAnimate<HTMLTableSectionElement>();
 
   // Counts for instant AJAX filter tabs
   const counts = useMemo(() => {
@@ -200,7 +196,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                 <th scope="col" className="px-4 py-3 text-right font-semibold">Action</th>
               </tr>
             </thead>
-            <tbody ref={tableBodyRef} className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100">
               {filteredJobs.map((j) => {
                 const isExpanded = expandedJobId === j.id;
                 const passingChecks = j.checks.filter((c) => checkPasses(c as unknown as CheckLike)).length;
@@ -237,7 +233,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       </td>
                       <td className="px-4 py-3 text-slate-600 text-xs">
                         <div className="font-medium text-slate-800">{j.building.street}</div>
-                        <div className="text-[11px] text-slate-400">{j.building.postalCode} {j.building.city}</div>
+                        <div className="text-xs text-body">{j.building.postalCode} {j.building.city}</div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs">
                         <div className="font-semibold text-slate-800">{j.subcontractor.name}</div>
@@ -255,7 +251,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       <td className="whitespace-nowrap px-4 py-3">
                         <div className="flex items-center gap-2">
                           <StatusBadge status={j.status} />
-                          <span className="text-[11px] font-bold tabular-nums text-slate-400">
+                          <span className="text-xs font-bold tabular-nums text-body">
                             ({passingChecks}/{totalRequired})
                           </span>
                         </div>
