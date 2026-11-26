@@ -188,7 +188,7 @@ export default function LoginPage() {
               <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                 Password
               </label>
-              <Link href="/reset-password" className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
+              <Link href="/reset-password" className="text-xs font-semibold text-brand-navy hover:underline">
                 Forgot password?
               </Link>
             </div>
@@ -246,21 +246,21 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("ops@demo.firstfix.app", "ops")}
-              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-emerald-300 hover:bg-slate-100/90 hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-border-hairline bg-surface-subtle p-3 text-left transition-[border-color,background-color] duration-150 hover:border-slate-400 hover:bg-slate-100 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-900 text-xs font-bold text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-navy text-xs font-bold text-white">
                   OP
                 </span>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Operations Manager (Kara Fischer)</div>
-                  <div className="text-[11px] text-slate-500">First-time-fix rate, scorecards &amp; review</div>
+                  <div className="text-xs font-bold text-ink">Operations Manager (Kara Fischer)</div>
+                  <div className="text-xs text-body">First-time-fix rate, scorecards &amp; review</div>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy">
                 {loadingDemoRole === "ops" ? (
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-3 w-3 animate-spin rounded-full border border-emerald-600 border-t-transparent" />
+                    <span className="h-3 w-3 animate-spin rounded-full border border-brand-navy border-t-transparent" />
                     Launching…
                   </span>
                 ) : (
@@ -275,21 +275,21 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("installer@demo.firstfix.app", "installer")}
-              className="group w-full flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-emerald-300 hover:bg-emerald-50/80 hover:-translate-y-0.5 hover:shadow-md hover:shadow-emerald-500/10 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-border-hairline bg-surface-subtle p-3 text-left transition-[border-color,background-color] duration-150 hover:border-slate-400 hover:bg-slate-100 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-navy text-xs font-bold text-white">
                   IN
                 </span>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Field Installer (Marcus Weber)</div>
-                  <div className="text-[11px] text-slate-500">Mobile verification checklist &amp; readings</div>
+                  <div className="text-xs font-bold text-ink">Field Installer (Marcus Weber)</div>
+                  <div className="text-xs text-body">Mobile verification checklist &amp; readings</div>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy">
                 {loadingDemoRole === "installer" ? (
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-3 w-3 animate-spin rounded-full border border-emerald-600 border-t-transparent" />
+                    <span className="h-3 w-3 animate-spin rounded-full border border-brand-navy border-t-transparent" />
                     Launching…
                   </span>
                 ) : (
@@ -304,21 +304,21 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("admin@demo.firstfix.app", "admin")}
-              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-teal-300 hover:bg-teal-50/40 hover:-translate-y-0.5 hover:shadow-md hover:shadow-teal-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-border-hairline bg-surface-subtle p-3 text-left transition-[border-color,background-color] duration-150 hover:border-slate-400 hover:bg-slate-100 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-800 text-xs font-bold text-white shadow-2xs group-hover:scale-105 transition-transform">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand-navy text-xs font-bold text-white">
                   AD
                 </span>
                 <div>
-                  <div className="text-xs font-bold text-slate-900">Organization Admin (Alex Becker)</div>
-                  <div className="text-[11px] text-slate-500">Tenant settings &amp; partner network</div>
+                  <div className="text-xs font-bold text-ink">Organization Admin (Alex Becker)</div>
+                  <div className="text-xs text-body">Tenant settings &amp; partner network</div>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-800">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy">
                 {loadingDemoRole === "admin" ? (
                   <span className="inline-flex items-center gap-1">
-                    <span className="h-3 w-3 animate-spin rounded-full border border-teal-600 border-t-transparent" />
+                    <span className="h-3 w-3 animate-spin rounded-full border border-brand-navy border-t-transparent" />
                     Launching…
                   </span>
                 ) : (
@@ -331,9 +331,9 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="mt-6 text-center text-xs text-slate-500 font-medium">
+        <div className="mt-6 text-center text-xs text-body font-medium">
           Need an account?{" "}
-          <Link href="/register" className="text-emerald-700 font-bold hover:underline">
+          <Link href="/register" className="text-brand-navy font-bold hover:underline">
             Create an organization
           </Link>
         </div>
