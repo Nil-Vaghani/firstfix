@@ -104,8 +104,8 @@ export default async function OpsDashboard(props: {
         </div>
       )}
 
-      <section aria-label="Key metrics">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Key metrics" className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-3">
           <div className="rounded-xl border border-border-hairline bg-surface p-5">
             <div className="text-xs font-semibold uppercase tracking-wider text-body">First-time-fix rate</div>
             <div className="mt-2 flex items-baseline justify-between gap-2">
@@ -137,11 +137,21 @@ export default async function OpsDashboard(props: {
             sub="@ $280 / visit · Active portfolio"
             bad={m.estReworkCostUsd > 0}
           />
-          <Kpi
-            label="Projected per 1,000 jobs"
-            value={fmtUsd(m.reworkCostPer1000Units)}
-            sub={`Illustrative · based on ${m.finishedJobs} finished job${m.finishedJobs === 1 ? "" : "s"}`}
-          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-hairline bg-surface-subtle px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-md border border-border-hairline bg-surface px-2 py-0.5 text-xs font-semibold text-body">
+              Illustrative
+            </span>
+            <span className="font-medium text-ink">Projected per 1,000 jobs:</span>
+            <span className="text-xs text-body">
+              based on {m.finishedJobs} finished job{m.finishedJobs === 1 ? "" : "s"} at $280 / visit
+            </span>
+          </div>
+          <span className="text-base font-bold tabular-nums text-ink">
+            {fmtUsd(m.reworkCostPer1000Units)}
+          </span>
         </div>
       </section>
 
