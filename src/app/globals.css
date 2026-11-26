@@ -310,6 +310,11 @@ textarea:disabled,
 
 /* Print and Protocol Handover Optimization */
 @media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
   /* Hide non-printable navigation, chrome, and controls */
   nav,
   header,
@@ -322,12 +327,29 @@ textarea:disabled,
 
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
-    font-size: 11pt !important;
+    color: #000000 !important;
+    font-size: 10.5pt !important;
   }
 
   .print-only {
     display: block !important;
+  }
+
+  /* Black-and-white friendly borders and text */
+  .bg-surface,
+  .bg-surface-subtle,
+  .bg-white,
+  .bg-success-bg,
+  .bg-warning-bg,
+  .bg-danger-bg {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .border-border-hairline,
+  .border-slate-200,
+  .border-slate-200\/85 {
+    border-color: #334155 !important;
   }
 
   /* Prevent awkward page splits across cards and checklist items */

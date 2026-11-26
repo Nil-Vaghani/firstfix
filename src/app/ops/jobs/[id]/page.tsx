@@ -44,6 +44,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       visits: { orderBy: { date: "asc" } },
       building: true,
       subcontractor: true,
+      organization: { select: { name: true } },
     },
   });
   if (!job) notFound();
@@ -55,10 +56,35 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
     photoStatus: c.photo?.status ?? null,
   })) as unknown as CheckLike[];
 
-  const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const allChecksPassed = checks.length > 0 && checks.every((c) => checkPasses(c));
+  const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
+  const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
   return (
     <div className="space-y-6">
+      {/* Dedicated Print Header */}
+      <div className="print-only border-b-2 border-slate-800 pb-4">
+        <div className="flex items-baseline justify-between">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-700">FirstFix · Commissioning &amp; Quality Protocol</div>
+            <div className="mt-0.5 text-sm font-semibold text-black">{job.organization.name}</div>
+          </div>
+          <div className="text-right text-xs text-slate-700">
+            <div>Date: {dateFmt.format(job.scheduledDate)}</div>
+            <div>Status: {job.status}</div>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+          <div><span className="font-bold">Job Number:</span> {job.jobNumber}</div>
+          <div><span className="font-bold">Type:</span> {TYPE_LABEL[job.type] ?? job.type}</div>
+          <div className="col-span-2">
+            <span className="font-bold">Address:</span> {job.building.street}, {job.building.postalCode} {job.building.city} ({job.building.units} units)
+          </div>
+          <div><span className="font-bold">Subcontractor:</span> {job.subcontractor.name}</div>
+          <div><span className="font-bold">Installer:</span> {job.installerName}</div>
+        </div>
+      </div>
+
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-500">
         <Link href="/ops" className="font-medium hover:text-slate-900 transition-colors">
           Operations
@@ -69,14 +95,18 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
         </span>
       </nav>
 
-      <div className="card-premium rounded-2xl p-6 sm:p-7 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)]">
+      <div className="no-print rounded-2xl border border-border-hairline bg-surface p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{job.jobNumber}</h1>
             <StatusBadge status={job.status} />
           </div>
           <div className="flex items-center gap-3">
-            <PrintButton label="Export / Print Protocol" />
+            <PrintButton
+              label="Export / Print Protocol"
+              disabled={!canPrint}
+              disabledReason="Available once job is verified"
+            />
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
               {TYPE_LABEL[job.type] ?? job.type}
             </span>
@@ -111,7 +141,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       )}
 
       <div className="grid gap-6 md:grid-cols-3">
-        <section aria-label="Verification checklist" className="md:col-span-2">
+        <section aria-label="Verification checklist" className="md:col-span-2 print:col-span-3">
           <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Verification Checklist</h2>
           <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
             <ul className="divide-y divide-slate-100">
@@ -124,18 +154,40 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                       <div className="font-semibold text-slate-900 tracking-tight">
                         {formatCheckLabel(c)} {c.required && <span className="ml-1 text-xs font-medium text-slate-400">· Required</span>}
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        {c.type === "READING" && <>Reading: <span className="font-bold tabular-nums text-slate-800">{c.valueText ?? "—"} {c.unit}</span> <span className="text-slate-400 font-medium">(target range {c.expectedMin}–{c.expectedMax})</span></>}
-                        {c.type === "PHOTO" && <>{photoEvidence(c)}</>}
+                      <div className="mt-1 text-sm text-body">
+                        {c.type === "READING" && (
+                          <>
+                            Reading:{" "}
+                            <span className={`font-bold tabular-nums ${pass ? "text-ink" : "text-rework-rose"}`}>
+                              {c.valueText ?? "—"} {c.unit}
+                            </span>{" "}
+                            <span className="text-xs text-body tabular-nums">
+                              (target range {c.expectedMin}–{c.expectedMax} {c.unit})
+                            </span>
+                          </>
+                        )}
+                        {c.type === "PHOTO" && (
+                          <span className={pass ? "text-pass-green font-medium" : c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED" ? "text-review-amber font-medium" : "text-rework-rose font-medium"}>
+                            {photoEvidence(c)}
+                          </span>
+                        )}
                         {c.type === "BOOLEAN" && <span className="font-medium">{c.valueText === "true" ? "Confirmed on-site" : "Not confirmed"}</span>}
                       </div>
                     </div>
                     {pass ? (
-                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                        <CheckCircle2 className="h-3 w-3" /> Pass
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-0.5 text-xs font-semibold text-pass-green ring-1 ring-inset ring-success-border">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Pass
                       </span>
                     ) : (
-                      <span className="shrink-0 inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">{problem}</span>
+                      <span
+                        className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                          c.type === "PHOTO" && (c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED")
+                            ? "bg-warning-bg text-review-amber ring-warning-border"
+                            : "bg-danger-bg text-rework-rose ring-danger-border"
+                        }`}
+                      >
+                        {problem}
+                      </span>
                     )}
                   </li>
                 );
@@ -144,7 +196,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
           </div>
         </section>
 
-        <div className="space-y-6">
+        <div className="no-print space-y-6">
           <section aria-label="Review">
             <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Quality Review</h2>
             <Card className="shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
@@ -169,13 +221,19 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       </div>
 
       {/* Official Sign-Off Certificate Block (Print Only) */}
-      <div className="print-only mt-10 border-t-2 border-slate-800 pt-6">
+      <div className="print-only break-inside-avoid mt-10 border-t-2 border-slate-800 pt-6">
         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
           Final Acceptance &amp; Quality Protocol (Commissioning Certificate)
         </h3>
-        <p className="mt-1 text-xs text-slate-600">
-          The quality checks, tightness testing, and hydraulic calibration have been executed and verified in accordance with manufacturer technical specifications and industry standards.
-        </p>
+        {allChecksPassed && canPrint ? (
+          <p className="mt-1 text-xs text-slate-700">
+            All required quality checks, tightness testing, and hydraulic calibration have been executed and verified in accordance with manufacturer technical specifications and industry standards.
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-slate-700">
+            Protocol record — verification pending completion of all required checks.
+          </p>
+        )}
         <div className="mt-12 grid grid-cols-2 gap-16">
           <div className="border-t border-slate-700 pt-2 text-xs">
             <div className="font-bold text-slate-900">{job.installerName} · {job.subcontractor.name}</div>

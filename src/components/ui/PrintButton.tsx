@@ -5,19 +5,33 @@ import { Button } from "./Button";
 
 interface PrintButtonProps {
   label?: string;
+  disabled?: boolean;
+  disabledReason?: string;
   className?: string;
 }
 
-export function PrintButton({ label = "Print / Export", className }: PrintButtonProps) {
+export function PrintButton({
+  label = "Print / Export",
+  disabled = false,
+  disabledReason,
+  className,
+}: PrintButtonProps) {
   return (
-    <Button
-      type="button"
-      variant="secondary"
-      onClick={() => window.print()}
-      className={`no-print inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-slate-900 border-slate-300 py-1.5 px-3 text-xs ${className ?? ""}`}
-    >
-      <Printer className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-      {label}
-    </Button>
+    <div className="no-print inline-flex flex-col items-end gap-1">
+      <Button
+        type="button"
+        variant="secondary"
+        disabled={disabled}
+        title={disabled ? disabledReason : undefined}
+        onClick={() => window.print()}
+        className={`inline-flex items-center gap-1.5 font-medium text-ink border-border-hairline py-1.5 px-3 text-xs ${className ?? ""}`}
+      >
+        <Printer className="h-3.5 w-3.5 text-body" aria-hidden="true" />
+        {label}
+      </Button>
+      {disabled && disabledReason && (
+        <span className="text-xs text-body">{disabledReason}</span>
+      )}
+    </div>
   );
 }
