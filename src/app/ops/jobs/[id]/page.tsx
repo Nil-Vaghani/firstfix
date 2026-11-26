@@ -148,6 +148,8 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
               {checks.map((c) => {
                 const pass = checkPasses(c);
                 const problem = checkProblem(c);
+                const isFailureOrOutOfRange =
+                  Boolean(problem?.startsWith("Out of range")) || problem === "Photo upload failed";
                 return (
                   <li key={c.id} className="flex items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/60">
                     <div className="min-w-0">
@@ -158,7 +160,11 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                         {c.type === "READING" && (
                           <>
                             Reading:{" "}
-                            <span className={`font-bold tabular-nums ${pass ? "text-ink" : "text-rework-rose"}`}>
+                            <span
+                              className={`font-bold tabular-nums ${
+                                pass ? "text-ink" : c.valueText != null ? "text-rework-rose" : "text-body"
+                              }`}
+                            >
                               {c.valueText ?? "—"} {c.unit}
                             </span>{" "}
                             <span className="text-xs text-body tabular-nums">
@@ -167,7 +173,15 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                           </>
                         )}
                         {c.type === "PHOTO" && (
-                          <span className={pass ? "text-pass-green font-medium" : c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED" ? "text-review-amber font-medium" : "text-rework-rose font-medium"}>
+                          <span
+                            className={
+                              pass
+                                ? "text-pass-green font-medium"
+                                : c.photoStatus === "FAILED"
+                                  ? "text-rework-rose font-medium"
+                                  : "text-review-amber font-medium"
+                            }
+                          >
                             {photoEvidence(c)}
                           </span>
                         )}
@@ -181,9 +195,9 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                     ) : (
                       <span
                         className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${
-                          c.type === "PHOTO" && (c.photoStatus === "PENDING" || c.photoStatus === "UPLOADED")
-                            ? "bg-warning-bg text-review-amber ring-warning-border"
-                            : "bg-danger-bg text-rework-rose ring-danger-border"
+                          isFailureOrOutOfRange
+                            ? "bg-danger-bg text-rework-rose ring-danger-border"
+                            : "bg-warning-bg text-review-amber ring-warning-border"
                         }`}
                       >
                         {problem}
