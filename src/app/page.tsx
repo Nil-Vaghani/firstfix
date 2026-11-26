@@ -6,6 +6,8 @@ import { FaqSection } from "@/features/landing/components/FaqSection";
 import { RequestPilot } from "@/features/landing/components/RequestPilot";
 
 export default function Home() {
+  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@firstfix.app";
+
   return (
     <div className="space-y-16 pb-20 pt-2">
       {/* Hero — primary conversion surface */}
@@ -38,8 +40,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Who it's for — 2-column split on subtle band */}
-      <section aria-label="Who it's for" className="rounded-xl border border-border-hairline bg-surface-subtle p-6 sm:p-10">
+      {/* Who it's for — full-width editorial band (no boxed card) */}
+      <section aria-label="Who it's for" className="border-y border-border-hairline bg-surface py-10 sm:py-12">
         <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
           Built for rollout teams and field crews
         </h2>
@@ -121,13 +123,13 @@ export default function Home() {
             </p>
             <p className="mt-4 text-sm text-body">
               Prefer direct email? Write to{" "}
-              <a href="mailto:pilot@demo.firstfix.app" className="font-semibold text-brand-navy underline">
-                pilot@demo.firstfix.app
+              <a href={`mailto:${contactEmail}`} className="font-semibold text-brand-navy underline">
+                {contactEmail}
               </a>
               .
             </p>
           </div>
-          <RequestPilot />
+          <RequestPilot contactEmail={contactEmail} />
         </div>
       </section>
     </div>

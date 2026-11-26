@@ -122,16 +122,24 @@ export function Hero() {
               <span>Test flow temperature threshold</span>
               <span className="font-mono tabular-nums text-body">{temperature.toFixed(1)} °C</span>
             </label>
-            <input
-              id="hero-temp-slider"
-              type="range"
-              min="38"
-              max="65"
-              step="0.2"
-              value={temperature}
-              onChange={(e) => setTemperature(parseFloat(e.target.value))}
-              className="min-h-11 w-full accent-brand-navy cursor-pointer"
-            />
+            <div className="space-y-1.5">
+              <div className="relative h-2 w-full rounded-full bg-slate-200" aria-hidden="true">
+                <div
+                  className="absolute top-0 h-full rounded-full bg-success-border/70"
+                  style={{ left: "25.9%", width: "37.1%" }}
+                />
+              </div>
+              <input
+                id="hero-temp-slider"
+                type="range"
+                min="38"
+                max="65"
+                step="0.2"
+                value={temperature}
+                onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                className="min-h-11 w-full accent-brand-navy cursor-pointer"
+              />
+            </div>
             <div className="flex justify-between font-mono text-[13px] tabular-nums text-body">
               <span>38.0 °C</span>
               <span className="font-semibold text-ink">Target: 45.0–55.0 °C</span>
