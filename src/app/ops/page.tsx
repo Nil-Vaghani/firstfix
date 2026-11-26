@@ -146,7 +146,7 @@ export default async function OpsDashboard(props: {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.85fr] xl:items-start">
+      <div className="grid gap-6 xl:grid-cols-[1fr_2fr] xl:items-start">
         <section aria-label="Rework cost by subcontractor" className="min-w-0">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-body">
             Callback cost by subcontractor

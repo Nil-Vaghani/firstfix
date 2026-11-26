@@ -65,20 +65,20 @@ export function ScorecardTable({ rows }: { rows: ScorecardRow[] }) {
             <th scope="col" className="px-3 py-2.5">
               {sortBtn("name", "Subcontractor")}
             </th>
-            <th scope="col" className="px-2.5 py-2.5 font-semibold text-body">
+            <th scope="col" className="px-2 py-2.5 font-semibold text-body">
               Region
             </th>
-            <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
+            <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">
               {sortBtn("totalJobs", "Jobs", true)}
             </th>
-            <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-              {sortBtn("firstTimeFixRate", "FTF Rate", true)}
+            <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">
+              {sortBtn("firstTimeFixRate", "FTF", true)}
             </th>
-            <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
+            <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">
               {sortBtn("reworkVisits", "Repeats", true)}
             </th>
-            <th scope="col" className="px-2.5 py-2.5 text-right whitespace-nowrap">
-              {sortBtn("reworkCostUsd", "Rework Cost", true)}
+            <th scope="col" className="px-2 py-2.5 text-right whitespace-nowrap">
+              {sortBtn("reworkCostUsd", "Cost", true)}
             </th>
             <th scope="col" className="px-3 py-2.5 text-right font-semibold text-body whitespace-nowrap">
               Status
@@ -101,15 +101,15 @@ export function ScorecardTable({ rows }: { rows: ScorecardRow[] }) {
             return (
               <tr key={row.subcontractorId} className="transition-colors hover:bg-surface-subtle">
                 <td className="px-3 py-2.5 font-semibold text-ink">{row.name}</td>
-                <td className="px-2.5 py-2.5 text-body whitespace-nowrap">{row.region}</td>
-                <td className="px-2.5 py-2.5 text-right font-medium tabular-nums text-ink">{row.totalJobs}</td>
-                <td className="px-2.5 py-2.5 text-right font-bold tabular-nums text-ink whitespace-nowrap">
+                <td className="px-2 py-2.5 text-body whitespace-nowrap">{row.region}</td>
+                <td className="px-2 py-2.5 text-right font-medium tabular-nums text-ink">{row.totalJobs}</td>
+                <td className="px-2 py-2.5 text-right font-bold tabular-nums text-ink whitespace-nowrap">
                   {row.finished > 0 ? fmtPct(row.firstTimeFixRate) : "—"}
                 </td>
-                <td className="px-2.5 py-2.5 text-right font-medium tabular-nums text-ink">
+                <td className="px-2 py-2.5 text-right font-medium tabular-nums text-ink">
                   {row.reworkVisits}
                 </td>
-                <td className="px-2.5 py-2.5 text-right font-semibold tabular-nums text-ink whitespace-nowrap">
+                <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-ink whitespace-nowrap">
                   {fmtUsd(row.reworkCostUsd)}
                 </td>
                 <td className="px-3 py-2.5 text-right whitespace-nowrap">
