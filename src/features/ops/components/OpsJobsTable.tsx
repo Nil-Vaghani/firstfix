@@ -57,6 +57,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
   const [filter, setFilter] = useState<"all" | "review" | "rework">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedJobId, setExpandedJobId] = useState<string | null>(initialExpandedId);
+  const [showAll, setShowAll] = useState(false);
 
   // Counts for instant AJAX filter tabs
   const counts = useMemo(() => {
@@ -87,6 +88,13 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
       return true;
     });
   }, [jobs, filter, searchQuery]);
+
+  const visibleJobs = useMemo(() => {
+    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
+      return filteredJobs;
+    }
+    return filteredJobs.slice(0, 15);
+  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
 
   return (
     <div className="space-y-4">
@@ -197,12 +205,19 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredJobs.map((j) => {
+              {visibleJobs.map((j) => {
                 const isExpanded = expandedJobId === j.id;
                 const passingChecks = j.checks.filter((c) => checkPasses(c as unknown as CheckLike)).length;
                 const totalRequired = j.checks.filter((c) => c.required).length;
 
-                return (
+                const visibleJobs = useMemo(() => {
+    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
+      return filteredJobs;
+    }
+    return filteredJobs.slice(0, 15);
+  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
+
+  return (
                   <Fragment key={j.id}>
                     <tr className="group transition-colors hover:bg-slate-50/80">
                       <td className="whitespace-nowrap px-4 py-3">
@@ -293,7 +308,14 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
                               {j.checks.map((c) => {
                                 const passes = checkPasses(c as unknown as CheckLike);
-                                return (
+                                const visibleJobs = useMemo(() => {
+    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
+      return filteredJobs;
+    }
+    return filteredJobs.slice(0, 15);
+  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
+
+  return (
                                   <div
                                     key={c.id}
                                     className={`rounded-lg border p-2.5 bg-white shadow-2xs ${
@@ -336,6 +358,17 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
               })}
             </tbody>
           </table>
+          {!showAll && filteredJobs.length > visibleJobs.length && (
+            <div className="border-t border-border-hairline bg-surface-subtle px-4 py-3 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="inline-flex min-h-10 items-center rounded-lg border border-border-hairline bg-surface px-4 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
+              >
+                Show all {filteredJobs.length} jobs
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { motion, AnimatePresence } from "motion/react";
 import { Plus, X } from "lucide-react";
 import { createJob } from "@/app/actions";
 import { ensureCsrfToken } from "@/lib/csrf-client";
@@ -95,26 +94,17 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
         <span>Create New Job</span>
       </Button>
 
-      <AnimatePresence>
         {isOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+          <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-job-title"
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
             onClick={() => setIsOpen(false)}
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 8 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 8 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            <div
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-7 max-h-[90vh] overflow-y-auto"
+              className="relative w-full max-w-lg rounded-2xl border border-border-hairline bg-surface p-6 shadow-[var(--shadow-popover)] sm:p-7 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
@@ -315,10 +305,9 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                 </Button>
               </div>
             </form>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
     </>
   );
 }

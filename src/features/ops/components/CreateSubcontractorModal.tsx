@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { motion, AnimatePresence } from "motion/react";
 import { Plus, X } from "lucide-react";
 import { createSubcontractor } from "@/app/actions";
 import { ensureCsrfToken } from "@/lib/csrf-client";
@@ -79,25 +78,16 @@ export function CreateSubcontractorModal() {
         <Plus className="h-3.5 w-3.5 text-slate-500" /> Add Subcontractor
       </Button>
 
-      <AnimatePresence>
         {isOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.15 }}
+          <div
             className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title-subcontractor"
             onClick={() => setIsOpen(false)}
           >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 8 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 8 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-100"
+            <div
+              className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-[var(--shadow-popover)] border border-border-hairline"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -188,10 +178,9 @@ export function CreateSubcontractorModal() {
                 </Button>
               </div>
             </form>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
   </>
 );
 }
