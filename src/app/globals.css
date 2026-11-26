@@ -54,39 +54,32 @@
 }
 
 /**
- * FirstFix design tokens — Core Design System.
- * - Clean layout: Slate 50/100 backgrounds with hairline 1px borders
- * - Purposeful color: Emerald (#059669) for verification pass,
- *   Amber (#d97706) for review/warnings, Rose (#e11d48) for rework/blocks
- * - Tactile micro-interactions: responsive active states, clear focus rings
- * - Accessible contrast (WCAG AAA for text, AA for UI components)
+ * FirstFix design tokens — DESIGN.md
+ * - Brand primary: deep navy ink (#0f172a)
+ * - Semantic status: green (#047857) PASS only, amber (#92400e) REVIEW, rose (#be123c) REWORK
+ * - Elevation: hairline borders by default; one soft shadow token for modals/popovers
  */
 @theme {
   --font-sans: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-heading: "Clash Display", "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-fluid: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-snappy: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Focal motion easing (submit gate locked -> unlocked, <=300ms) */
+  --ease-gate: cubic-bezier(0.23, 1, 0.32, 1);
 
-  --shadow-brumm-xs: 0px 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-brumm-sm: 0px 1px 1px rgba(15, 23, 42, 0.03), 0px 2px 2px rgba(15, 23, 42, 0.03), 0px 4px 4px rgba(15, 23, 42, 0.03);
-  --shadow-brumm-md: 0px 1px 2px rgba(15, 23, 42, 0.02), 0px 2px 4px rgba(15, 23, 42, 0.03), 0px 4px 8px rgba(15, 23, 42, 0.03), 0px 8px 16px rgba(15, 23, 42, 0.03);
-  --shadow-brumm-lg: 0px 1px 2px rgba(15, 23, 42, 0.02), 0px 3px 6px rgba(15, 23, 42, 0.03), 0px 6px 12px rgba(15, 23, 42, 0.03), 0px 12px 24px rgba(15, 23, 42, 0.04), 0px 24px 48px rgba(15, 23, 42, 0.04);
-  --shadow-brumm-glow: 0 0 0 1px rgba(16, 185, 129, 0.15), 0 4px 20px -2px rgba(16, 185, 129, 0.25);
-
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-200: #a7f3d0;
-  --color-brand-500: #10b981;
-  --color-brand-600: #059669;
-  --color-brand-700: #047857;
-  --color-brand-800: #065f46;
-  --color-brand-900: #064e3b;
-
+  /* Brand & surface palette */
+  --color-brand-navy: #0f172a;
   --color-ink: #0f172a;
   --color-body: #475569;
   --color-muted: #64748b;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f8fafc;
+  --color-border-hairline: #e2e8f0;
+  --color-focus-ring: #2563eb;
+
+  /* Strict semantic status colors */
+  --color-pass-green: #047857;
+  --color-review-amber: #92400e;
+  --color-rework-rose: #be123c;
 
   --color-success-bg: #ecfdf5;
   --color-success-border: #a7f3d0;
@@ -103,6 +96,18 @@
   --color-info-bg: #f0f9ff;
   --color-info-border: #bae6fd;
   --color-info-text: #075985;
+
+  /* Radius scale */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Spacing base (4px) */
+  --spacing: 0.25rem;
+
+  /* Single soft shadow token for modals/popovers only */
+  --shadow-popover: 0 8px 24px -4px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
 }
 
 html {
@@ -110,34 +115,32 @@ html {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
-  letter-spacing: -0.012em;
+  font-feature-settings: "ss01";
+  scroll-padding-top: calc(4.25rem + env(safe-area-inset-top));
 }
 
 h1, h2, h3, h4, .font-heading {
   font-family: var(--font-heading);
-  letter-spacing: -0.01em;
-  word-spacing: 0.06em;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
 }
 
 body {
-  background-color: #f8fafc;
-  background-image: 
-    radial-gradient(at 50% -10%, rgba(16, 185, 129, 0.05) 0px, transparent 60%),
-    radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.035) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, rgba(16, 185, 129, 0.03) 0px, transparent 50%),
-    radial-gradient(rgba(15, 23, 42, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
-  background-attachment: fixed;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink);
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
    Clickable Elements — Universal Pointer Cursor
-   In Tailwind CSS v4, modern reset styles keep `cursor: default` on buttons
-   and inputs. We enforce intuitive, standard cursor behaviors:
-   - Pointer cursor for all clickable interactive controls
-   - Not-allowed cursor for disabled controls
    ========================================================================== */
 
 button:not(:disabled),
@@ -151,20 +154,12 @@ input[type="radio"]:not(:disabled),
 select:not(:disabled),
 label:not([aria-disabled="true"]),
 summary,
-.cursor-pointer,
-.interactive-pill,
-.btn-tactile:not(:disabled) {
+.cursor-pointer {
   cursor: pointer;
 }
 
-input[type="range"]:not(:disabled) {
-  cursor: pointer;
-}
-
-input[type="range"]:not(:disabled)::-webkit-slider-thumb {
-  cursor: pointer;
-}
-
+input[type="range"]:not(:disabled),
+input[type="range"]:not(:disabled)::-webkit-slider-thumb,
 input[type="range"]:not(:disabled)::-moz-range-thumb {
   cursor: pointer;
 }
@@ -184,157 +179,97 @@ textarea:disabled,
   cursor: wait;
 }
 
-/* High-contrast precision card styling */
-.card-premium {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 
-    0 1px 0 0 rgba(255, 255, 255, 0.9) inset,
-    0 4px 20px -2px rgba(15, 23, 42, 0.04),
-    0 1px 3px 0 rgba(15, 23, 42, 0.02);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+/* ==========================================================================
+   Utilities — Tabular numerals & mobile safe-area insets
+   ========================================================================== */
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.card-premium:hover {
-  border-color: rgba(16, 185, 129, 0.35);
-  box-shadow: 
-    0 1px 0 0 rgba(255, 255, 255, 1) inset,
-    0 16px 32px -8px rgba(15, 23, 42, 0.08),
-    0 2px 6px -1px rgba(15, 23, 42, 0.04);
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
 }
 
-/* Bento Grid item with subtle gradient frame */
-.bento-frame {
-  position: relative;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.92));
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.03);
-  overflow: hidden;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
-.bento-frame:hover {
-  transform: translateY(-2px);
-  border-color: rgba(16, 185, 129, 0.4);
-  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.07);
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
 }
 
-/* Ambient glow orb for hero & card sections */
-.ambient-glow {
+.pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+
+.px-safe {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.py-safe {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ==========================================================================
+   Focal Motion — Submit Gate (locked -> unlocked, CSS only)
+   ========================================================================== */
+
+.gate-icon-lock,
+.gate-icon-check {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(48px);
-  pointer-events: none;
-  opacity: 0.65;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition-property: transform, opacity;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-gate);
 }
 
-/* Tactile micro-interaction classes */
-.btn-tactile {
-  transition: transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
-}
-.btn-tactile:active:not(:disabled) {
-  transform: scale(0.985);
+[data-gate-state="locked"] .gate-icon-lock {
+  opacity: 1;
+  transform: scale(1);
 }
 
-/* Modern Gradient Text */
-.gradient-heading {
-  background: linear-gradient(135deg, #0f172a 20%, #065f46 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+[data-gate-state="locked"] .gate-icon-check {
+  opacity: 0;
+  transform: scale(0.75);
 }
 
-.gradient-accent {
-  background: linear-gradient(135deg, #059669 0%, #0d9488 50%, #0284c7 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+[data-gate-state="unlocked"] .gate-icon-lock,
+[data-gate-state="submitting"] .gate-icon-lock,
+[data-gate-state="submitted"] .gate-icon-lock {
+  opacity: 0;
+  transform: scale(0.75);
 }
 
-/* Glassmorphism Surface Helpers */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+[data-gate-state="unlocked"] .gate-icon-check,
+[data-gate-state="submitted"] .gate-icon-check {
+  opacity: 1;
+  transform: scale(1);
 }
 
-.glass-card-hover {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-}
-.glass-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.08), 0 2px 4px -1px rgba(15, 23, 42, 0.03);
-  border-color: rgba(203, 213, 225, 0.9);
+[data-gate-state="submitting"] .gate-icon-check {
+  opacity: 0;
+  transform: scale(0.75);
 }
 
-/* Hairline border helper */
-.hairline-border {
-  border: 1px solid rgba(226, 232, 240, 0.85);
-}
-
-/* Delightful micro-interaction and motion classes */
-.interactive-card {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
-}
-.interactive-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.03);
-  border-color: rgba(16, 185, 129, 0.4);
-}
-.interactive-card:active {
-  transform: translateY(-1px);
-}
-
-.interactive-pill {
-  transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-.interactive-pill:hover {
-  transform: scale(1.04);
-}
-.interactive-pill:active {
-  transform: scale(0.97);
-}
-
-.interactive-row {
-  transition: transform 0.15s ease, background-color 0.15s ease;
-}
-.interactive-row:hover {
-  transform: translateX(3px);
-  background-color: rgba(236, 253, 245, 0.5);
-}
-
-.shimmer-btn {
-  position: relative;
-  overflow: hidden;
-}
-.shimmer-btn::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
-  transform: translateX(-100%);
-  transition: transform 0.6s ease;
-}
-.shimmer-btn:hover::after {
-  transform: translateX(100%);
-}
-
-@keyframes pulseGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+@keyframes gateUnlock {
+  from {
+    opacity: 0.85;
+    transform: scale(0.98);
   }
-  50% {
-    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
-.pulse-glow {
-  animation: pulseGlow 2.5s infinite;
+[data-gate-state="unlocked"] .gate-unlock-target {
+  animation: gateUnlock 240ms var(--ease-gate) both;
 }
 
 /* Respect users who prefer reduced motion: kill nonessential animation. */
@@ -345,6 +280,13 @@ textarea:disabled,
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .gate-icon-lock,
+  .gate-icon-check,
+  [data-gate-state="unlocked"] .gate-unlock-target {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
@@ -392,4 +334,3 @@ textarea:disabled,
     display: none !important;
   }
 }
-

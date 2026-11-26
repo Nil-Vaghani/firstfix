@@ -1,4 +1,4 @@
-import { resolveCallbackUrl } from "./safe-redirect";
+import { resolveCallbackUrl, resolvePostLoginRedirect } from "./safe-redirect";
 
 describe("resolveCallbackUrl", () => {
   it("passes through legitimate same-origin paths", () => {
@@ -27,5 +27,27 @@ describe("resolveCallbackUrl", () => {
 
   it("respects a custom fallback", () => {
     expect(resolveCallbackUrl("https://evil.example/", "/login")).toBe("/login");
+  });
+});
+
+describe("resolvePostLoginRedirect", () => {
+  it("routes INSTALLER to /install by default and ignores /ops callbackUrl", () => {
+    expect(resolvePostLoginRedirect("INSTALLER", null)).toBe("/install");
+    expect(resolvePostLoginRedirect("INSTALLER", "/ops")).toBe("/install");
+    expect(resolvePostLoginRedirect("INSTALLER", "/ops/jobs/123")).toBe("/install");
+    expect(resolvePostLoginRedirect("INSTALLER", "/install/job-1")).toBe("/install/job-1");
+  });
+
+  it("routes OPS and ORG_ADMIN to /ops by default and honors safe /ops or /install callbacks", () => {
+    expect(resolvePostLoginRedirect("OPS", null)).toBe("/ops");
+    expect(resolvePostLoginRedirect("ORG_ADMIN", null)).toBe("/ops");
+    expect(resolvePostLoginRedirect("OPS", "/ops/jobs/123")).toBe("/ops/jobs/123");
+    expect(resolvePostLoginRedirect("OPS", "/install")).toBe("/install");
+    expect(resolvePostLoginRedirect("OPS", "https://evil.example/")).toBe("/ops");
+  });
+
+  it("returns /login for missing or unknown roles", () => {
+    expect(resolvePostLoginRedirect(null, "/ops")).toBe("/login");
+    expect(resolvePostLoginRedirect("UNKNOWN", "/ops")).toBe("/login");
   });
 });

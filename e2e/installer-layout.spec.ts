@@ -33,7 +33,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
-const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const BASE_URL = process.env.E2E_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
 const EMAIL = process.env.E2E_INSTALLER_EMAIL ?? "";
 const PASSWORD = process.env.E2E_INSTALLER_PASSWORD ?? "";
 const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "";

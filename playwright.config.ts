@@ -13,7 +13,7 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    baseURL: process.env.E2E_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000",
     // Traces capture request headers: keep them for local runs, but disable
     // via E2E_TRACE=off whenever a bypass secret is in play so the secret can
     // never persist in a trace file.

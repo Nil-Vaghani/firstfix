@@ -1,17 +1,15 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { signIn } from "next-auth/react";
-import { resolveCallbackUrl } from "@/lib/safe-redirect";
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawCallbackUrl = searchParams.get("callbackUrl");
-  const callbackUrl = resolveCallbackUrl(rawCallbackUrl, "/ops");
   const error = searchParams.get("error");
   const registered = searchParams.get("registered");
   const reason = searchParams.get("reason");
@@ -24,7 +22,6 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState<string | null>(null);
   const [loadingDemoRole, setLoadingDemoRole] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
 
   // Prefetch authenticated destinations immediately on page load
   useEffect(() => {
@@ -52,14 +49,10 @@ export default function LoginPage() {
         setLoadingStatus(null);
       } else {
         setLoadingStatus("Opening dashboard…");
-        startTransition(() => {
-          router.refresh();
-          router.push(callbackUrl);
-        });
-        // Fast fallback in case client-side transition stalls
-        setTimeout(() => {
-          window.location.href = callbackUrl;
-        }, 500);
+        const postLoginUrl = rawCallbackUrl
+          ? `/api/auth/post-login?callbackUrl=${encodeURIComponent(rawCallbackUrl)}`
+          : "/api/auth/post-login";
+        window.location.assign(postLoginUrl);
       }
     } catch {
       setFormError("An error occurred. Please try again.");
@@ -104,15 +97,11 @@ export default function LoginPage() {
         setLoadingDemoRole(null);
         setLoadingStatus(null);
       } else {
-        const target = demoEmail.includes("installer") ? "/install" : callbackUrl;
         setLoadingStatus("Launching workspace…");
-        startTransition(() => {
-          router.refresh();
-          router.push(target);
-        });
-        setTimeout(() => {
-          window.location.href = target;
-        }, 500);
+        const postLoginUrl = rawCallbackUrl
+          ? `/api/auth/post-login?callbackUrl=${encodeURIComponent(rawCallbackUrl)}`
+          : "/api/auth/post-login";
+        window.location.assign(postLoginUrl);
       }
     } catch {
       setFormError("An error occurred during demo sign-in.");
@@ -124,10 +113,6 @@ export default function LoginPage() {
 
   return (
     <div className="relative mx-auto w-full max-w-md py-6 sm:py-12">
-      {/* Ambient background glow */}
-      <div className="ambient-glow -top-12 -left-12 h-64 w-64 bg-emerald-400/15" />
-      <div className="ambient-glow -bottom-12 -right-12 h-64 w-64 bg-teal-400/15" />
-
       <div className="relative text-center mb-8">
         <div className="mx-auto mb-3 flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-xl shadow-emerald-500/25 ring-4 ring-emerald-50 transition-transform duration-300 hover:scale-105">
           <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
@@ -135,7 +120,7 @@ export default function LoginPage() {
           </svg>
         </div>
         <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-          Sign in to <span className="gradient-accent">FirstFix</span>
+          Sign in to <span className="text-brand-navy">FirstFix</span>
         </h1>
         <p className="mt-1.5 text-xs text-slate-500 max-w-xs mx-auto font-medium">
           Global Quality Verification SaaS for Clean-Energy Heating Rollouts
@@ -193,7 +178,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all shadow-2xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
               placeholder="you@company.com"
             />
           </div>
@@ -215,7 +200,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all shadow-2xs"
+              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
               placeholder="••••••••"
             />
           </div>
@@ -235,7 +220,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.985] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.985] transition-[background-color,box-shadow,transform] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
           >
             {isLoading && !loadingDemoRole ? (
               <span className="inline-flex items-center gap-2">
@@ -265,7 +250,7 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("ops@demo.firstfix.app", "ops")}
-              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-all duration-200 hover:border-emerald-300 hover:bg-slate-100/90 hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-emerald-300 hover:bg-slate-100/90 hover:-translate-y-0.5 hover:shadow-md hover:shadow-slate-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-900 text-xs font-bold text-white shadow-2xs group-hover:scale-105 transition-transform">
@@ -294,7 +279,7 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("installer@demo.firstfix.app", "installer")}
-              className="group w-full flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 text-left transition-all duration-200 hover:border-emerald-300 hover:bg-emerald-50/80 hover:-translate-y-0.5 hover:shadow-md hover:shadow-emerald-500/10 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-emerald-300 hover:bg-emerald-50/80 hover:-translate-y-0.5 hover:shadow-md hover:shadow-emerald-500/10 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-xs font-bold text-white shadow-2xs group-hover:scale-105 transition-transform">
@@ -323,7 +308,7 @@ export default function LoginPage() {
               type="button"
               disabled={isLoading}
               onClick={() => handleQuickLogin("admin@demo.firstfix.app", "admin")}
-              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-all duration-200 hover:border-teal-300 hover:bg-teal-50/40 hover:-translate-y-0.5 hover:shadow-md hover:shadow-teal-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="group w-full flex items-center justify-between rounded-xl border border-slate-200/90 bg-slate-50/70 p-3 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 hover:border-teal-300 hover:bg-teal-50/40 hover:-translate-y-0.5 hover:shadow-md hover:shadow-teal-900/5 active:scale-[0.99] active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               <div className="flex items-center gap-2.5">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-800 text-xs font-bold text-white shadow-2xs group-hover:scale-105 transition-transform">
