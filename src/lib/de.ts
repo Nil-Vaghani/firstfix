@@ -150,7 +150,7 @@ export function submitErrorDe(): string {
 export const dePhoto = {
   storageDisabledTitle: "Photo upload is currently unavailable",
   storageDisabledBody:
-    "Photo upload is currently unavailable. This check stays open until it is available.",
+    "This check stays open until photo uploads are enabled.",
   confirmedAlt: "Uploaded photo",
   confirmedNoPreview: "Photo confirmed (preview currently unavailable).",
   uploading: "Uploading photo …",
