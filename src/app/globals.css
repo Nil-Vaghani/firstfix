@@ -139,6 +139,7 @@ html {
 
 h1, h2, h3, h4, .font-heading {
   font-family: var(--font-heading);
+  word-spacing: 0.14em;
   text-wrap: balance;
 }
 
