@@ -42,8 +42,17 @@ describe("resolvePostLoginRedirect", () => {
     expect(resolvePostLoginRedirect("OPS", null)).toBe("/ops");
     expect(resolvePostLoginRedirect("ORG_ADMIN", null)).toBe("/ops");
     expect(resolvePostLoginRedirect("OPS", "/ops/jobs/123")).toBe("/ops/jobs/123");
+    expect(resolvePostLoginRedirect("ORG_ADMIN", "/ops/jobs/123")).toBe("/ops/jobs/123");
     expect(resolvePostLoginRedirect("OPS", "/install")).toBe("/install");
-    expect(resolvePostLoginRedirect("OPS", "https://evil.example/")).toBe("/ops");
+  });
+
+  it("rejects hostile callbackUrl values for every role", () => {
+    const hostile = ["//evil.com", "https://evil.com", "/\\evil.com", "javascript:alert(1)"];
+    for (const url of hostile) {
+      expect(resolvePostLoginRedirect("INSTALLER", url)).toBe("/install");
+      expect(resolvePostLoginRedirect("OPS", url)).toBe("/ops");
+      expect(resolvePostLoginRedirect("ORG_ADMIN", url)).toBe("/ops");
+    }
   });
 
   it("returns /login for missing or unknown roles", () => {
