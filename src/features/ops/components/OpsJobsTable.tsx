@@ -210,14 +210,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                 const passingChecks = j.checks.filter((c) => checkPasses(c as unknown as CheckLike)).length;
                 const totalRequired = j.checks.filter((c) => c.required).length;
 
-                const visibleJobs = useMemo(() => {
-    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
-      return filteredJobs;
-    }
-    return filteredJobs.slice(0, 15);
-  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
-
-  return (
+                return (
                   <Fragment key={j.id}>
                     <tr className="group transition-colors hover:bg-slate-50/80">
                       <td className="whitespace-nowrap px-4 py-3">
@@ -308,14 +301,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
                               {j.checks.map((c) => {
                                 const passes = checkPasses(c as unknown as CheckLike);
-                                const visibleJobs = useMemo(() => {
-    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
-      return filteredJobs;
-    }
-    return filteredJobs.slice(0, 15);
-  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
-
-  return (
+                                return (
                                   <div
                                     key={c.id}
                                     className={`rounded-lg border p-2.5 bg-white shadow-2xs ${
