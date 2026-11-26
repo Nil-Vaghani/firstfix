@@ -66,12 +66,15 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
     ?.findFirst?.({
       where: { organizationId: orgId, entity: "Job", entityId: job.id, action: "VERIFY_JOB" },
       orderBy: { createdAt: "desc" },
-      include: { user: { select: { name: true, email: true } } },
+      include: { user: { select: { name: true, email: true, role: true } } },
     })
     .catch(() => null);
 
-  const verifierName = verifyLog?.user?.name ?? verifyLog?.user?.email ?? "Operations";
+  const verifierName = verifyLog?.user
+    ? `${verifyLog.user.name ?? verifyLog.user.email} (${verifyLog.user.role})`
+    : "Operations";
   const verifiedAt = verifyLog?.createdAt ?? job.closedAt ?? job.updatedAt;
+  const generatedAt = fmtDateTime(new Date());
   const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
   const storageAvailable = isR2Configured();
   const certificateStatement = buildCertificateStatement({
@@ -93,7 +96,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
             <div className="mt-0.5 text-sm font-semibold text-black">{job.organization?.name ?? "FirstFix"}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
-            <div>Date: {fmtDate(job.scheduledDate)}</div>
+            <div>Job date: {fmtDate(job.scheduledDate)}</div>
             <div>Status: {job.status}</div>
             {canPrint && <div>Verified: {fmtDateTime(verifiedAt)} ({verifierName})</div>}
           </div>
@@ -269,7 +272,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       {/* Official Sign-Off Certificate Block (Print Only) */}
       <div className="print-only break-inside-avoid mt-10 border-t-2 border-slate-800 pt-6">
         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
-          Final Acceptance &amp; Quality Protocol (Commissioning Certificate)
+          Statement of verification
         </h3>
         {certificateStatement ? (
           <p className="mt-1 text-xs text-slate-700">{certificateStatement}</p>
@@ -287,6 +290,10 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
             <div className="font-bold text-slate-900">Client / Facility Signatory</div>
             <div className="text-slate-500">Customer Acceptance Signature &amp; Date</div>
           </div>
+        </div>
+        <div className="mt-6 flex items-center justify-between border-t border-slate-300 pt-2 text-xs text-slate-600">
+          <span>Job reference: {job.jobNumber}</span>
+          <span>Generated: {generatedAt}</span>
         </div>
       </div>
     </div>

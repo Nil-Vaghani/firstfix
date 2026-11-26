@@ -116,7 +116,7 @@ async function main() {
     },
   });
 
-  await prisma.user.create({
+  const opsUser = await prisma.user.create({
     data: {
       email: "ops@demo.firstfix.app",
       passwordHash,
@@ -270,6 +270,19 @@ async function main() {
           data: { photoId: photoAsset.id },
         });
       }
+    }
+
+    if (j.status === JobStatus.VERIFIED || j.status === JobStatus.CLOSED) {
+      await prisma.auditLog.create({
+        data: {
+          organizationId: org.id,
+          userId: opsUser.id,
+          action: "VERIFY_JOB",
+          entity: "Job",
+          entityId: j.id,
+          createdAt: j.closedAt ?? j.submittedAt ?? new Date(),
+        },
+      });
     }
   }
 
