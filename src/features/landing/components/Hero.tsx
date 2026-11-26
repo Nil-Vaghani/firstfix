@@ -66,7 +66,7 @@ export function Hero() {
         <div className="flex flex-col gap-3 border-b border-border-hairline bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div>
             <h2 className="text-xl font-heading font-semibold text-ink">
-              Heat Pump Commissioning · Berlin
+              Heat Pump Commissioning · Austin, TX
             </h2>
             <p className="mt-0.5 font-mono text-[13px] text-body">
               Job FF-2026-0842 · {passedCount}/3 checks verified
