@@ -343,14 +343,18 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
           const hint = hintFor(c);
           const isFailureOrOutOfRange =
             Boolean(hint?.startsWith("Out of range")) || hint === "Photo upload failed";
+          const pillLabel = hint?.startsWith("Out of range")
+            ? "Out of range"
+            : hint === "Not completed yet"
+              ? "Open"
+              : hint;
           const statusNode = pass ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-bg px-2.5 py-0.5 text-sm font-semibold text-pass-green ring-1 ring-inset ring-success-border" aria-label="Done">
               <CheckCircle2 className="h-4 w-4 text-pass-green" aria-hidden="true" /> Pass
             </span>
           ) : (
-            // min-w-0 (not shrink-0): see blocker hint above — long hints wrap.
             <span
-              className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset text-right ${
+              className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-medium ring-1 ring-inset ${
                 isFailureOrOutOfRange
                   ? "bg-danger-bg text-rework-rose ring-danger-border"
                   : "bg-warning-bg text-review-amber ring-warning-border"
@@ -360,7 +364,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                 className={`h-3.5 w-3.5 shrink-0 ${isFailureOrOutOfRange ? "text-rework-rose" : "text-review-amber"}`}
                 aria-hidden="true"
               />
-              <span>{hint}</span>
+              <span>{pillLabel}</span>
             </span>
           );
           return (

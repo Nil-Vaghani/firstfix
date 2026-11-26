@@ -121,7 +121,7 @@ export const deInstaller = {
   profileIncomplete:
     "User profile incomplete. Please contact your administrator.",
   checksDone: "Checks completed",
-  openBlockersTitle: "Open",
+  openBlockersTitle: "To do",
   allClearTitle: "All required checks completed",
   allClearBody: "The job is ready to submit.",
   submitHint:
