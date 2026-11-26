@@ -38,7 +38,7 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
   const totalReworkCost = data.reduce((acc, d) => acc + d.cost, 0);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border-hairline bg-surface p-5">
+    <div className="relative h-full overflow-hidden rounded-xl border border-border-hairline bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-3 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-body">Target:</span>
@@ -54,25 +54,25 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
         </div>
       </div>
 
-      <ul className="space-y-3.5">
+      <ul className="space-y-3">
         {data.map((d) => {
           const weak = d.firstTimeFixRate < WEAK_FTF_THRESHOLD && d.finished > 0;
           const pct = (d.cost / max) * 100;
           return (
             <li key={d.name}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={d.name}>
-                  {d.name}
-                </span>
-                <div className="flex shrink-0 items-center gap-2 text-xs">
-                  {weak && (
-                    <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-bg px-2 py-0.5 font-semibold text-rework-rose">
-                      Below 60% FTF
+              <div className="space-y-1">
+                <div className="text-sm font-semibold text-ink">{d.name}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    {weak && (
+                      <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-bg px-2 py-0.5 font-semibold text-rework-rose">
+                        Below 60% FTF
+                      </span>
+                    )}
+                    <span className={`font-semibold tabular-nums ${d.cost === 0 ? "text-body" : "text-ink"}`}>
+                      {d.cost > 0 ? fmtUsd(d.cost) : "$0 rework"}
                     </span>
-                  )}
-                  <span className={`font-semibold tabular-nums ${d.cost === 0 ? "text-body" : "text-ink"}`}>
-                    {d.cost > 0 ? fmtUsd(d.cost) : "$0 rework"}
-                  </span>
+                  </div>
                   <span className="rounded bg-surface-subtle px-2 py-0.5 font-mono font-medium tabular-nums text-body border border-border-hairline">
                     {d.finished ? `${fmtPct(d.firstTimeFixRate)} FTF` : "No completed jobs"}
                   </span>

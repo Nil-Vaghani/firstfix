@@ -108,18 +108,18 @@ export default async function OpsDashboard(props: {
       <section aria-label="Key metrics">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border-hairline bg-surface p-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-body">First-time-fix rate</span>
+            <div className="text-xs font-semibold uppercase tracking-wider text-body">First-time-fix rate</div>
+            <div className="mt-2 flex items-baseline justify-between gap-2">
+              <div
+                className={`text-3xl font-bold tracking-tight tabular-nums ${
+                  ftfOnTarget ? "text-pass-green" : ftfWeak ? "text-rework-rose" : "text-ink"
+                }`}
+              >
+                {fmtPct(m.firstTimeFixRate)}
+              </div>
               <span className="shrink-0 whitespace-nowrap rounded-md border border-border-hairline bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink">
                 Target: ≥ 90%
               </span>
-            </div>
-            <div
-              className={`mt-2 text-3xl font-bold tracking-tight tabular-nums ${
-                ftfOnTarget ? "text-pass-green" : ftfWeak ? "text-rework-rose" : "text-ink"
-              }`}
-            >
-              {fmtPct(m.firstTimeFixRate)}
             </div>
             <div className="mt-1 text-xs text-body tabular-nums">
               {m.firstTimeFix} of {m.finishedJobs} finished jobs · Active portfolio
@@ -146,23 +146,27 @@ export default async function OpsDashboard(props: {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_2fr] xl:items-start">
-        <section aria-label="Rework cost by subcontractor" className="min-w-0">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-body">
-            Callback cost by subcontractor
-          </h2>
-          <ReworkChart
-            rows={cards.map((c) => ({
-              name: subById.get(c.subcontractorId)?.name ?? "—",
-              reworkVisits: c.reworkVisits,
-              firstTimeFixRate: c.firstTimeFixRate,
-              finished: c.finished,
-            }))}
-          />
+      <div className="grid gap-6 xl:grid-cols-[1fr_2fr] xl:items-stretch">
+        <section aria-label="Rework cost by subcontractor" className="min-w-0 flex flex-col">
+          <div className="mb-3 flex min-h-10 items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-body">
+              Callback cost by subcontractor
+            </h2>
+          </div>
+          <div className="flex-1">
+            <ReworkChart
+              rows={cards.map((c) => ({
+                name: subById.get(c.subcontractorId)?.name ?? "—",
+                reworkVisits: c.reworkVisits,
+                firstTimeFixRate: c.firstTimeFixRate,
+                finished: c.finished,
+              }))}
+            />
+          </div>
         </section>
 
-        <section aria-label="Subcontractor scorecards" className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <section aria-label="Subcontractor scorecards" className="min-w-0 flex flex-col">
+          <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-body">
               Subcontractor scorecards
             </h2>
@@ -174,21 +178,23 @@ export default async function OpsDashboard(props: {
               description="Subcontractor rankings will appear here once jobs exist for your organization."
             />
           ) : (
-            <ScorecardTable
-              rows={ranked.map((c) => {
-                const sub = subById.get(c.subcontractorId);
-                return {
-                  subcontractorId: c.subcontractorId,
-                  name: sub?.name ?? "—",
-                  region: sub?.region ?? "—",
-                  totalJobs: c.totalJobs,
-                  finished: c.finished,
-                  firstTimeFixRate: c.firstTimeFixRate,
-                  reworkVisits: c.reworkVisits,
-                  reworkCostUsd: computeReworkCostUsd(c.reworkVisits, REWORK_COST_USD),
-                };
-              })}
-            />
+            <div className="flex-1">
+              <ScorecardTable
+                rows={ranked.map((c) => {
+                  const sub = subById.get(c.subcontractorId);
+                  return {
+                    subcontractorId: c.subcontractorId,
+                    name: sub?.name ?? "—",
+                    region: sub?.region ?? "—",
+                    totalJobs: c.totalJobs,
+                    finished: c.finished,
+                    firstTimeFixRate: c.firstTimeFixRate,
+                    reworkVisits: c.reworkVisits,
+                    reworkCostUsd: computeReworkCostUsd(c.reworkVisits, REWORK_COST_USD),
+                  };
+                })}
+              />
+            </div>
           )}
         </section>
       </div>
