@@ -8,6 +8,7 @@ import {
   computeReworkCostUsd,
   REWORK_COST_USD,
   fmtUsd,
+  buildCertificateStatement,
   formatHeatingType,
   formatReworkReason,
   formatVisitReason,
@@ -483,6 +484,83 @@ describe("Domain Logic - Metrics", () => {
       expect(fmtUsd(560)).toBe("$560");
       expect(fmtUsd(Number.NaN)).toBe("$0");
       expect(fmtUsd(Number.POSITIVE_INFINITY)).toBe("$0");
+    });
+  });
+
+  describe("buildCertificateStatement", () => {
+    const passingCheck: CheckLike = {
+      id: "c1",
+      label: "System pressure",
+      labelDe: "Anlagendruck",
+      type: CheckType.READING,
+      required: true,
+      unit: "bar",
+      expectedMin: 1,
+      expectedMax: 2,
+      valueText: "1.5",
+      photoData: null,
+      photoId: null,
+      photoStatus: null,
+      photoViewUrl: null,
+      done: true,
+      order: 0,
+    };
+
+    const failingCheck: CheckLike = {
+      ...passingCheck,
+      id: "c2",
+      valueText: "3.5",
+    };
+
+    it("never renders unless every required check passed and job is VERIFIED/CLOSED", () => {
+      expect(
+        buildCertificateStatement({
+          checks: [passingCheck, failingCheck],
+          status: JobStatus.VERIFIED,
+          recordedDate: new Date("2026-05-12T10:00:00Z"),
+          installerName: "M. Huber",
+          verifierName: "Kara Fischer",
+          verifiedAt: new Date("2026-05-12T14:30:00Z"),
+        })
+      ).toBeNull();
+
+      expect(
+        buildCertificateStatement({
+          checks: [passingCheck],
+          status: JobStatus.SUBMITTED,
+          recordedDate: new Date("2026-05-12T10:00:00Z"),
+          installerName: "M. Huber",
+          verifierName: "Kara Fischer",
+          verifiedAt: new Date("2026-05-12T14:30:00Z"),
+        })
+      ).toBeNull();
+
+      expect(
+        buildCertificateStatement({
+          checks: [],
+          status: JobStatus.VERIFIED,
+          recordedDate: new Date("2026-05-12T10:00:00Z"),
+          installerName: "M. Huber",
+          verifierName: "Kara Fischer",
+          verifiedAt: new Date("2026-05-12T14:30:00Z"),
+        })
+      ).toBeNull();
+    });
+
+    it("renders factual check-based statement when all required checks pass and status is VERIFIED", () => {
+      const statement = buildCertificateStatement({
+        checks: [passingCheck],
+        status: JobStatus.VERIFIED,
+        recordedDate: new Date("2026-05-12T10:00:00Z"),
+        installerName: "M. Huber",
+        verifierName: "Kara Fischer",
+        verifiedAt: new Date("2026-05-12T14:30:00Z"),
+      });
+      expect(statement).toContain("The checks listed above were recorded as passed for this job on");
+      expect(statement).toContain("by M. Huber. Verified by Kara Fischer on");
+      expect(statement).not.toContain("tightness testing");
+      expect(statement).not.toContain("hydraulic calibration");
+      expect(statement).not.toContain("industry standards");
     });
   });
 });

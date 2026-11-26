@@ -279,6 +279,36 @@ const DATE_FMT = new Intl.DateTimeFormat("en-GB", {
 });
 export const fmtDate = (d: Date | string): string => DATE_FMT.format(typeof d === "string" ? new Date(d) : d);
 
+const DATETIME_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+export const fmtDateTime = (d: Date | string): string =>
+  DATETIME_FMT.format(typeof d === "string" ? new Date(d) : d);
+
+export function buildCertificateStatement(params: {
+  checks: CheckLike[];
+  status: string;
+  recordedDate: Date | string;
+  installerName: string;
+  verifierName: string;
+  verifiedAt: Date | string;
+}): string | null {
+  if (params.status !== JobStatus.VERIFIED && params.status !== JobStatus.CLOSED) {
+    return null;
+  }
+  if (!gateState(params.checks).canSubmit) {
+    return null;
+  }
+  const recorded = fmtDate(params.recordedDate);
+  const verified = fmtDateTime(params.verifiedAt);
+  return `The checks listed above were recorded as passed for this job on ${recorded} by ${params.installerName}. Verified by ${params.verifierName} on ${verified}.`;
+}
+
 export function formatHeatingType(heatingType: string | null | undefined): string {
   if (!heatingType) return "Not specified";
   const map: Record<string, string> = {

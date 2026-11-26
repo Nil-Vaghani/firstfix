@@ -4,9 +4,11 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import {
   TYPE_LABEL,
+  buildCertificateStatement,
   checkPasses,
   checkProblem,
   fmtDate,
+  fmtDateTime,
   formatCheckLabel,
   formatReworkReason,
   formatVisitReason,
@@ -57,8 +59,25 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
     photoStatus: c.photo?.status ?? null,
   })) as unknown as CheckLike[];
 
-  const allChecksPassed = checks.length > 0 && checks.every((c) => checkPasses(c));
+  const verifyLog = await prisma.auditLog
+    ?.findFirst?.({
+      where: { organizationId: orgId, entity: "Job", entityId: job.id, action: "VERIFY_JOB" },
+      orderBy: { createdAt: "desc" },
+      include: { user: { select: { name: true, email: true } } },
+    })
+    .catch(() => null);
+
+  const verifierName = verifyLog?.user?.name ?? verifyLog?.user?.email ?? "Operations";
+  const verifiedAt = verifyLog?.createdAt ?? job.closedAt ?? job.updatedAt;
   const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
+  const certificateStatement = buildCertificateStatement({
+    checks,
+    status: job.status,
+    recordedDate: job.submittedAt ?? job.scheduledDate,
+    installerName: job.installerName,
+    verifierName,
+    verifiedAt,
+  });
 
   return (
     <div className="space-y-6">
@@ -66,12 +85,13 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       <div className="print-only border-b-2 border-slate-800 pb-4">
         <div className="flex items-baseline justify-between">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-700">FirstFix · Commissioning &amp; Quality Protocol</div>
+            <div className="text-xs font-bold tracking-wide text-slate-700">FirstFix · Commissioning &amp; Quality Protocol</div>
             <div className="mt-0.5 text-sm font-semibold text-black">{job.organization?.name ?? "FirstFix"}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
             <div>Date: {fmtDate(job.scheduledDate)}</div>
             <div>Status: {job.status}</div>
+            {canPrint && <div>Verified: {fmtDateTime(verifiedAt)} ({verifierName})</div>}
           </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
@@ -239,10 +259,8 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
         <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800">
           Final Acceptance &amp; Quality Protocol (Commissioning Certificate)
         </h3>
-        {allChecksPassed && canPrint ? (
-          <p className="mt-1 text-xs text-slate-700">
-            All required quality checks, tightness testing, and hydraulic calibration have been executed and verified in accordance with manufacturer technical specifications and industry standards.
-          </p>
+        {certificateStatement ? (
+          <p className="mt-1 text-xs text-slate-700">{certificateStatement}</p>
         ) : (
           <p className="mt-1 text-xs text-slate-700">
             Protocol record — verification pending completion of all required checks.
