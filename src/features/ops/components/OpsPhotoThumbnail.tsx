@@ -39,21 +39,21 @@ export function OpsPhotoThumbnail({
 
   if (!canFetch || failed || !viewUrl) {
     return (
-      <div className="no-print mt-2 inline-flex h-14 items-center gap-2 rounded-lg border border-border-hairline bg-surface-subtle px-3 text-xs text-body">
-        <ImageOff className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+      <div className="no-print inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-subtle px-2.5 text-xs text-body">
+        <ImageOff className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />
         <span>Preview unavailable</span>
       </div>
     );
   }
 
   return (
-    <div className="no-print mt-2">
+    <div className="no-print shrink-0">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={viewUrl}
         alt={alt}
         onError={() => setFailed(true)}
-        className="h-16 w-24 rounded-lg border border-border-hairline object-cover"
+        className="h-10 w-14 rounded-lg border border-border-hairline object-cover"
       />
     </div>
   );

@@ -200,7 +200,13 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                           </>
                         )}
                         {c.type === "PHOTO" && (
-                          <div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                            <OpsPhotoThumbnail
+                              photoId={c.photoId}
+                              photoStatus={c.photoStatus}
+                              storageAvailable={storageAvailable}
+                              alt={formatCheckLabel(c)}
+                            />
                             <span
                               className={
                                 pass
@@ -212,12 +218,6 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                             >
                               {photoEvidence(c)}
                             </span>
-                            <OpsPhotoThumbnail
-                              photoId={c.photoId}
-                              photoStatus={c.photoStatus}
-                              storageAvailable={storageAvailable}
-                              alt={formatCheckLabel(c)}
-                            />
                           </div>
                         )}
                         {c.type === "BOOLEAN" && <span className="font-medium">{c.valueText === "true" ? "Confirmed on-site" : "Not confirmed"}</span>}
