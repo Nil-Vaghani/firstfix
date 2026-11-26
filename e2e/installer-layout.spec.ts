@@ -38,7 +38,7 @@ const EMAIL = process.env.E2E_INSTALLER_EMAIL ?? "";
 const PASSWORD = process.env.E2E_INSTALLER_PASSWORD ?? "";
 const BYPASS_SECRET = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? "";
 const PREVIEW_ORIGIN = new URL(BASE_URL).origin;
-const JOB_NUMBER = process.env.E2E_JOB_NUMBER ?? "PNZ-BE-1013";
+const JOB_NUMBER = process.env.E2E_JOB_NUMBER ?? "FF-SE-1013";
 const STATE_PATH = path.join(
   process.env.E2E_STATE_DIR ?? os.tmpdir(),
   "firstfix-e2e-state.json"
