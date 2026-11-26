@@ -221,21 +221,38 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                 </h2>
               </div>
               <ul ref={blockersRef} className="mt-2.5 space-y-1.5">
-                {gate.blocking.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      onClick={() => scrollToCheck(c.id)}
-                      className="flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-left text-sm transition-[border-color,background-color,transform] hover:border-amber-400 hover:bg-amber-50/30 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-                    >
-                      <span className="font-medium text-ink">{formatCheckLabel(c)}</span>
-                      {/* min-w-0 (not shrink-0): long honest hints such as the
-                          R2-disabled message must wrap instead of forcing
-                          horizontal overflow on narrow viewports. */}
-                      <span className="min-w-0 text-right text-sm font-medium text-review-amber">{hintFor(c)}</span>
-                    </button>
-                  </li>
-                ))}
+                {gate.blocking.map((c) => {
+                  const hint = hintFor(c);
+                  const isOutOfRange =
+                    Boolean(hint?.startsWith("Out of range")) || hint === "Photo upload failed";
+                  const todoLabel = hint?.startsWith("Out of range")
+                    ? "Out of range"
+                    : hint === "Not completed yet" || hint === dePhoto.storageDisabledTitle
+                      ? "Open"
+                      : hint;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToCheck(c.id)}
+                        className={`flex w-full min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-[border-color,background-color,transform] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer ${
+                          isOutOfRange
+                            ? "border-danger-border bg-danger-bg hover:border-rose-400"
+                            : "border-amber-200 bg-white hover:border-amber-400 hover:bg-amber-50/30"
+                        }`}
+                      >
+                        <span className="font-medium text-ink">{formatCheckLabel(c)}</span>
+                        <span
+                          className={`shrink-0 whitespace-nowrap text-right text-sm font-medium ${
+                            isOutOfRange ? "text-rework-rose" : "text-review-amber"
+                          }`}
+                        >
+                          {todoLabel}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : (
@@ -345,7 +362,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
             Boolean(hint?.startsWith("Out of range")) || hint === "Photo upload failed";
           const pillLabel = hint?.startsWith("Out of range")
             ? "Out of range"
-            : hint === "Not completed yet"
+            : hint === "Not completed yet" || hint === dePhoto.storageDisabledTitle
               ? "Open"
               : hint;
           const statusNode = pass ? (

@@ -129,11 +129,9 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
             <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
               {jobTypeLabelDe(job.type)} · {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)}
             </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-body">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-body">
               <span className="font-mono font-medium">{job.jobNumber}</span>
-              <span aria-hidden="true">·</span>
               <span>{job.building.units} units</span>
-              <span aria-hidden="true">·</span>
               <span>{formatHeatingType(job.building.heatingType)}</span>
             </div>
           </div>

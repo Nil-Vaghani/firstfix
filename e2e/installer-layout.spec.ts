@@ -398,7 +398,7 @@ test.describe("installer layout (real browser geometry)", () => {
 
         // 4. German R2-disabled warning visible; photo gate still incomplete.
         await expect(
-          page.getByText("Photo storage currently unavailable").first(),
+          page.getByText("Photo upload is currently unavailable").first(),
           "R2-disabled warning visible"
         ).toBeVisible();
         const now = await page.locator('[role="progressbar"]').getAttribute("aria-valuenow");

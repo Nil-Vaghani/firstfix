@@ -148,9 +148,9 @@ export function submitErrorDe(): string {
 
 /** Photo input copy. */
 export const dePhoto = {
-  storageDisabledTitle: "Photo storage currently unavailable",
+  storageDisabledTitle: "Photo upload is currently unavailable",
   storageDisabledBody:
-    "In this preview environment, photo storage is disabled. Camera and file upload are therefore hidden. This photo check remains open until photo storage is configured — the job cannot be submitted yet.",
+    "Photo upload is currently unavailable. This check stays open until it is available.",
   confirmedAlt: "Uploaded photo",
   confirmedNoPreview: "Photo confirmed (preview currently unavailable).",
   uploading: "Uploading photo …",
