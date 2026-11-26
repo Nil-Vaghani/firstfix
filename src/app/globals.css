@@ -9,7 +9,7 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-500.woff2") format("woff2");
   font-weight: 500;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
 }
 
@@ -17,7 +17,7 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-600.woff2") format("woff2");
   font-weight: 600;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
 }
 
@@ -25,15 +25,24 @@
   font-family: "Clash Display";
   src: url("/fonts/clash-display-700.woff2") format("woff2");
   font-weight: 700;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
+}
+
+@font-face {
+  font-family: "Clash Display Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("DejaVu Sans");
+  ascent-override: 89%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 112%;
 }
 
 @font-face {
   font-family: "Satoshi";
   src: url("/fonts/satoshi-400.woff2") format("woff2");
   font-weight: 400;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
 }
 
@@ -41,7 +50,7 @@
   font-family: "Satoshi";
   src: url("/fonts/satoshi-500.woff2") format("woff2");
   font-weight: 500;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
 }
 
@@ -49,8 +58,17 @@
   font-family: "Satoshi";
   src: url("/fonts/satoshi-700.woff2") format("woff2");
   font-weight: 700;
-  font-display: optional;
+  font-display: swap;
   font-style: normal;
+}
+
+@font-face {
+  font-family: "Satoshi Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("DejaVu Sans");
+  ascent-override: 101%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  size-adjust: 103%;
 }
 
 /**
@@ -60,8 +78,8 @@
  * - Elevation: hairline borders by default; one soft shadow token for modals/popovers
  */
 @theme {
-  --font-sans: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-heading: "Clash Display", "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Satoshi", "Satoshi Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Clash Display", "Clash Display Fallback", "Satoshi", "Satoshi Fallback", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Focal motion easing (submit gate locked -> unlocked, <=300ms) */
   --ease-gate: cubic-bezier(0.23, 1, 0.32, 1);
