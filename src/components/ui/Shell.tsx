@@ -23,7 +23,11 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
   const copy = shellCopyForPath(pathname);
   const active = shellActiveForPath(pathname);
   const showLogout = Boolean(pathname?.startsWith("/ops") || pathname?.startsWith("/install"));
-  const showOpsLink = userRole === null || OPS_ROLES.has(userRole);
+  const isLoggedOutAuthPage =
+    userRole === null &&
+    (pathname === "/login" || pathname === "/register" || pathname === "/reset-password");
+  const showOpsLink = !isLoggedOutAuthPage && (userRole === null || OPS_ROLES.has(userRole));
+  const showInstallLink = !isLoggedOutAuthPage;
 
   useEffect(() => {
     const el = headerRef.current;
@@ -63,9 +67,11 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
               {copy.opsLink}
             </Link>
           )}
-          <Link href="/install" aria-current={active === "install" ? "page" : undefined} className={linkCls(active === "install")}>
-            {copy.installLink}
-          </Link>
+          {showInstallLink && (
+            <Link href="/install" aria-current={active === "install" ? "page" : undefined} className={linkCls(active === "install")}>
+              {copy.installLink}
+            </Link>
+          )}
           {showLogout && (
             <LogoutButton label={copy.logout} buttonClassName={linkCls(false)} />
           )}
