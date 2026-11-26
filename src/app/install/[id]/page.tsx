@@ -75,7 +75,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
         <div className="flex items-baseline justify-between">
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-700">FirstFix · Commissioning &amp; Quality Protocol</div>
-            <div className="mt-0.5 text-sm font-semibold text-black">{job.organization.name}</div>
+            <div className="mt-0.5 text-sm font-semibold text-black">{job.organization?.name ?? "FirstFix"}</div>
           </div>
           <div className="text-right text-xs text-slate-700">
             <div>Date: {fmtDate(job.scheduledDate)}</div>
