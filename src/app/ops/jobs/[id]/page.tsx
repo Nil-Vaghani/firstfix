@@ -17,8 +17,10 @@ import {
 } from "@/lib/domain";
 import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { OpsJobActions } from "@/features/ops/components/OpsJobActions";
+import { OpsPhotoThumbnail } from "@/features/ops/components/OpsPhotoThumbnail";
 import { PrintButton } from "@/components/ui/PrintButton";
 import { Card } from "@/components/ui/Card";
+import { isR2Configured } from "@/lib/storage";
 import { getServerOrgId, requireServerOpsOrAdmin } from "@/lib/server-auth";
 
 // Revalidate every 30 seconds (job detail for ops)
@@ -71,6 +73,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
   const verifierName = verifyLog?.user?.name ?? verifyLog?.user?.email ?? "Operations";
   const verifiedAt = verifyLog?.createdAt ?? job.closedAt ?? job.updatedAt;
   const canPrint = job.status === "VERIFIED" || job.status === "CLOSED";
+  const storageAvailable = isR2Configured();
   const certificateStatement = buildCertificateStatement({
     checks,
     status: job.status,
@@ -194,17 +197,25 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
                           </>
                         )}
                         {c.type === "PHOTO" && (
-                          <span
-                            className={
-                              pass
-                                ? "text-pass-green font-medium"
-                                : c.photoStatus === "FAILED"
-                                  ? "text-rework-rose font-medium"
-                                  : "text-review-amber font-medium"
-                            }
-                          >
-                            {photoEvidence(c)}
-                          </span>
+                          <div>
+                            <span
+                              className={
+                                pass
+                                  ? "text-pass-green font-medium"
+                                  : c.photoStatus === "FAILED"
+                                    ? "text-rework-rose font-medium"
+                                    : "text-review-amber font-medium"
+                              }
+                            >
+                              {photoEvidence(c)}
+                            </span>
+                            <OpsPhotoThumbnail
+                              photoId={c.photoId}
+                              photoStatus={c.photoStatus}
+                              storageAvailable={storageAvailable}
+                              alt={formatCheckLabel(c)}
+                            />
+                          </div>
                         )}
                         {c.type === "BOOLEAN" && <span className="font-medium">{c.valueText === "true" ? "Confirmed on-site" : "Not confirmed"}</span>}
                       </div>
