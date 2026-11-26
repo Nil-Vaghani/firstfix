@@ -52,7 +52,7 @@ export function Hero() {
         </span>
       </div>
       <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="font-mono font-semibold tabular-nums text-ink">{value}</span>
+        <span className="font-semibold tabular-nums text-ink">{value}</span>
         <span className="text-[13px] text-body tabular-nums">{target}</span>
       </div>
       {extra}
@@ -68,7 +68,7 @@ export function Hero() {
             <h2 className="text-xl font-heading font-semibold text-ink">
               Heat Pump Commissioning · Austin, TX
             </h2>
-            <p className="mt-0.5 font-mono text-[13px] text-body">
+            <p className="mt-0.5 text-[13px] tabular-nums text-body">
               Job FF-2026-0842 · {passedCount}/3 checks verified
             </p>
           </div>
@@ -126,7 +126,7 @@ export function Hero() {
           <div className="space-y-2">
             <label htmlFor="hero-temp-slider" className="flex items-center justify-between text-sm font-semibold text-ink">
               <span>Test flow temperature threshold</span>
-              <span className="font-mono tabular-nums text-body">{temperature.toFixed(1)} °C</span>
+              <span className="tabular-nums text-body">{temperature.toFixed(1)} °C</span>
             </label>
             <input
               id="hero-temp-slider"
@@ -138,7 +138,7 @@ export function Hero() {
               onChange={(e) => setTemperature(parseFloat(e.target.value))}
               className="min-h-11 w-full accent-brand-navy cursor-pointer"
             />
-            <div className="flex justify-between font-mono text-[13px] tabular-nums text-body">
+            <div className="flex justify-between text-[13px] tabular-nums text-body">
               <span>38.0 °C</span>
               <span className="font-semibold text-ink">Target: 45.0–55.0 °C</span>
               <span>65.0 °C</span>

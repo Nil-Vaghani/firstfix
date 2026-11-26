@@ -42,13 +42,13 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-3 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-body">Target:</span>
-          <span className="rounded-md border border-success-border bg-success-bg px-2 py-0.5 font-mono font-semibold text-pass-green">
+          <span className="rounded-md border border-success-border bg-success-bg px-2 py-0.5 font-semibold tabular-nums text-pass-green">
             ≥ 90% FTF
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-body">Total callback cost:</span>
-          <span className={`font-mono font-bold tabular-nums ${totalReworkCost > 0 ? "text-rework-rose" : "text-ink"}`}>
+          <span className={`font-bold tabular-nums ${totalReworkCost > 0 ? "text-rework-rose" : "text-ink"}`}>
             {fmtUsd(totalReworkCost)}
           </span>
         </div>
@@ -73,7 +73,7 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
                       {d.cost > 0 ? fmtUsd(d.cost) : "$0 rework"}
                     </span>
                   </div>
-                  <span className="rounded bg-surface-subtle px-2 py-0.5 font-mono font-medium tabular-nums text-body border border-border-hairline">
+                  <span className="rounded bg-surface-subtle px-2 py-0.5 font-medium tabular-nums text-body border border-border-hairline">
                     {d.finished ? `${fmtPct(d.firstTimeFixRate)} FTF` : "No completed jobs"}
                   </span>
                 </div>

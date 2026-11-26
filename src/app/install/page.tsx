@@ -114,7 +114,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-medium text-body">
+                  <span className="text-xs font-medium tabular-nums text-body">
                     {j.jobNumber} · {jobTypeLabelDe(j.type)}
                   </span>
                   <StatusBadge status={j.status} lang="en" />
@@ -183,7 +183,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
               className="block min-h-11 rounded-xl border border-border-hairline bg-surface p-4 transition-[border-color,background-color] hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-medium text-body">
+                <span className="text-xs font-medium tabular-nums text-body">
                   {j.jobNumber} · {jobTypeLabelDe(j.type)}
                 </span>
                 <StatusBadge status={j.status} lang="en" />

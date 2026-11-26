@@ -282,7 +282,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
                                   Checklist Preview
                                 </span>
-                                <span className="text-xs font-mono font-bold text-slate-700">
+                                <span className="text-xs font-bold tabular-nums text-slate-700">
                                   {j.jobNumber}
                                 </span>
                                 <span className="text-xs text-muted">·</span>
@@ -327,7 +327,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                       </span>
                                     </div>
                                     {c.valueText && (
-                                      <div className="mt-1 font-mono text-xs text-body">
+                                      <div className="mt-1 text-xs tabular-nums text-body">
                                         Value: {c.valueText} {c.unit ?? ""}
                                       </div>
                                     )}

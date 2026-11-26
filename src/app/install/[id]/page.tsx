@@ -118,7 +118,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
           {deActions.allJobs}
         </Link>
         <span className="text-muted" aria-hidden="true">/</span>
-        <span className="font-mono font-semibold text-ink" aria-current="page">
+        <span className="font-semibold tabular-nums text-ink" aria-current="page">
           {job.jobNumber}
         </span>
       </nav>
@@ -130,7 +130,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
               {jobTypeLabelDe(job.type)} · {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)}
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-body">
-              <span className="font-mono font-medium">{job.jobNumber}</span>
+              <span className="font-medium tabular-nums">{job.jobNumber}</span>
               <span>{job.building.units} units</span>
               <span>{formatHeatingType(job.building.heatingType)}</span>
             </div>
