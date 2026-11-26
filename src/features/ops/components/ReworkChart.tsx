@@ -38,7 +38,7 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
   const totalReworkCost = data.reduce((acc, d) => acc + d.cost, 0);
 
   return (
-    <div className="relative h-full overflow-hidden rounded-xl border border-border-hairline bg-surface p-5">
+    <div className="relative overflow-hidden rounded-xl border border-border-hairline bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-3 text-xs">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-body">Target:</span>

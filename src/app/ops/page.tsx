@@ -146,26 +146,24 @@ export default async function OpsDashboard(props: {
         </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_2fr] xl:items-stretch">
-        <section aria-label="Rework cost by subcontractor" className="min-w-0 flex flex-col">
+      <div className="grid gap-6 xl:grid-cols-[1fr_2fr] xl:items-start">
+        <section aria-label="Rework cost by subcontractor" className="min-w-0">
           <div className="mb-3 flex min-h-10 items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-body">
               Callback cost by subcontractor
             </h2>
           </div>
-          <div className="flex-1">
-            <ReworkChart
-              rows={cards.map((c) => ({
-                name: subById.get(c.subcontractorId)?.name ?? "—",
-                reworkVisits: c.reworkVisits,
-                firstTimeFixRate: c.firstTimeFixRate,
-                finished: c.finished,
-              }))}
-            />
-          </div>
+          <ReworkChart
+            rows={cards.map((c) => ({
+              name: subById.get(c.subcontractorId)?.name ?? "—",
+              reworkVisits: c.reworkVisits,
+              firstTimeFixRate: c.firstTimeFixRate,
+              finished: c.finished,
+            }))}
+          />
         </section>
 
-        <section aria-label="Subcontractor scorecards" className="min-w-0 flex flex-col">
+        <section aria-label="Subcontractor scorecards" className="min-w-0">
           <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-body">
               Subcontractor scorecards
@@ -178,23 +176,21 @@ export default async function OpsDashboard(props: {
               description="Subcontractor rankings will appear here once jobs exist for your organization."
             />
           ) : (
-            <div className="flex-1">
-              <ScorecardTable
-                rows={ranked.map((c) => {
-                  const sub = subById.get(c.subcontractorId);
-                  return {
-                    subcontractorId: c.subcontractorId,
-                    name: sub?.name ?? "—",
-                    region: sub?.region ?? "—",
-                    totalJobs: c.totalJobs,
-                    finished: c.finished,
-                    firstTimeFixRate: c.firstTimeFixRate,
-                    reworkVisits: c.reworkVisits,
-                    reworkCostUsd: computeReworkCostUsd(c.reworkVisits, REWORK_COST_USD),
-                  };
-                })}
-              />
-            </div>
+            <ScorecardTable
+              rows={ranked.map((c) => {
+                const sub = subById.get(c.subcontractorId);
+                return {
+                  subcontractorId: c.subcontractorId,
+                  name: sub?.name ?? "—",
+                  region: sub?.region ?? "—",
+                  totalJobs: c.totalJobs,
+                  finished: c.finished,
+                  firstTimeFixRate: c.firstTimeFixRate,
+                  reworkVisits: c.reworkVisits,
+                  reworkCostUsd: computeReworkCostUsd(c.reworkVisits, REWORK_COST_USD),
+                };
+              })}
+            />
           )}
         </section>
       </div>

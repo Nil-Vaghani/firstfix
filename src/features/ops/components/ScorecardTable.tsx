@@ -58,7 +58,7 @@ export function ScorecardTable({ rows }: { rows: ScorecardRow[] }) {
   );
 
   return (
-    <div className="h-full overflow-x-auto rounded-xl border border-border-hairline bg-surface">
+    <div className="overflow-x-auto rounded-xl border border-border-hairline bg-surface">
       <table className="w-full min-w-[600px] xl:min-w-0 text-sm">
         <thead className="border-b border-border-hairline bg-surface-subtle text-left text-xs uppercase tracking-wider text-body">
           <tr>
