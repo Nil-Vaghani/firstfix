@@ -216,7 +216,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200 text-xs font-bold text-amber-900" aria-hidden="true">
                   <AlertCircle className="h-3.5 w-3.5 text-amber-900" />
                 </span>
-                <h2 className="text-sm font-bold text-slate-900">
+                <h2 className="text-sm font-bold text-ink whitespace-nowrap">
                   {deInstaller.openBlockersTitle} ({gate.blocking.length})
                 </h2>
               </div>
