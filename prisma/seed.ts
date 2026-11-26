@@ -154,9 +154,15 @@ async function main() {
     prisma.building.create({ data: { street: "2201 Westlake Ave", city: "Seattle", postalCode: "98121", units: 32, heatingType: "District Steam (Existing)", organizationId: org.id } }),
     prisma.building.create({ data: { street: "450 Colorado Blvd", city: "Denver", postalCode: "80206", units: 12, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
     prisma.building.create({ data: { street: "701 Brazos St", city: "Austin", postalCode: "78701", units: 28, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
+    prisma.building.create({ data: { street: "1420 Terry Ave", city: "Seattle", postalCode: "98101", units: 20, heatingType: "Gas Furnace (Existing)", organizationId: org.id } }),
   ]);
 
-  const D = (s: string) => new Date(s);
+  const relDate = (offsetDays: number) => {
+    const d = new Date();
+    d.setHours(9, 0, 0, 0);
+    d.setDate(d.getDate() + offsetDays);
+    return d;
+  };
   let n = 1000;
   const jobNo = (city: string) => `FF-${city.slice(0, 2).toUpperCase()}-${++n}`;
 
@@ -167,12 +173,12 @@ async function main() {
     bld: number;
     sub: number;
     installer: string;
-    scheduled: string;
+    scheduled: Date;
     fill: "none" | "partial" | "full";
-    visits: { date: string; reason: string }[];
+    visits: { date: Date; reason: string }[];
     reworkReason?: string;
-    submittedAt?: string;
-    closedAt?: string;
+    submittedAt?: Date;
+    closedAt?: Date;
     badReading?: boolean;
   }) {
     const b = blds[opts.bld];
@@ -181,43 +187,43 @@ async function main() {
         jobNumber: jobNo(b.city),
         type: opts.type,
         status: opts.status,
-        scheduledDate: D(opts.scheduled),
+        scheduledDate: opts.scheduled,
         installerName: opts.installer,
         organizationId: org.id,
         buildingId: b.id,
         subcontractorId: subs[opts.sub].id,
         reworkReason: opts.reworkReason ?? null,
-        submittedAt: opts.submittedAt ? D(opts.submittedAt) : null,
-        closedAt: opts.closedAt ? D(opts.closedAt) : null,
+        submittedAt: opts.submittedAt ?? null,
+        closedAt: opts.closedAt ?? null,
         checks: { create: checksFor(opts.type, opts.fill, opts.badReading) },
-        visits: { create: opts.visits.map((v) => ({ date: D(v.date), reason: v.reason })) },
+        visits: { create: opts.visits.map((v) => ({ date: v.date, reason: v.reason })) },
       },
     });
   }
 
   // ---- Sub 0 (Apex Climate Systems, Austin, TX): strong performer — mostly first-time-fix ----
-  const j1 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: "2026-04-08", fill: "full", visits: [{ date: "2026-04-08", reason: "Initial Visit" }], submittedAt: "2026-04-08", closedAt: "2026-04-09" });
-  const j2 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 5, sub: 0, installer: "T. Wagner", scheduled: "2026-04-15", fill: "full", visits: [{ date: "2026-04-15", reason: "Initial Visit" }], submittedAt: "2026-04-15", closedAt: "2026-04-16" });
-  const j3 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: "2026-05-02", fill: "full", visits: [{ date: "2026-05-02", reason: "Initial Visit" }], submittedAt: "2026-05-02" });
+  const j1 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 0, sub: 0, installer: "T. Wagner", scheduled: relDate(-42), fill: "full", visits: [{ date: relDate(-42), reason: "Initial Visit" }], submittedAt: relDate(-42), closedAt: relDate(-41) });
+  const j2 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 5, sub: 0, installer: "T. Wagner", scheduled: relDate(-35), fill: "full", visits: [{ date: relDate(-35), reason: "Initial Visit" }], submittedAt: relDate(-35), closedAt: relDate(-34) });
+  const j3 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 5, sub: 0, installer: "L. Frey", scheduled: relDate(-14), fill: "full", visits: [{ date: relDate(-14), reason: "Initial Visit" }], submittedAt: relDate(-14) });
 
   // ---- Sub 1 (Vanguard Hydronics, Denver, CO): problem performer — repeat visits / rework ----
-  const j4 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 1, installer: "R. Schulz", scheduled: "2026-03-20", fill: "full", reworkReason: "Condensate drain was missing, pipe insulation incomplete", visits: [{ date: "2026-03-20", reason: "Initial Visit" }, { date: "2026-03-28", reason: "Rework: Install condensate drain" }, { date: "2026-04-05", reason: "Rework: Add pipe insulation" }], submittedAt: "2026-04-05", closedAt: "2026-04-06" });
-  const j5 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 4, sub: 1, installer: "R. Schulz", scheduled: "2026-04-02", fill: "full", reworkReason: "System pressure too low during initial visit", visits: [{ date: "2026-04-02", reason: "Initial Visit" }, { date: "2026-04-11", reason: "Rework: Adjust system pressure" }], submittedAt: "2026-04-11", closedAt: "2026-04-12" });
-  const j6 = await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 1, sub: 1, installer: "D. Krause", scheduled: "2026-05-10", fill: "full", reworkReason: "Supply temperature outside target range; control display photo blurred", visits: [{ date: "2026-05-10", reason: "Initial Visit" }], submittedAt: "2026-05-10", badReading: true });
+  const j4 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 1, sub: 1, installer: "R. Schulz", scheduled: relDate(-55), fill: "full", reworkReason: "Condensate drain was missing, pipe insulation incomplete", visits: [{ date: relDate(-55), reason: "Initial Visit" }, { date: relDate(-48), reason: "Rework: Install condensate drain" }, { date: relDate(-40), reason: "Rework: Add pipe insulation" }], submittedAt: relDate(-40), closedAt: relDate(-39) });
+  const j5 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 4, sub: 1, installer: "R. Schulz", scheduled: relDate(-45), fill: "full", reworkReason: "System pressure too low during initial visit", visits: [{ date: relDate(-45), reason: "Initial Visit" }, { date: relDate(-36), reason: "Rework: Adjust system pressure" }], submittedAt: relDate(-36), closedAt: relDate(-35) });
+  const j6 = await job({ type: JobType.COMMISSION, status: JobStatus.REWORK, bld: 1, sub: 1, installer: "D. Krause", scheduled: relDate(-10), fill: "full", reworkReason: "Supply temperature outside target range; control display photo blurred", visits: [{ date: relDate(-10), reason: "Initial Visit" }], submittedAt: relDate(-10), badReading: true });
 
   // ---- Sub 2 (Nordic Heat Partners, Boston, MA): average ----
-  const j7 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 2, installer: "K. Arslan", scheduled: "2026-04-22", fill: "full", visits: [{ date: "2026-04-22", reason: "Initial Visit" }], submittedAt: "2026-04-22", closedAt: "2026-04-23" });
-  const j8 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 2, sub: 2, installer: "K. Arslan", scheduled: "2026-04-29", fill: "full", reworkReason: "Hydraulic balancing not documented", visits: [{ date: "2026-04-29", reason: "Initial Visit" }, { date: "2026-05-06", reason: "Rework: Document hydraulic balancing" }], submittedAt: "2026-05-06", closedAt: "2026-05-07" });
-  const j9 = await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 2, sub: 2, installer: "S. Demir", scheduled: "2026-05-18", fill: "full", visits: [{ date: "2026-05-18", reason: "Initial Visit" }], submittedAt: "2026-05-18" });
+  const j7 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 2, sub: 2, installer: "K. Arslan", scheduled: relDate(-28), fill: "full", visits: [{ date: relDate(-28), reason: "Initial Visit" }], submittedAt: relDate(-28), closedAt: relDate(-27) });
+  const j8 = await job({ type: JobType.COMMISSION, status: JobStatus.CLOSED, bld: 2, sub: 2, installer: "K. Arslan", scheduled: relDate(-21), fill: "full", reworkReason: "Hydraulic balancing not documented", visits: [{ date: relDate(-21), reason: "Initial Visit" }, { date: relDate(-15), reason: "Rework: Document hydraulic balancing" }], submittedAt: relDate(-15), closedAt: relDate(-14) });
+  const j9 = await job({ type: JobType.SURVEY, status: JobStatus.SUBMITTED, bld: 2, sub: 2, installer: "S. Demir", scheduled: relDate(-4), fill: "full", visits: [{ date: relDate(-4), reason: "Initial Visit" }], submittedAt: relDate(-4) });
 
   // ---- Sub 3 (Summit Mechanical, Seattle, WA): strong ----
-  const j10 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 3, sub: 3, installer: "M. Huber", scheduled: "2026-04-25", fill: "full", visits: [{ date: "2026-04-25", reason: "Initial Visit" }], submittedAt: "2026-04-25", closedAt: "2026-04-26" });
-  const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 3, sub: 3, installer: "M. Huber", scheduled: "2026-05-12", fill: "full", visits: [{ date: "2026-05-12", reason: "Initial Visit" }], submittedAt: "2026-05-12" });
+  const j10 = await job({ type: JobType.INSTALL, status: JobStatus.CLOSED, bld: 3, sub: 3, installer: "M. Huber", scheduled: relDate(-25), fill: "full", visits: [{ date: relDate(-25), reason: "Initial Visit" }], submittedAt: relDate(-25), closedAt: relDate(-24) });
+  const j11 = await job({ type: JobType.COMMISSION, status: JobStatus.VERIFIED, bld: 3, sub: 3, installer: "M. Huber", scheduled: relDate(-8), fill: "full", visits: [{ date: relDate(-8), reason: "Initial Visit" }], submittedAt: relDate(-8) });
 
-  // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED) ----
-  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 0, sub: 0, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "none", visits: [{ date: "2026-06-03", reason: "Initial Visit" }] });
-  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-03", fill: "partial", visits: [{ date: "2026-06-03", reason: "Initial Visit" }] });
-  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 3, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: "2026-06-04", fill: "none", visits: [{ date: "2026-06-04", reason: "Initial Visit" }] });
+  // ---- OPEN jobs for the live installer demo (incomplete, ASSIGNED, all in Seattle / Summit Mechanical) ----
+  const j12 = await job({ type: JobType.COMMISSION, status: JobStatus.ASSIGNED, bld: 6, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: relDate(-1), fill: "none", visits: [{ date: relDate(-1), reason: "Initial Visit" }] });
+  const j13 = await job({ type: JobType.INSTALL, status: JobStatus.ASSIGNED, bld: 3, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: relDate(1), fill: "partial", visits: [{ date: relDate(1), reason: "Initial Visit" }] });
+  const j14 = await job({ type: JobType.SURVEY, status: JobStatus.ASSIGNED, bld: 6, sub: 3, installer: DEMO_INSTALLER_NAME, scheduled: relDate(3), fill: "none", visits: [{ date: relDate(3), reason: "Initial Visit" }] });
 
   // Create PhotoAsset records for demo PHOTO checks that have photoData (placeholder)
   // Historical completed/submitted jobs (CLOSED, VERIFIED, SUBMITTED) get status "CONFIRMED"

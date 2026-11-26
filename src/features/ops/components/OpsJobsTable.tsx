@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Search, X, ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { TYPE_LABEL, formatCheckLabel, checkPasses, type CheckLike } from "@/lib/domain";
+import { TYPE_LABEL, formatCheckLabel, formatCityStateZip, checkPasses, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
 
 export interface JobRowItem {
@@ -241,7 +241,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       </td>
                       <td className="px-4 py-3 text-slate-600 text-xs">
                         <div className="font-medium text-slate-800">{j.building.street}</div>
-                        <div className="text-xs text-body">{j.building.postalCode} {j.building.city}</div>
+                        <div className="text-xs text-body">{formatCityStateZip(j.building.city, j.building.postalCode)}</div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs">
                         <div className="font-semibold text-slate-800">{j.subcontractor.name}</div>

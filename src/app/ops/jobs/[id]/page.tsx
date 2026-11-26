@@ -10,6 +10,7 @@ import {
   fmtDate,
   fmtDateTime,
   formatCheckLabel,
+  formatCityStateZip,
   formatReworkReason,
   formatVisitReason,
   type CheckLike,
@@ -98,7 +99,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
           <div><span className="font-bold">Job Number:</span> {job.jobNumber}</div>
           <div><span className="font-bold">Type:</span> {TYPE_LABEL[job.type] ?? job.type}</div>
           <div className="col-span-2">
-            <span className="font-bold">Address:</span> {job.building.street}, {job.building.postalCode} {job.building.city} ({job.building.units} units)
+            <span className="font-bold">Address:</span> {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)} ({job.building.units} units)
           </div>
           <div><span className="font-bold">Subcontractor:</span> {job.subcontractor.name}</div>
           <div><span className="font-bold">Installer:</span> {job.installerName}</div>
@@ -133,7 +134,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
           </div>
         </div>
         <p className="mt-2 text-sm font-semibold text-slate-800">
-          {job.building.street}, {job.building.postalCode} {job.building.city} · <span className="font-normal text-slate-500">{job.building.units} units</span>
+          {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)} · <span className="font-normal text-slate-500">{job.building.units} units</span>
         </p>
         <dl className="mt-4 grid gap-x-8 gap-y-2 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
           <div className="flex items-center gap-2">

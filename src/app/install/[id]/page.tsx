@@ -7,6 +7,7 @@ import {
   buildCertificateStatement,
   fmtDate,
   fmtDateTime,
+  formatCityStateZip,
   formatHeatingType,
   formatReworkReason,
   type CheckLike,
@@ -104,7 +105,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
           <div><span className="font-bold">Job Number:</span> {job.jobNumber}</div>
           <div><span className="font-bold">Type:</span> {jobTypeLabelDe(job.type)}</div>
           <div className="col-span-2">
-            <span className="font-bold">Address:</span> {job.building.street}, {job.building.postalCode} {job.building.city} ({job.building.units} units)
+            <span className="font-bold">Address:</span> {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)} ({job.building.units} units)
           </div>
           <div><span className="font-bold">Installer:</span> {user.name}</div>
         </div>
@@ -123,7 +124,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-              {jobTypeLabelDe(job.type)} · {job.building.street}, {job.building.postalCode} {job.building.city}
+              {jobTypeLabelDe(job.type)} · {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)}
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-body">
               <span className="font-mono font-medium">{job.jobNumber}</span>

@@ -290,6 +290,18 @@ const DATETIME_FMT = new Intl.DateTimeFormat("en-GB", {
 export const fmtDateTime = (d: Date | string): string =>
   DATETIME_FMT.format(typeof d === "string" ? new Date(d) : d);
 
+const CITY_STATE: Record<string, string> = {
+  Austin: "TX",
+  Denver: "CO",
+  Boston: "MA",
+  Seattle: "WA",
+};
+
+export function formatCityStateZip(city: string, postalCode: string): string {
+  const st = CITY_STATE[city];
+  return st ? `${city}, ${st} ${postalCode}` : `${postalCode} ${city}`;
+}
+
 export function buildCertificateStatement(params: {
   checks: CheckLike[];
   status: string;
