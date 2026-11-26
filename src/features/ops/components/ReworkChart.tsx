@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { fmtUsd, fmtPct } from "@/lib/domain";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -18,11 +17,9 @@ export type ChartRow = {
 };
 
 // Rework cost ($) by subcontractor.
-// Dependency-free responsive bars (HTML/CSS, no fixed pixel widths) so
-// names and values stay readable at 360px–1280px. Status is never
-// color-only: every row carries explicit cost, FTF value and — when below
-// target — a "Below target" text badge. An sr-only table mirrors the data
-// for assistive technology.
+// Dependency-free responsive bars (HTML/CSS) so names and values stay readable
+// at 360px–1440px. Status is never color-only: every row carries explicit
+// cost, FTF value, and a "Below 60% FTF" text badge when below threshold.
 export function ReworkChart({ rows }: { rows: ChartRow[] }) {
   if (rows.length === 0) {
     return (
@@ -41,59 +38,54 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
   const totalReworkCost = data.reduce((acc, d) => acc + d.cost, 0);
 
   return (
-    <div className="card-premium rounded-2xl p-5 shadow-[0_1px_3px_0_rgba(15,23,42,0.04)] sm:p-6 transition-all hover:shadow-md hover:border-slate-300">
-      {/* Visual Header with Target Benchmark */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 text-xs">
+    <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-3 text-xs">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          <span className="font-bold text-slate-700">Contractor Quality Target:</span>
-          <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono font-bold text-emerald-800 border border-emerald-200">
-            ≥ 90% First-Time-Fix
+          <span className="font-semibold text-body">Target:</span>
+          <span className="rounded-md border border-success-border bg-success-bg px-2 py-0.5 font-mono font-semibold text-pass-green">
+            ≥ 90% FTF
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-slate-500 font-medium">Total Avoidable Return Cost:</span>
-          <span className="font-mono font-black text-rose-600">
+          <span className="text-body">Total callback cost:</span>
+          <span className={`font-mono font-bold tabular-nums ${totalReworkCost > 0 ? "text-rework-rose" : "text-ink"}`}>
             {fmtUsd(totalReworkCost)}
           </span>
         </div>
       </div>
 
-      <ul className="space-y-4">
+      <ul className="space-y-3.5">
         {data.map((d) => {
           const weak = d.firstTimeFixRate < WEAK_FTF_THRESHOLD && d.finished > 0;
           const pct = (d.cost / max) * 100;
           return (
-            <li key={d.name} className="group rounded-xl p-2 -mx-2 transition-colors hover:bg-slate-50/70">
+            <li key={d.name}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition-colors" title={d.name}>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={d.name}>
                   {d.name}
                 </span>
-                <div className="flex shrink-0 items-center gap-2 text-sm">
+                <div className="flex shrink-0 items-center gap-2 text-xs">
                   {weak && (
-                    <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-200">
+                    <span className="inline-flex items-center rounded-full border border-danger-border bg-danger-bg px-2 py-0.5 font-semibold text-rework-rose">
                       Below 60% FTF
                     </span>
                   )}
-                  <span className={`font-bold tabular-nums ${d.cost === 0 ? "text-slate-400" : "text-slate-900"}`}>
+                  <span className={`font-semibold tabular-nums ${d.cost === 0 ? "text-body" : "text-ink"}`}>
                     {d.cost > 0 ? fmtUsd(d.cost) : "$0 rework"}
                   </span>
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${weak ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-700"}`}>
+                  <span className="rounded bg-surface-subtle px-2 py-0.5 font-mono font-medium tabular-nums text-body border border-border-hairline">
                     {d.finished ? `${fmtPct(d.firstTimeFixRate)} FTF` : "No completed jobs"}
                   </span>
                 </div>
               </div>
               <div
-                className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100/90 ring-1 ring-slate-200/50"
+                className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100"
                 role="img"
                 aria-label={`${d.name}: ${d.cost > 0 ? fmtUsd(d.cost) : "no rework"}, ${d.finished ? `${fmtPct(d.firstTimeFixRate)} first-time-fix` : "no finished jobs"}`}
               >
-                <motion.div
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  style={{ transformOrigin: "left", width: `${d.cost > 0 ? Math.max(pct, 2) : 100}%`, opacity: d.cost === 0 ? 0.35 : 1 }}
-                  transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  className={`h-full rounded-full ${d.cost === 0 ? "bg-slate-300" : weak ? "bg-gradient-to-r from-rose-500 to-amber-500" : "bg-gradient-to-r from-emerald-500 to-teal-500"}`}
+                <div
+                  style={{ width: `${d.cost > 0 ? Math.max(pct, 3) : 100}%`, opacity: d.cost === 0 ? 0.4 : 1 }}
+                  className={`h-full rounded-full ${d.cost === 0 ? "bg-slate-300" : weak ? "bg-rework-rose" : "bg-brand-navy"}`}
                 />
               </div>
             </li>
@@ -124,8 +116,8 @@ export function ReworkChart({ rows }: { rows: ChartRow[] }) {
         </tbody>
       </table>
 
-      <p className="mt-4 text-xs font-medium text-slate-500 border-t border-slate-100 pt-3">
-        Bar = estimated rework cost ($280 / return visit). Badge marks first-time-fix below 60%.
+      <p className="mt-4 border-t border-border-hairline pt-3 text-xs text-body">
+        Bar = estimated rework cost ($280 / return visit). Rose bar + badge marks subcontractors below 60% FTF.
       </p>
     </div>
   );
