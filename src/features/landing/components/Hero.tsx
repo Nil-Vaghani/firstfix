@@ -89,19 +89,25 @@ export function Hero() {
             "Target: 45.0–55.0 °C",
             tempPasses,
             <Thermometer className="h-4 w-4" />,
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+            <div className="mt-3 relative h-2.5 w-full rounded-full bg-slate-200" aria-hidden="true">
               <div
-                className="h-full bg-brand-navy"
+                className="absolute top-0 h-full rounded-full bg-success-border/80"
+                style={{ left: "25.9%", width: "37.1%" }}
+              />
+              <div
+                className={`absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  tempPasses ? "bg-pass-green" : "bg-rework-rose"
+                }`}
                 style={{
-                  width: `${Math.min(Math.max((temperature - 38) / (65 - 38), 0), 1) * 100}%`,
-                  transition: reducedMotion ? "none" : `width 240ms ${FOCAL_EASE}`,
+                  left: `${Math.min(Math.max((temperature - 38) / (65 - 38), 0), 1) * 100}%`,
+                  transition: reducedMotion ? "none" : `left 240ms ${FOCAL_EASE}`,
                 }}
               />
             </div>
           )}
           {renderCheckRow(
             "Outdoor Clearance Photo",
-            photoConfirmed ? "Validated R2 photo verified" : "No photo uploaded",
+            photoConfirmed ? "Photo validated" : "No photo uploaded",
             "300mm min clearance",
             photoConfirmed,
             <Camera className="h-4 w-4" />
@@ -122,24 +128,16 @@ export function Hero() {
               <span>Test flow temperature threshold</span>
               <span className="font-mono tabular-nums text-body">{temperature.toFixed(1)} °C</span>
             </label>
-            <div className="space-y-1.5">
-              <div className="relative h-2 w-full rounded-full bg-slate-200" aria-hidden="true">
-                <div
-                  className="absolute top-0 h-full rounded-full bg-success-border/70"
-                  style={{ left: "25.9%", width: "37.1%" }}
-                />
-              </div>
-              <input
-                id="hero-temp-slider"
-                type="range"
-                min="38"
-                max="65"
-                step="0.2"
-                value={temperature}
-                onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                className="min-h-11 w-full accent-brand-navy cursor-pointer"
-              />
-            </div>
+            <input
+              id="hero-temp-slider"
+              type="range"
+              min="38"
+              max="65"
+              step="0.2"
+              value={temperature}
+              onChange={(e) => setTemperature(parseFloat(e.target.value))}
+              className="min-h-11 w-full accent-brand-navy cursor-pointer"
+            />
             <div className="flex justify-between font-mono text-[13px] tabular-nums text-body">
               <span>38.0 °C</span>
               <span className="font-semibold text-ink">Target: 45.0–55.0 °C</span>
