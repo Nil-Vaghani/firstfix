@@ -110,7 +110,7 @@ export default async function OpsDashboard(props: {
           <div className="rounded-xl border border-border-hairline bg-surface p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-body">First-time-fix rate</span>
-              <span className="rounded-md border border-border-hairline bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink">
+              <span className="shrink-0 whitespace-nowrap rounded-md border border-border-hairline bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink">
                 Target: ≥ 90%
               </span>
             </div>
@@ -141,8 +141,7 @@ export default async function OpsDashboard(props: {
           <Kpi
             label="Projected / 1,000 units"
             value={fmtUsd(m.reworkCostPer1000Units)}
-            sub="Estimated at current FTF pace"
-            bad={m.reworkCostPer1000Units > 0}
+            sub="Illustrative · assumes current rework rate at $280 / visit"
           />
         </div>
       </section>
