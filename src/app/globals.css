@@ -134,7 +134,7 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: "ss01";
-  scroll-padding-top: calc(4.25rem + env(safe-area-inset-top));
+  scroll-padding-top: calc(var(--header-height, 4.25rem) + env(safe-area-inset-top));
 }
 
 h1, h2, h3, h4, .font-heading {

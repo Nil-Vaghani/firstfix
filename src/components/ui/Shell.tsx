@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
@@ -18,25 +18,39 @@ import { logoutAction } from "@/app/auth-actions";
 const OPS_ROLES = new Set(["OPS", "ORG_ADMIN", "SUPER_ADMIN"]);
 
 export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
+  const headerRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
   const active = shellActiveForPath(pathname);
   const showLogout = Boolean(pathname?.startsWith("/ops") || pathname?.startsWith("/install"));
   const showOpsLink = userRole === null || OPS_ROLES.has(userRole);
 
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      document.documentElement.style.setProperty("--header-height", `${el.getBoundingClientRect().height}px`);
+    };
+    syncHeight();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const linkCls = (isActive: boolean) =>
-    `inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-sm font-semibold tracking-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+    `inline-flex min-h-11 items-center rounded-xl px-2.5 sm:px-3.5 py-2 text-sm font-semibold tracking-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
       isActive
         ? "bg-brand-navy text-white"
         : "text-body hover:bg-slate-100 hover:text-ink"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border-hairline bg-surface">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+    <header ref={headerRef} className="sticky top-0 z-40 border-b border-border-hairline bg-surface">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2 sm:gap-x-4 gap-y-2 px-3 sm:px-4 py-2">
         <Link
           href="/"
-          className="group flex min-h-11 items-center gap-3 rounded-xl font-semibold tracking-tight text-ink transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          className="group flex min-h-11 items-center gap-2 sm:gap-3 rounded-xl font-semibold tracking-tight text-ink transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-navy text-white" aria-hidden="true">
             <Check className="h-4.5 w-4.5" strokeWidth={3} />
