@@ -38,6 +38,7 @@ Before any UI work: read PRODUCT.md and DESIGN.md first.
 - Every query/mutation scoped to `organizationId` from the verified session (tenant isolation, no IDOR).
 - Form validation with zod.
 - Lucide icons only; no custom SVG icon libraries unless added to dependencies.
+- Typography: `text-rendering: geometricPrecision` on `html` (prevents Satoshi `T`/`t` advance-width snapping); `word-spacing: 0.14em` on Clash Display headings; use Satoshi + `tabular-nums` for readings, KPIs, and job IDs.
 
 ## Two-pass workflow (UI work)
 - Pass 1 = plan only: surface, section order, tokens used, focal motion, missing assets. Stop and wait for approval.

@@ -50,7 +50,7 @@ For immediate evaluation in development or on the demo deployment:
 ## Tech Stack
 
 - **Framework**: Next.js 16 (App Router) · React 19 · TypeScript (Strict Mode)
-- **Styling**: Tailwind CSS v4 · Lucide Icons · Motion
+- **Styling & Design System**: Tailwind CSS v4 · Lucide Icons · Deep Navy (`#0f172a`) brand with strict semantic status tokens (green = PASS, amber = REVIEW, rose = REWORK/blocked, neutral = CLOSED), Clash Display + Satoshi typography (`tabular-nums`, `text-rendering: geometricPrecision`), hairline borders, and CSS-only gate focal motion
 - **Database & ORM**: PostgreSQL (Neon serverless / local Postgres) with Prisma 6
 - **Storage**: Cloudflare R2 (S3-compatible presigned object storage)
 - **Authentication**: Auth.js (NextAuth v5) with JWT strategy and secure cookie sessions
@@ -104,8 +104,14 @@ npm run lint
 # Unit & integration test suites
 npm test
 
+# E2E installer layout & responsive checks (Playwright)
+npm run test:e2e:layout
+
 # Full production build
 npm run build
+
+# Optional Lighthouse audit (against running server)
+npx lighthouse http://localhost:3000 --only-categories=performance,accessibility,best-practices
 ```
 
 ---

@@ -3,7 +3,7 @@
 ## Brand
 - Primary brand color: **deep navy ink**. Not green.
 - **Green** is reserved ONLY for PASS / verified states.
-- **Amber** = review. **Rose** = rework / blocked.
+- **Amber** = review / open. **Rose** = rework / blocked / out-of-range. **Neutral** = assigned / closed.
 - Semantic color use is strict; no decorative color.
 
 ## Colors & design tokens (exact values)
@@ -30,8 +30,8 @@ Spacing scale — 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80.
 Elevation — hairline borders only by default. ONE soft shadow token allowed for modals/popovers. No glow, no shadow stacking, no blur chroma.
 
 ## Fonts (self-hosted)
-- Headings: **Clash Display**
-- Body: **Satoshi**
+- Headings: **Clash Display** (`word-spacing: 0.14em`)
+- Body & Readings: **Satoshi** (`text-rendering: geometricPrecision` on `html` to prevent `T`/`t` advance-width snapping; `tabular-nums` for readings/KPIs/IDs)
 
 ## Type scale (per surface)
 ### `/install` (mobile)
@@ -98,6 +98,7 @@ Readings / KPI values everywhere: `font-variant-numeric: tabular-nums` so column
   - Exception: the shared `Button` primitive's `150ms` `background-color` transition on `disabled -> enabled` is permitted alongside the `240ms` `transform` / `opacity` focal motion
   - `prefers-reduced-motion`: instant state change, no animation
 - Respect `prefers-reduced-motion`; no `transition: all`; no scroll libraries.
+- Loading skeletons (`src/components/ui/Skeletons.tsx`): `animate-pulse` is permitted as a loading indicator exception and is disabled under `prefers-reduced-motion: reduce`.
 - No glow / pulse / backdrop-blur-on-every-card defaults.
 - Hover only under `@media (hover:hover)` and `(pointer:fine)`.
 
