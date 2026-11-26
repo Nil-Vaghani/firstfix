@@ -11,6 +11,7 @@ import { CheckType } from "@/lib/enums";
 import {
   checkHintDe,
   deInstaller,
+  dePhoto,
   formatStillOpen,
   submitErrorDe,
   CSRF_ERROR_DE,
