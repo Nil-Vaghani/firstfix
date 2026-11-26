@@ -139,9 +139,9 @@ export default async function OpsDashboard(props: {
             bad={m.estReworkCostUsd > 0}
           />
           <Kpi
-            label="Projected / 1,000 units"
+            label="Projected per 1,000 jobs"
             value={fmtUsd(m.reworkCostPer1000Units)}
-            sub="Illustrative · assumes current rework rate at $280 / visit"
+            sub={`Illustrative · based on ${m.finishedJobs} finished job${m.finishedJobs === 1 ? "" : "s"}`}
           />
         </div>
       </section>
