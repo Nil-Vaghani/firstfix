@@ -22,7 +22,7 @@ interface CardProps {
 export function Card({ children, padding = "md", className = "" }: CardProps) {
   return (
     <div
-      className={`rounded-2xl border border-slate-200/85 bg-white/95 backdrop-blur-md shadow-[0_1px_0_0_rgba(255,255,255,0.95)_inset,0_1px_3px_0_rgba(15,23,42,0.03),0_6px_20px_-4px_rgba(15,23,42,0.04)] transition-all ${PADDING_CLASSES[padding]} ${className}`}
+      className={`rounded-2xl border border-border-hairline bg-surface transition-[border-color] ${PADDING_CLASSES[padding]} ${className}`}
     >
       {children}
     </div>

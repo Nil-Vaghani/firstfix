@@ -105,7 +105,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-job-title"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
             onClick={() => setIsOpen(false)}
           >
             <motion.div
@@ -156,7 +156,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                       key={t.id}
                       type="button"
                       onClick={() => setFormData((p) => ({ ...p, type: t.id }))}
-                      className={`min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
+                      className={`min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         formData.type === t.id
                           ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"

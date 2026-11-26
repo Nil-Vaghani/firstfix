@@ -15,41 +15,40 @@ import { logoutAction } from "@/app/auth-actions";
  * force-dynamic product routes; statically prerendered routes (/, auth)
  * are English in every render, so no hydration flicker.
  */
-export function ShellHeader() {
+const OPS_ROLES = new Set(["OPS", "ORG_ADMIN", "SUPER_ADMIN"]);
+
+export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
   const active = shellActiveForPath(pathname);
   const showLogout = Boolean(pathname?.startsWith("/ops") || pathname?.startsWith("/install"));
+  const showOpsLink = userRole === null || OPS_ROLES.has(userRole);
 
   const linkCls = (isActive: boolean) =>
-    `inline-flex min-h-9 items-center rounded-xl px-3.5 py-1.5 text-xs font-semibold tracking-tight transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 ${
+    `inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-sm font-semibold tracking-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
       isActive
-        ? "bg-slate-900 text-white shadow-xs font-semibold"
-        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
+        ? "bg-brand-navy text-white"
+        : "text-body hover:bg-slate-100 hover:text-ink"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,1)_inset,0_1px_3px_0_rgba(15,23,42,0.03)]">
+    <header className="sticky top-0 z-40 border-b border-border-hairline bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5">
         <Link
           href="/"
-          className="group flex min-h-11 items-center gap-3 rounded-xl font-semibold tracking-tight text-slate-900 transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+          className="group flex min-h-11 items-center gap-3 rounded-xl font-semibold tracking-tight text-ink transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-md shadow-emerald-500/25 ring-1 ring-emerald-500/20 transition-all duration-200 group-hover:scale-105 group-hover:shadow-emerald-500/40" aria-hidden="true">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-navy text-white" aria-hidden="true">
             <Check className="h-4.5 w-4.5" strokeWidth={3} />
           </span>
-          <div className="flex items-center gap-2">
-            <span className="text-base font-extrabold tracking-tight text-slate-900">FirstFix</span>
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-inset ring-emerald-200/70">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Quality Gate
-            </span>
-          </div>
+          <span className="text-base font-extrabold tracking-tight text-ink">FirstFix</span>
         </Link>
         <nav aria-label={copy.navLabel} className="flex flex-wrap items-center justify-end gap-1.5 text-sm">
-          <Link href="/ops" aria-current={active === "ops" ? "page" : undefined} className={linkCls(active === "ops")}>
-            {copy.opsLink}
-          </Link>
+          {showOpsLink && (
+            <Link href="/ops" aria-current={active === "ops" ? "page" : undefined} className={linkCls(active === "ops")}>
+              {copy.opsLink}
+            </Link>
+          )}
           <Link href="/install" aria-current={active === "install" ? "page" : undefined} className={linkCls(active === "install")}>
             {copy.installLink}
           </Link>
@@ -119,19 +118,21 @@ export function ShellFooter() {
   const copy = shellCopyForPath(pathname);
 
   return (
-    <footer className="mt-auto border-t border-slate-200/80 bg-white py-4 text-xs text-slate-500">
+    <footer className="mt-auto border-t border-border-hairline bg-surface py-5 text-sm text-body">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4">
         <span>{copy.footer}</span>
-        <div className="flex items-center gap-3">
-          <Link href="/privacy" className="hover:text-slate-800 transition-colors">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/privacy" className="hover:text-ink transition-colors">
             Privacy
           </Link>
           <span className="text-slate-300" aria-hidden="true">·</span>
-          <Link href="/terms" className="hover:text-slate-800 transition-colors">
-            Terms & Legal Notice
+          <Link href="/terms" className="hover:text-ink transition-colors">
+            Terms &amp; Legal Notice
           </Link>
           <span className="text-slate-300" aria-hidden="true">·</span>
-          <span className="text-slate-400">Quality-Gate SaaS</span>
+          <a href="mailto:pilot@demo.firstfix.app" className="hover:text-ink transition-colors">
+            Contact
+          </a>
         </div>
       </div>
     </footer>

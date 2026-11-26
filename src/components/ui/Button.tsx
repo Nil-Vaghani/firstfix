@@ -11,13 +11,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "shimmer-btn bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 hover:shadow-md hover:shadow-emerald-600/25 focus-visible:ring-emerald-500/30 focus-visible:ring-offset-1 active:scale-[0.985] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none",
+    "bg-brand-navy text-white hover:bg-slate-800 focus-visible:ring-focus-ring focus-visible:ring-offset-1 active:scale-[0.985] disabled:bg-slate-200 disabled:text-slate-500",
   secondary:
-    "border border-slate-300/90 bg-white text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-400 focus-visible:ring-emerald-500/30 focus-visible:ring-offset-1 active:scale-[0.985] disabled:bg-slate-50 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none",
+    "border border-border-hairline bg-surface text-ink hover:bg-slate-50 hover:border-slate-400 focus-visible:ring-focus-ring focus-visible:ring-offset-1 active:scale-[0.985] disabled:bg-slate-50 disabled:text-slate-500 disabled:border-slate-200",
   danger:
-    "bg-gradient-to-r from-rose-600 to-red-600 text-white shadow-xs shadow-rose-600/20 hover:from-rose-700 hover:to-red-700 hover:shadow-sm focus-visible:ring-rose-500/30 focus-visible:ring-offset-1 active:scale-[0.985] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none",
+    "bg-rework-rose text-white hover:bg-rose-800 focus-visible:ring-focus-ring focus-visible:ring-offset-1 active:scale-[0.985] disabled:bg-slate-200 disabled:text-slate-500",
   ghost:
-    "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-emerald-500/30 active:scale-[0.985] disabled:text-slate-400",
+    "bg-transparent text-body hover:bg-slate-100 hover:text-ink focus-visible:ring-focus-ring active:scale-[0.985] disabled:text-slate-500",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -44,7 +44,7 @@ export function Button({
     <button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-tight transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer disabled:cursor-not-allowed disabled:transform-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-tight transition-[background-color,border-color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 cursor-pointer disabled:cursor-not-allowed disabled:transform-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading ? (

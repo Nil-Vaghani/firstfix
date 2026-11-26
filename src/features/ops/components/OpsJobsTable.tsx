@@ -3,7 +3,6 @@
 import { useState, useMemo, Fragment } from "react";
 import Link from "next/link";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { motion } from "motion/react";
 import { Search, X, ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -98,25 +97,18 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
       {/* Top Filter and Search Bar with AJAX-fast responsiveness */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Segmented Filter Control */}
-        <div className="relative flex items-center gap-1.5 p-1 rounded-2xl bg-slate-100/90 border border-slate-200/80 shadow-xs backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border-hairline bg-surface-subtle p-1">
           <button
             type="button"
             onClick={() => setFilter("all")}
-            className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "all"
-                ? "text-slate-950"
-                : "text-slate-600 hover:text-slate-950"
+                ? "bg-surface text-ink border border-border-hairline"
+                : "text-body hover:text-ink"
             }`}
           >
-            {filter === "all" && (
-              <motion.span
-                layoutId="ops-filter-pill"
-                className="absolute inset-0 -z-10 rounded-xl bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.1),0_1px_2px_-1px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5"
-                transition={{ type: "spring", stiffness: 500, damping: 38 }}
-              />
-            )}
             All Jobs
-            <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums transition-colors ${filter === "all" ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-700"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "all" ? "bg-brand-navy text-white" : "bg-slate-200 text-ink"}`}>
               {counts.all}
             </span>
           </button>
@@ -124,21 +116,14 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
           <button
             type="button"
             onClick={() => setFilter("review")}
-            className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "review"
-                ? "text-slate-950"
-                : "text-slate-600 hover:text-slate-950"
+                ? "bg-surface text-ink border border-border-hairline"
+                : "text-body hover:text-ink"
             }`}
           >
-            {filter === "review" && (
-              <motion.span
-                layoutId="ops-filter-pill"
-                className="absolute inset-0 -z-10 rounded-xl bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.1),0_1px_2px_-1px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5"
-                transition={{ type: "spring", stiffness: 500, damping: 38 }}
-              />
-            )}
             Awaiting Review
-            <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums transition-colors ${filter === "review" ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-700"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "review" ? "bg-review-amber text-white" : "bg-slate-200 text-ink"}`}>
               {counts.review}
             </span>
           </button>
@@ -146,21 +131,14 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
           <button
             type="button"
             onClick={() => setFilter("rework")}
-            className={`relative z-10 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "rework"
-                ? "text-slate-950"
-                : "text-slate-600 hover:text-slate-950"
+                ? "bg-surface text-ink border border-border-hairline"
+                : "text-body hover:text-ink"
             }`}
           >
-            {filter === "rework" && (
-              <motion.span
-                layoutId="ops-filter-pill"
-                className="absolute inset-0 -z-10 rounded-xl bg-white shadow-[0_1px_3px_0_rgba(15,23,42,0.1),0_1px_2px_-1px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5"
-                transition={{ type: "spring", stiffness: 500, damping: 38 }}
-              />
-            )}
             Rework Open
-            <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums transition-colors ${filter === "rework" ? "bg-rose-600 text-white" : "bg-slate-200 text-slate-700"}`}>
+            <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${filter === "rework" ? "bg-rework-rose text-white" : "bg-slate-200 text-ink"}`}>
               {counts.rework}
             </span>
           </button>
@@ -173,7 +151,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search job #, address, technician…"
-            className="w-full rounded-xl border border-slate-300/90 bg-white/95 px-3 py-1.5 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all shadow-2xs"
+            className="w-full rounded-xl border border-slate-300/90 bg-white/95 px-3 py-1.5 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
           />
           <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
           {searchQuery && (
@@ -201,7 +179,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                   setSearchQuery("");
                   setFilter("all");
                 }}
-                className="inline-flex min-h-10 items-center rounded-xl bg-white px-4 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-all active:scale-95 cursor-pointer"
+                className="inline-flex min-h-10 items-center rounded-xl bg-white px-4 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-[background-color,transform] active:scale-95 cursor-pointer"
               >
                 Reset filters &amp; search
               </button>
@@ -209,7 +187,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-sm shadow-[0_1px_3px_0_rgba(15,23,42,0.03),0_6px_20px_-4px_rgba(15,23,42,0.02)]">
+        <div className="overflow-x-auto rounded-xl border border-border-hairline bg-surface">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-slate-50/90 text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
               <tr>
@@ -285,7 +263,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <Link
                           href={`/ops/jobs/${j.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 shadow-2xs active:scale-95 transition-all"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 shadow-2xs active:scale-95 transition-[border-color,color,transform]"
                         >
                           Inspect &rarr;
                         </Link>

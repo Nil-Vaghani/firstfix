@@ -109,21 +109,17 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="relative mx-auto w-full max-w-md py-6 sm:py-12">
-      {/* Ambient background glow */}
-      <div className="ambient-glow -top-12 -left-12 h-64 w-64 bg-emerald-400/15" />
-      <div className="ambient-glow -bottom-12 -right-12 h-64 w-64 bg-teal-400/15" />
-
       <div className="relative text-center mb-8">
-        <div className="mx-auto mb-3 flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-xl shadow-emerald-500/25 ring-4 ring-emerald-50 transition-transform duration-300 hover:scale-105">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white">
           <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
           </svg>
         </div>
         <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
           {step === "request" ? (
-            <>Reset your <span className="gradient-accent">password</span></>
+            <>Reset your <span className="text-brand-navy">password</span></>
           ) : (
-            <>Set new <span className="gradient-accent">password</span></>
+            <>Set new <span className="text-brand-navy">password</span></>
           )}
         </h1>
         <p className="mt-1.5 text-xs text-slate-500 max-w-xs mx-auto font-medium">
@@ -133,11 +129,11 @@ export default function ResetPasswordPage() {
         </p>
       </div>
 
-      <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white/95 backdrop-blur-xl p-6 sm:p-8 shadow-[0_1px_0_0_rgba(255,255,255,0.9)_inset,0_12px_36px_-6px_rgba(15,23,42,0.08)]">
+      <div className="relative overflow-hidden rounded-3xl border border-border-hairline bg-surface p-6 sm:p-8">
         {/* Animated loading progress line */}
         {isLoading && (
           <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 animate-[pulseGlow_1.5s_infinite] w-full" />
+            <div className="h-full bg-brand-navy w-full" />
           </div>
         )}
 
@@ -167,7 +163,7 @@ export default function ResetPasswordPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-all shadow-2xs"
+                className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
                 placeholder="you@company.com"
               />
             </div>
@@ -175,7 +171,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.985] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="w-full min-h-11 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 active:scale-[0.985] transition-[background-color,transform] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               {isLoading ? (
                 <span className="inline-flex items-center gap-2">
@@ -218,7 +214,7 @@ export default function ResetPasswordPage() {
                     });
                   }
                 }}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all shadow-2xs ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                   fieldErrors.password
                     ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -254,7 +250,7 @@ export default function ResetPasswordPage() {
                     });
                   }
                 }}
-                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all shadow-2xs ${
+                className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
                   fieldErrors.confirmPassword
                     ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                     : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
@@ -267,7 +263,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.985] transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              className="w-full min-h-11 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 active:scale-[0.985] transition-[background-color,transform] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
               {isLoading ? (
                 <span className="inline-flex items-center gap-2">

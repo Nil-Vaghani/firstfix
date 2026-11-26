@@ -54,7 +54,7 @@ export async function sendPasswordResetEmail(email: string, token: string, name?
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: #f8fafc; border-radius: 12px; padding: 32px;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <div style="display: inline-block; width: 48px; height: 48px; background: #10b981; border-radius: 12px; text-align: center; line-height: 48px;">
+          <div style="display: inline-block; width: 48px; height: 48px; background: #0f172a; border-radius: 12px; text-align: center; line-height: 48px;">
             <span style="color: white; font-size: 20px; font-weight: bold;">F</span>
           </div>
           <h1 style="margin: 16px 0 0; color: #111827; font-size: 24px;">FirstFix</h1>
@@ -65,7 +65,7 @@ export async function sendPasswordResetEmail(email: string, token: string, name?
         <p style="font-size: 16px; color: #374151;">You requested a password reset for your FirstFix account. Click the button below to create a new password:</p>
         
         <div style="text-align: center; margin: 32px 0;">
-          <a href="${resetUrl}" style="display: inline-block; background: #10b981; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Reset Password</a>
+          <a href="${resetUrl}" style="display: inline-block; background: #0f172a; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Reset Password</a>
         </div>
         
         <p style="font-size: 14px; color: #6b7280;">This link will expire in 1 hour. If you didn't request this, you can safely ignore this email.</p>
@@ -113,7 +113,7 @@ export async function sendVerificationEmail(email: string, token: string, name?:
     <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: #f8fafc; border-radius: 12px; padding: 32px;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <div style="display: inline-block; width: 48px; height: 48px; background: #10b981; border-radius: 12px; text-align: center; line-height: 48px;">
+          <div style="display: inline-block; width: 48px; height: 48px; background: #0f172a; border-radius: 12px; text-align: center; line-height: 48px;">
             <span style="color: white; font-size: 20px; font-weight: bold;">F</span>
           </div>
           <h1 style="margin: 16px 0 0; color: #111827; font-size: 24px;">FirstFix</h1>
@@ -124,7 +124,7 @@ export async function sendVerificationEmail(email: string, token: string, name?:
         <p style="font-size: 16px; color: #374151;">Welcome to FirstFix! Please verify your email address by clicking the button below:</p>
         
         <div style="text-align: center; margin: 32px 0;">
-          <a href="${verifyUrl}" style="display: inline-block; background: #10b981; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Verify Email</a>
+          <a href="${verifyUrl}" style="display: inline-block; background: #0f172a; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Verify Email</a>
         </div>
         
         <p style="font-size: 14px; color: #6b7280;">If you didn't create this account, you can safely ignore this email.</p>
