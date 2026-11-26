@@ -68,7 +68,7 @@ async function collectDiagnostics(page: Page, extra: Record<string, unknown>) {
     };
     const panel = document
       .querySelector('[role="progressbar"]')
-      ?.closest("div.rounded-xl");
+      ?.closest("div.rounded-2xl, div.rounded-xl");
     const chain: { tag: string; cls: string; position: string }[] = [];
     let el: Element | null = panel ?? null;
     while (el && el !== document.body) {
@@ -208,7 +208,7 @@ test.describe("installer layout (real browser geometry)", () => {
     });
     await jobLink.click();
     await page.waitForURL(/\/install\/.+/, { timeout: 30_000 });
-    await expect(page.getByText("Prüfpunkte erfüllt").first()).toBeVisible({
+    await expect(page.getByText("Checks completed").first()).toBeVisible({
       timeout: 30_000,
     });
     const checkCount = await page.locator('li[id^="check-"]').count();
@@ -236,7 +236,7 @@ test.describe("installer layout (real browser geometry)", () => {
       };
       const panel = document
         .querySelector('[role="progressbar"]')
-        ?.closest("div.rounded-xl") as HTMLElement | null;
+        ?.closest("div.rounded-2xl, div.rounded-xl") as HTMLElement | null;
       if (!panel)
         return {
           ok: false as const,
@@ -299,7 +299,7 @@ test.describe("installer layout (real browser geometry)", () => {
         const positions: string[] = await page.evaluate(() => {
           const panel = document
             .querySelector('[role="progressbar"]')
-            ?.closest("div.rounded-xl") ?? null;
+            ?.closest("div.rounded-2xl, div.rounded-xl") ?? null;
           const out: string[] = [];
           let el: Element | null = panel;
           while (el && el !== document.body) {
