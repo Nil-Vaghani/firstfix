@@ -122,8 +122,8 @@ export default function LoginPage() {
         <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
           Sign in to <span className="text-brand-navy">FirstFix</span>
         </h1>
-        <p className="mt-1.5 text-xs text-slate-500 max-w-xs mx-auto font-medium">
-          Global Quality Verification SaaS for Clean-Energy Heating Rollouts
+        <p className="mt-1.5 text-xs text-body max-w-xs mx-auto font-medium">
+          Quality verification for clean-energy heating rollouts
         </p>
       </div>
 
