@@ -13,7 +13,7 @@ Heat-pump and clean-energy installations suffer from high return-visit rates (co
 
 **FirstFix closes this loophole:**
 1. **Field Installer Mobile App (`/install`)**: Mobile-first workflow. Sensor readings (pressure, flow temperature) are range-checked live against technical thresholds. Mandatory high-resolution photo uploads are validated via Cloudflare R2. The submission gate remains strictly locked until 100% of required checks pass.
-2. **Operations Dashboard (`/ops`)**: Real-time portfolio visibility for operations and HQ. Surfaces first-time-fix (FTF) rates, avoidable return-visit counts, total callback costs ($), and automated partner contractor scorecards identifying the primary rework drivers.
+2. **Operations Dashboard (`/ops`)**: Portfolio visibility up to date on every load for operations and HQ. Surfaces first-time-fix (FTF) rates, avoidable return-visit counts, total callback costs ($), and automated partner contractor scorecards identifying the primary rework drivers.
 3. **Formal Commissioning Protocol**: Generate and print standardized verification / handover certificates with one click.
 
 ---
@@ -47,7 +47,7 @@ For immediate evaluation in development or on a configured demo deployment:
 | Role | Email | Password | Surface | Focus |
 |---|---|---|---|---|
 | **Operations Manager** | `ops@demo.firstfix.app` | `DemoPass123!` | `/ops` | First-time-fix rate, callback costs, contractor scorecards & review |
-| **Field Installer** | `installer@demo.firstfix.app` | `DemoPass123!` | `/install` | Real-time mobile verification checklist, meter readings & photos |
+| **Field Installer** | `installer@demo.firstfix.app` | `DemoPass123!` | `/install` | Mobile verification checklist, meter readings & photos up to date on every load |
 | **Organization Admin** | `admin@demo.firstfix.app` | `DemoPass123!` | `/ops` | Full tenant management, contractor dispatch & organization settings |
 
 ---
