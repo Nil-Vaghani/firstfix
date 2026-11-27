@@ -48,21 +48,19 @@ are marked `[VERIFY]`. Never invent metrics, customers, or logos.
 Rule: unverified claims are removed from the landing until built.
 
 Landing-claim audit (final state — every landing claim is Verified or removed):
-| Claim | Status | File evidence |
+| Claim | Evidence file:line | Verdict |
 |---|---|---|
-| Offline-Resilient Mobile PWA | Removed | Removed from landing copy |
-| SHA-256 | Removed | Not claimed on landing |
-| EXIF / GPS geotagged | Removed | Removed from landing copy |
-| Audit logs | Removed | Not claimed on landing |
-| Dual sign-off | Removed | Not found in codebase |
-| Validated unique server-generated keys | Verified | `src/lib/storage.ts` & `src/app/api/photos/confirm/route.ts`; `Hero.tsx` ("Photo validated"), `FaqSection.tsx` |
-| Subsidy / Warranty Ready | Removed | Removed unverified subsidy/warranty claims from landing |
-| FAQ "customize tolerances per heat pump model" | Verified | `src/features/landing/components/FaqSection.tsx` (explains configurable min/max tolerances per check item) |
-| ">90% FTF target" | Verified | `src/app/ops/page.tsx`, `src/features/ops/components/ScorecardTable.tsx` |
-| "$280 industry-standard" | Verified | `src/lib/domain.ts` (`REWORK_COST_USD = 280`), `src/features/landing/components/SavingsCalculator.tsx` |
-| "18% industry average" | Verified | `src/features/landing/components/SavingsCalculator.tsx` (editable default assumption, labeled illustrative) |
-| ROI calculator "83% reduction" | Removed | Not claimed; calculator output labeled illustrative |
-| "1-Click" / auto-login | Removed | Landing CTA labeled "Try the live demo" -> `/login` |
+| Server-enforced verification gate (blocks incomplete jobs on-site) | `src/lib/domain.ts:88` (`gateState`), `src/app/actions.ts:251` (`prisma.$transaction` in `submitJob`), `src/app/ci-postgres-coverage.test.ts:400` | Verified |
+| Photo validation & unique server-generated keys (5 MB limit, magic-bytes inspection) | `src/lib/storage.ts:107` (UUID key), `src/lib/storage.ts:38` (MIME types), `src/lib/storage.ts:45` (5 MB limit), `src/lib/storage.ts:162` (magic bytes), `src/features/landing/components/FaqSection.tsx:9` | Verified |
+| Range-checked sensor readings live against thresholds | `src/lib/domain.ts:27` (`checkPasses` for `READING`), `src/lib/domain.ts:50` (`checkProblem`), `src/features/installer/components/CheckInputs/ReadingInput.tsx:42`, `src/features/landing/components/Hero.tsx:23` | Verified |
+| Real-time First-Time-Fix rates and contractor scorecards | `src/lib/domain.ts:168` (`metrics` FTF formula), `src/lib/domain.ts:192` (`scorecards`), `src/app/ops/page.tsx:57` | Verified |
+| Avoided callback cost calculator ($280 / callback baseline) | `src/lib/domain.ts:163` (`REWORK_COST_USD = 280`), `src/features/landing/components/SavingsCalculator.tsx:18,21-27` (editable assumptions, illustrative output) | Verified |
+| Offline-Resilient Mobile PWA | Removed from landing copy (`src/app/page.tsx`) | Removed |
+| SHA-256 hash validation | Removed from landing copy (`src/app/page.tsx`) | Removed |
+| EXIF / GPS geotagging | Removed from landing copy (`src/app/page.tsx`) | Removed |
+| Dual sign-off | Removed from landing copy (`src/app/page.tsx`) | Removed |
+| Immutable photo storage | Removed from landing copy (commit `0fdf0a7`, replaced with validated unique keys) | Removed |
+| Subsidy / warranty compliance guarantee | Removed from landing copy (`src/app/page.tsx`) | Removed |
 
 All of the above require code verification before being repeated in copy.
 

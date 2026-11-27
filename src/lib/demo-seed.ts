@@ -64,7 +64,18 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
 
 let seedingPromise: Promise<void> | null = null;
 
+export function isDemoMode(): boolean {
+  return (
+    process.env.DEMO_MODE === "true" ||
+    process.env.NEXT_PUBLIC_DEMO_MODE === "true"
+  );
+}
+
 export async function ensureDemoSeed(): Promise<void> {
+  if (!isDemoMode()) {
+    console.warn("[DemoSeed] Refusing to run demo seed: demo mode is disabled");
+    return;
+  }
   // Concurrency guard: avoid concurrent seed runs in the same instance
   if (seedingPromise) {
     return seedingPromise;
@@ -79,8 +90,20 @@ export async function ensureDemoSeed(): Promise<void> {
 
 async function runSeed(): Promise<void> {
   try {
+    const demoPassword = process.env.DEMO_PASSWORD;
+    const opsEmail = process.env.DEMO_OPS_EMAIL;
+    const adminEmail = process.env.DEMO_ADMIN_EMAIL;
+    const installerEmail = process.env.DEMO_INSTALLER_EMAIL;
+
+    if (!demoPassword || !opsEmail || !adminEmail || !installerEmail) {
+      console.warn(
+        "[DemoSeed] Missing required DEMO_* environment variables (DEMO_PASSWORD, DEMO_OPS_EMAIL, DEMO_ADMIN_EMAIL, DEMO_INSTALLER_EMAIL); refusing to seed"
+      );
+      return;
+    }
+
     const existingOps = await prisma.user.findFirst({
-      where: { email: "ops@demo.firstfix.app" },
+      where: { email: opsEmail },
       select: { id: true },
     });
 
@@ -100,15 +123,15 @@ async function runSeed(): Promise<void> {
       },
     }));
 
-    const passwordHash = await hashPassword("DemoPass123!");
+    const passwordHash = await hashPassword(demoPassword);
     const DEMO_INSTALLER_NAME = "Marcus Weber";
 
     const [, , installerUser] = await Promise.all([
       prisma.user.upsert({
-        where: { email: "admin@demo.firstfix.app" },
+        where: { email: adminEmail },
         update: { passwordHash, status: "ACTIVE" },
         create: {
-          email: "admin@demo.firstfix.app",
+          email: adminEmail,
           passwordHash,
           name: "Alex Becker",
           role: "ORG_ADMIN",
@@ -118,10 +141,10 @@ async function runSeed(): Promise<void> {
         },
       }),
       prisma.user.upsert({
-        where: { email: "ops@demo.firstfix.app" },
+        where: { email: opsEmail },
         update: { passwordHash, status: "ACTIVE" },
         create: {
-          email: "ops@demo.firstfix.app",
+          email: opsEmail,
           passwordHash,
           name: "Kara Fischer",
           role: "OPS",
@@ -131,10 +154,10 @@ async function runSeed(): Promise<void> {
         },
       }),
       prisma.user.upsert({
-        where: { email: "installer@demo.firstfix.app" },
+        where: { email: installerEmail },
         update: { passwordHash, status: "ACTIVE" },
         create: {
-          email: "installer@demo.firstfix.app",
+          email: installerEmail,
           passwordHash,
           name: DEMO_INSTALLER_NAME,
           role: "INSTALLER",

@@ -150,7 +150,7 @@ export function ShellFooter() {
             Terms &amp; Legal Notice
           </Link>
           <span className="text-muted" aria-hidden="true">·</span>
-          <a href="mailto:pilot@demo.firstfix.app" className="hover:text-ink transition-colors">
+          <a href="mailto:contact@firstfix.app" className="hover:text-ink transition-colors">
             Contact
           </a>
         </div>

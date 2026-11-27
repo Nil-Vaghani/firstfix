@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getBuildInfo } from "@/lib/build-info";
-import { ensureDemoSeed } from "@/lib/demo-seed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,9 +17,13 @@ export async function GET() {
     // Test database connectivity
     await prisma.$queryRaw`SELECT 1`;
     
-    // Auto-seed if database has 0 users
+    // Auto-seed only if database has 0 users and demo mode is explicitly enabled
     const userCount = await prisma.user.count();
-    if (userCount === 0) {
+    const isDemoMode =
+      process.env.DEMO_MODE === "true" ||
+      process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+    if (userCount === 0 && isDemoMode) {
+      const { ensureDemoSeed } = await import("@/lib/demo-seed");
       await ensureDemoSeed();
     }
     
