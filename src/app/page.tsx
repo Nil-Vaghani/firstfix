@@ -17,7 +17,7 @@ export default function Home() {
             Stop paying for the second visit.
           </h1>
           <p className="mt-5 text-base leading-relaxed font-sans text-body sm:text-lg">
-            Every repeat truck roll costs your rollout margin. FirstFix blocks incomplete jobs on-site until required meter readings and photo checks pass—giving operations real-time first-time-fix rates and contractor scorecards.
+            Every repeat truck roll costs your rollout margin. FirstFix blocks incomplete jobs on-site until required meter readings and photo checks pass—giving operations first-time-fix rates and contractor scorecards up to date on every load.
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <Link

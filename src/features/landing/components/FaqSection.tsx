@@ -14,7 +14,7 @@ const FAQS = [
   },
   {
     q: "How do subcontractor scorecards help operations?",
-    a: "Operations managers see real-time First-Time-Fix percentages, repeat visit counts, and callback cost attribution per subcontracted crew, making it clear which partner or check type drives rework.",
+    a: "Operations managers see First-Time-Fix percentages, repeat visit counts, and callback cost attribution up to date on every load per subcontracted crew, making it clear which partner or check type drives rework.",
   },
 ];
 
