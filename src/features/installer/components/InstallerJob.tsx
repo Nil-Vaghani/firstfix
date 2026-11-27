@@ -322,7 +322,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
           <div data-gate-state={gatePhase}>
             <Button
               size="field"
-              className="gate-unlock-target w-full text-base font-semibold"
+              className="gate-unlock-target w-full text-base font-semibold disabled:bg-slate-200 disabled:text-slate-600"
               disabled={!gate.canSubmit || submitting || submitted}
               onClick={onSubmit}
             >
@@ -339,17 +339,20 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                   ? "Submitting …"
                   : submitted
                     ? "Submitted"
-                    : gate.canSubmit
-                      ? "Complete & submit job"
-                      : formatStillOpen(gate.blocking.length)}
+                    : "Complete & submit job"}
               </span>
             </Button>
           </div>
           {submitMsg && <p role="alert" className="mt-2 text-center text-sm font-medium text-rework-rose">{submitMsg}</p>}
           {!gate.canSubmit && (
-            <p className="mt-2 text-center text-sm text-body leading-relaxed">
-              {deInstaller.submitHint}
-            </p>
+            <div className="mt-2 text-center">
+              <p className="text-sm font-semibold text-slate-800">
+                {formatStillOpen(gate.blocking.length)}
+              </p>
+              <p className="mt-1 text-xs text-body leading-relaxed">
+                {deInstaller.submitHint}
+              </p>
+            </div>
           )}
         </Card>
       )}
