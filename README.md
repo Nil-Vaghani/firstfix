@@ -14,7 +14,7 @@ Heat-pump and clean-energy installations suffer from high return-visit rates (co
 **FirstFix closes this loophole:**
 1. **Field Installer Mobile App (`/install`)**: Mobile-first workflow. Sensor readings (pressure, flow temperature) are range-checked live against technical thresholds. Mandatory high-resolution photo uploads are validated via Cloudflare R2. The submission gate remains strictly locked until 100% of required checks pass.
 2. **Operations Dashboard (`/ops`)**: Real-time portfolio visibility for operations and HQ. Surfaces first-time-fix (FTF) rates, avoidable return-visit counts, total callback costs ($), and automated partner contractor scorecards identifying the primary rework drivers.
-3. **Formal Commissioning Protocol**: Generate and print standardized handover and warranty sign-off certificates with one click.
+3. **Formal Commissioning Protocol**: Generate and print standardized verification / handover certificates with one click.
 
 ---
 
