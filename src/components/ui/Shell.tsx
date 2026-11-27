@@ -136,6 +136,7 @@ export function LogoutButton({ label, buttonClassName }: { label: string; button
 export function ShellFooter() {
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
+  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app";
 
   return (
     <footer className="mt-auto border-t border-border-hairline bg-surface py-5 text-sm text-body">
@@ -150,7 +151,7 @@ export function ShellFooter() {
             Terms &amp; Legal Notice
           </Link>
           <span className="text-muted" aria-hidden="true">·</span>
-          <a href="mailto:contact@firstfix.app" className="hover:text-ink transition-colors">
+          <a href={`mailto:${contactEmail}`} className="hover:text-ink transition-colors">
             Contact
           </a>
         </div>

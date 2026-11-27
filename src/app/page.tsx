@@ -6,7 +6,7 @@ import { FaqSection } from "@/features/landing/components/FaqSection";
 import { RequestPilot } from "@/features/landing/components/RequestPilot";
 
 export default function Home() {
-  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@firstfix.app";
+  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app";
 
   return (
     <div className="space-y-16 pb-20 pt-2">

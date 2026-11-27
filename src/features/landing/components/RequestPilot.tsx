@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 export function RequestPilot({
-  contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@firstfix.app",
+  contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app",
 }: {
   contactEmail?: string;
 }) {
