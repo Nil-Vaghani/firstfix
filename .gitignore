@@ -57,8 +57,7 @@ FULL_GUJARATI.md
 # Third-party documents (ask before committing)
 docs/*.pdf
 
-# QA scripts, screenshot artifacts, and local DB files
-scripts/qa/
+# QA screenshot artifacts and local DB files
 review-shots*/
 review-shots.zip
 qa_sweep.mjs
