@@ -54,6 +54,9 @@ CODE_REVIEW.md
 IMPROVEMENT_PLAN.md
 FULL_GUJARATI.md
 
+# Third-party documents (ask before committing)
+docs/*.pdf
+
 # QA scripts, screenshot artifacts, and local DB files
 scripts/qa/
 review-shots*/
