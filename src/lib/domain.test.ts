@@ -513,6 +513,7 @@ describe("Domain Logic - Metrics", () => {
     };
 
     it("never renders unless every required check passed and job is VERIFIED/CLOSED", () => {
+      // Failing checks block statement even if VERIFIED or CLOSED
       expect(
         buildCertificateStatement({
           checks: [passingCheck, failingCheck],
@@ -526,8 +527,8 @@ describe("Domain Logic - Metrics", () => {
 
       expect(
         buildCertificateStatement({
-          checks: [passingCheck],
-          status: JobStatus.SUBMITTED,
+          checks: [passingCheck, failingCheck],
+          status: JobStatus.CLOSED,
           recordedDate: new Date("2026-05-12T10:00:00Z"),
           installerName: "M. Huber",
           verifierName: "Kara Fischer",
@@ -535,6 +536,26 @@ describe("Domain Logic - Metrics", () => {
         })
       ).toBeNull();
 
+      // Non-terminal statuses always blocked, even if all checks pass
+      for (const nonPrintStatus of [
+        JobStatus.ASSIGNED,
+        JobStatus.IN_PROGRESS,
+        JobStatus.SUBMITTED,
+        JobStatus.REWORK,
+      ]) {
+        expect(
+          buildCertificateStatement({
+            checks: [passingCheck],
+            status: nonPrintStatus,
+            recordedDate: new Date("2026-05-12T10:00:00Z"),
+            installerName: "M. Huber",
+            verifierName: "Kara Fischer",
+            verifiedAt: new Date("2026-05-12T14:30:00Z"),
+          })
+        ).toBeNull();
+      }
+
+      // Empty checks blocked
       expect(
         buildCertificateStatement({
           checks: [],
@@ -547,20 +568,23 @@ describe("Domain Logic - Metrics", () => {
       ).toBeNull();
     });
 
-    it("renders factual check-based statement when all required checks pass and status is VERIFIED", () => {
-      const statement = buildCertificateStatement({
-        checks: [passingCheck],
-        status: JobStatus.VERIFIED,
-        recordedDate: new Date("2026-05-12T10:00:00Z"),
-        installerName: "M. Huber",
-        verifierName: "Kara Fischer",
-        verifiedAt: new Date("2026-05-12T14:30:00Z"),
-      });
-      expect(statement).toContain("The checks listed above were recorded as passed for this job on");
-      expect(statement).toContain("by M. Huber. Verified by Kara Fischer on");
-      expect(statement).not.toContain("tightness testing");
-      expect(statement).not.toContain("hydraulic calibration");
-      expect(statement).not.toContain("industry standards");
+    it("renders factual check-based statement when all required checks pass and status is VERIFIED or CLOSED", () => {
+      for (const validStatus of [JobStatus.VERIFIED, JobStatus.CLOSED]) {
+        const statement = buildCertificateStatement({
+          checks: [passingCheck],
+          status: validStatus,
+          recordedDate: new Date("2026-05-12T10:00:00Z"),
+          installerName: "M. Huber",
+          verifierName: "Kara Fischer",
+          verifiedAt: new Date("2026-05-12T14:30:00Z"),
+        });
+        expect(statement).not.toBeNull();
+        expect(statement).toContain("The checks listed above were recorded as passed for this job on");
+        expect(statement).toContain("by M. Huber. Verified by Kara Fischer on");
+        expect(statement).not.toContain("tightness testing");
+        expect(statement).not.toContain("hydraulic calibration");
+        expect(statement).not.toContain("industry standards");
+      }
     });
   });
 });

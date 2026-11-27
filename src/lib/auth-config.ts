@@ -62,14 +62,65 @@ export const authConfig: NextAuthConfig = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
         rememberMe: { label: "Remember me", type: "checkbox" },
+        demoRole: { label: "Demo Role", type: "text" },
       },
       async authorize(credentials, req) {
+        const isDemoMode =
+          process.env.DEMO_MODE === "true" ||
+          process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+
+        if (credentials?.demoRole) {
+          if (!isDemoMode) {
+            return null;
+          }
+          const role = credentials.demoRole as string;
+          const roleEmailMap: Record<string, string | undefined> = {
+            ops: process.env.DEMO_OPS_EMAIL,
+            installer: process.env.DEMO_INSTALLER_EMAIL,
+            admin: process.env.DEMO_ADMIN_EMAIL,
+          };
+          const targetEmail = roleEmailMap[role];
+          const targetRole =
+            role === "ops"
+              ? "OPS"
+              : role === "installer"
+                ? "INSTALLER"
+                : role === "admin"
+                  ? "ORG_ADMIN"
+                  : null;
+          if (!targetRole && !targetEmail) return null;
+
+          const { ensureDemoSeed } = await import("@/lib/demo-seed");
+          await ensureDemoSeed();
+
+          const { prisma } = await import("@/lib/db");
+          const user = await prisma.user.findFirst({
+            where: targetEmail ? { email: targetEmail } : { role: targetRole! },
+            include: { organization: { select: { id: true, slug: true } } },
+          });
+
+          if (!user || user.status !== "ACTIVE") {
+            return null;
+          }
+
+          return {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+            organizationId: user.organizationId,
+            organizationSlug: user.organization?.slug ?? null,
+          };
+        }
+
         if (!credentials?.email || !credentials?.password) {
           return null;
         }
 
         const email = credentials.email as string;
-        const isDemo = email.endsWith("@demo.firstfix.app");
+        const isDemo =
+          isDemoMode &&
+          Boolean(process.env.DEMO_DOMAIN && email.endsWith(`@${process.env.DEMO_DOMAIN}`));
 
         // Shared IP + account throttling backed by PostgreSQL. Denied
         // attempts return null exactly like bad credentials, so neither

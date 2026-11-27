@@ -206,8 +206,13 @@ test.describe("installer layout (real browser geometry)", () => {
     await expect(jobLink, `job ${JOB_NUMBER} listed on /install`).toBeVisible({
       timeout: 30_000,
     });
-    await jobLink.click();
-    await page.waitForURL(/\/install\/.+/, { timeout: 30_000 });
+    const href = await jobLink.getAttribute("href");
+    if (href) {
+      await page.goto(href, { waitUntil: "domcontentloaded" });
+    } else {
+      await jobLink.click();
+      await page.waitForURL(/\/install\/.+/, { timeout: 30_000 });
+    }
     await expect(page.getByText("Checks completed").first()).toBeVisible({
       timeout: 30_000,
     });
@@ -419,18 +424,10 @@ test.describe("installer layout (real browser geometry)", () => {
     });
   }
 
-  test("desktop keeps sticky sidebar at 1280x900 without covering checks", async ({
+  test("desktop keeps sticky sidebar at 1280x720 without covering checks", async ({
     browser,
   }) => {
-    // Skipped, not removed: the seeded fixture page cannot scroll far enough
-    // to reach the sticky engagement window (content-height limitation, not
-    // a layout defect — manual inspection looks correct). All assertions
-    // below are preserved for re-enabling with a taller fixture.
-    test.skip(
-      true,
-      "Desktop sticky behavior is not currently verified because the page cannot reach the sticky engagement window."
-    );
-    const viewport = { width: 1280, height: 900 };
+    const viewport = { width: 1280, height: 720 };
     const context = await browser.newContext({
       baseURL: BASE_URL,
       viewport,
@@ -568,7 +565,7 @@ test.describe("installer layout (real browser geometry)", () => {
       const stickEnd =
         (top.parent.docBottom ?? 0) - (top.sidebar.height ?? 0) - 16;
       const engageY = Math.min(
-        Math.max(0, stickStart + 300),
+        Math.round((stickStart + stickEnd) / 2),
         top.maxScroll
       );
       if (!(engageY > stickStart + 10 && engageY < stickEnd - 10)) {

@@ -18,17 +18,46 @@ Heat-pump and clean-energy installations suffer from high return-visit rates (co
 
 ---
 
-## 1-Click Demo Accounts
+## 1-Click Demo Accounts & Separate Demo Deployment
 
-> **Safety notice:** Demo credentials are for **local development only** — production databases are strictly **NOT seeded with demo data**. The database seed script enforces safety guards preventing execution against production environments.
+> **Safety notice:** Demo credentials are for **local development only** — production databases are strictly **NOT seeded with demo data**. Demo credentials and quick-login shortcuts are strictly **disabled by default in production builds**. Production client bundles contain **zero demo passwords and zero demo emails**. Server-side demo seeding endpoints refuse to run when demo mode is disabled.
 
-For immediate evaluation in development or on the demo deployment:
+### Deploying a Separate Demo Instance
+To host a publicly evaluable or internal demo instance without exposing production data:
+1. **Dedicated Database**: Configure an isolated database (`DATABASE_URL`). Never point a demo deployment at a production database.
+2. **Environment Variables**:
+   ```bash
+   # Enable demo mode and UI shortcuts
+   DEMO_MODE="true"
+   NEXT_PUBLIC_DEMO_MODE="true"
+   DEMO_PASSWORD="DemoPass123!"
+   DEMO_OPS_EMAIL="ops@demo.firstfix.app"
+   DEMO_INSTALLER_EMAIL="installer@demo.firstfix.app"
+   DEMO_ADMIN_EMAIL="admin@demo.firstfix.app"
+   DEMO_DOMAIN="demo.firstfix.app"
+   ALLOW_DEMO_SEED="true"
+   ```
+3. **Database Reset & Seeding**:
+   ```bash
+   ALLOW_DEMO_SEED=true npm run db:reset
+   ```
+
+For immediate evaluation in development or on a configured demo deployment:
 
 | Role | Email | Password | Surface | Focus |
 |---|---|---|---|---|
 | **Operations Manager** | `ops@demo.firstfix.app` | `DemoPass123!` | `/ops` | First-time-fix rate, callback costs, contractor scorecards & review |
 | **Field Installer** | `installer@demo.firstfix.app` | `DemoPass123!` | `/install` | Real-time mobile verification checklist, meter readings & photos |
 | **Organization Admin** | `admin@demo.firstfix.app` | `DemoPass123!` | `/ops` | Full tenant management, contractor dispatch & organization settings |
+
+---
+
+## Commissioning / Protocol Print Gating Policy
+
+FirstFix enforces a single, non-negotiable rule across all surfaces:
+- **Print Permitted**: A job protocol can be printed or exported **strictly when the job status is `VERIFIED` or `CLOSED`** and all required checks have passed (`gateState(checks).canSubmit === true`).
+- **Print Gated**: For all other statuses (`ASSIGNED`, `IN_PROGRESS`, `SUBMITTED`, `REWORK`), the print button is disabled with the explicit message `"Available once job is verified"`, and the legal "Statement of verification" text is withheld (`null`).
+- **Clean A4 Output**: Dedicated print stylesheets hide interactive UI buttons, internal quality review panels, and visit histories, ensuring clean black-and-white A4 printing with intact metadata, readings, and signature blocks.
 
 ---
 
@@ -101,11 +130,17 @@ npx tsc --noEmit
 # Linting
 npm run lint
 
-# Unit & integration test suites
+# Unit test suites (in-memory mock suites)
 npm test
 
+# Real PostgreSQL integration test suite (21 DB-gated suites including tenant isolation & verification gate)
+# Start a local postgres cluster or provide a disposable database:
+createdb -h localhost -p 5432 -U postgres firstfix_test
+DATABASE_URL="postgresql://postgres@localhost:5432/firstfix_test" npx prisma db push
+DATABASE_URL="postgresql://postgres@localhost:5432/firstfix_test" npm test
+
 # E2E installer layout & responsive checks (Playwright)
-npm run test:e2e:layout
+E2E_INSTALLER_EMAIL=installer@demo.firstfix.app E2E_INSTALLER_PASSWORD=DemoPass123! npm run test:e2e:layout
 
 # Full production build
 npm run build

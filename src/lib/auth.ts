@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { prisma } from "./db";
 import { verifyPassword, hashPassword } from "./password";
 import { ForbiddenError, UnauthorizedError } from "./errors";
-import { ensureDemoSeed } from "./demo-seed";
 
 export type UserRole = "SUPER_ADMIN" | "ORG_ADMIN" | "OPS" | "INSTALLER" | "SUBCONTRACTOR_MANAGER" | "VIEWER";
 
@@ -126,8 +125,16 @@ export async function validateCredentials(email: string, password: string): Prom
     include: { organization: { select: { id: true, slug: true } } },
   });
 
-  // Auto-seed demo accounts if unseeded in live database
-  if (!user && (email.endsWith("@demo.firstfix.app") || email.includes("demo.firstfix"))) {
+  // Auto-seed demo accounts if unseeded in live database and demo mode is enabled
+  const isDemoMode =
+    process.env.DEMO_MODE === "true" ||
+    process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+  if (
+    isDemoMode &&
+    !user &&
+    Boolean(process.env.DEMO_DOMAIN && email.endsWith(`@${process.env.DEMO_DOMAIN}`))
+  ) {
+    const { ensureDemoSeed } = await import("./demo-seed");
     await ensureDemoSeed();
     user = await prisma.user.findUnique({
       where: { email },
