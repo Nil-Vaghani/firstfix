@@ -1,13 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { getContactEmail } from "@/lib/contact";
 
 export function RequestPilot({
-  contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app",
+  contactEmail: explicitEmail,
 }: {
-  contactEmail?: string;
+  contactEmail?: string | null;
 }) {
+  const contactEmail = explicitEmail ?? getContactEmail();
   const [submitted, setSubmitted] = useState(false);
+
+  if (!contactEmail) {
+    return null;
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
