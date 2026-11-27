@@ -158,6 +158,7 @@ test.describe("installer layout (real browser geometry)", () => {
     const page = await context.newPage();
     const net = watchNetwork(page);
     await page.goto("/login?callbackUrl=/install", { waitUntil: "domcontentloaded" });
+    await page.waitForLoadState("networkidle").catch(() => {});
     await page.getByLabel("Email address").fill(EMAIL);
     // Password value is never logged; fill does not print it.
     await page.getByLabel("Password").fill(PASSWORD);
@@ -424,6 +425,22 @@ test.describe("installer layout (real browser geometry)", () => {
     });
   }
 
+  /**
+   * WHAT THIS TEST PROVES:
+   * 1. Multi-column Desktop Grid: At desktop viewports (1280x720, lg breakpoint),
+   *    the installer job layout splits into a 2-column CSS Grid:
+   *    - Column 1: Primary checklist items (`ul` with `lg:col-start-1`).
+   *    - Column 2: Sticky aside containing the progress indicator, readings summary,
+   *      and submission gate (`div` with `lg:col-start-2 lg:sticky lg:top-4`).
+   * 2. Sticky Positioning: Proves that the sidebar element computes to `position: sticky`,
+   *    `top: 16px` (`top-4`), and `align-self: start` (`self-start`).
+   * 3. Scroll Pinning: When the user scrolls vertically into the sticky engagement
+   *    window (calculated from `naturalTop - 16px` to `parent.docBottom - sidebar.height - 16px`),
+   *    the sidebar sticks at `viewportTop: 16px` (within 2px tolerance) instead of scrolling off-screen.
+   * 4. Zero Obstruction: Proves that the sticky sidebar in column 2 never intersects
+   *    or covers any check items (`li[id^="check-"]`) in column 1 at any point during scroll.
+   * 5. No Horizontal Overflow: Verifies `scrollWidth - clientWidth <= 1px` across desktop scrolling.
+   */
   test("desktop keeps sticky sidebar at 1280x720 without covering checks", async ({
     browser,
   }) => {
