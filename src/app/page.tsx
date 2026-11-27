@@ -4,9 +4,10 @@ import { Hero } from "@/features/landing/components/Hero";
 import { SavingsCalculator } from "@/features/landing/components/SavingsCalculator";
 import { FaqSection } from "@/features/landing/components/FaqSection";
 import { RequestPilot } from "@/features/landing/components/RequestPilot";
+import { getContactEmail } from "@/lib/contact";
 
 export default function Home() {
-  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app";
+  const contactEmail = getContactEmail();
 
   return (
     <div className="space-y-16 pb-20 pt-2">
@@ -112,26 +113,28 @@ export default function Home() {
       </section>
 
       {/* Request a pilot — 2-column split */}
-      <section aria-label="Request a pilot" className="rounded-xl border border-border-hairline bg-surface p-6 sm:p-10">
-        <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-start">
-          <div>
-            <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
-              Request a pilot
-            </h2>
-            <p className="mt-2 text-base leading-relaxed text-body">
-              Run FirstFix on your next heat-pump rollout and measure your first-time-fix rate on live jobs.
-            </p>
-            <p className="mt-4 text-sm text-body">
-              Prefer direct email? Write to{" "}
-              <a href={`mailto:${contactEmail}`} className="font-semibold text-brand-navy underline">
-                {contactEmail}
-              </a>
-              .
-            </p>
+      {contactEmail && (
+        <section aria-label="Request a pilot" className="rounded-xl border border-border-hairline bg-surface p-6 sm:p-10">
+          <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-start">
+            <div>
+              <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
+                Request a pilot
+              </h2>
+              <p className="mt-2 text-base leading-relaxed text-body">
+                Run FirstFix on your next heat-pump rollout and measure your first-time-fix rate on live jobs.
+              </p>
+              <p className="mt-4 text-sm text-body">
+                Prefer direct email? Write to{" "}
+                <a href={`mailto:${contactEmail}`} className="font-semibold text-brand-navy underline">
+                  {contactEmail}
+                </a>
+                .
+              </p>
+            </div>
+            <RequestPilot contactEmail={contactEmail} />
           </div>
-          <RequestPilot contactEmail={contactEmail} />
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

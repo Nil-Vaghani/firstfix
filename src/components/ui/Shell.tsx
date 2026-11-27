@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { shellCopyForPath, shellActiveForPath } from "@/lib/shell-copy";
+import { getContactEmail } from "@/lib/contact";
 import { ensureCsrfToken } from "@/lib/csrf-client";
 import { logoutAction } from "@/app/auth-actions";
 
@@ -136,7 +137,7 @@ export function LogoutButton({ label, buttonClassName }: { label: string; button
 export function ShellFooter() {
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
-  const contactEmail = process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@firstfix.app";
+  const contactEmail = getContactEmail();
 
   return (
     <footer className="mt-auto border-t border-border-hairline bg-surface py-5 text-sm text-body">
@@ -150,10 +151,14 @@ export function ShellFooter() {
           <Link href="/terms" className="hover:text-ink transition-colors">
             Terms &amp; Legal Notice
           </Link>
-          <span className="text-muted" aria-hidden="true">·</span>
-          <a href={`mailto:${contactEmail}`} className="hover:text-ink transition-colors">
-            Contact
-          </a>
+          {contactEmail && (
+            <>
+              <span className="text-muted" aria-hidden="true">·</span>
+              <a href={`mailto:${contactEmail}`} className="hover:text-ink transition-colors">
+                Contact
+              </a>
+            </>
+          )}
         </div>
       </div>
     </footer>
