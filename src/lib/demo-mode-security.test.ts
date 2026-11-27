@@ -32,7 +32,7 @@ jest.mock("@/lib/db", () => ({
     $queryRaw: jest.fn().mockResolvedValue([{ 1: 1 }]),
     user: {
       count: () => mockUserCount(),
-      findFirst: (...args: any[]) => mockFindFirst(...args),
+      findFirst: (...args: unknown[]) => mockFindFirst(...args),
       findUnique: jest.fn().mockResolvedValue(null),
     },
     job: {
@@ -90,19 +90,19 @@ describe("Demo-mode security enforcement", () => {
 
     it("rejects NextAuth credentials authorize for demoRole 'admin' with null", async () => {
       const provider = getCredentialsProvider();
-      const result = await provider.authorize({ demoRole: "admin" }, {} as any);
+      const result = await provider.authorize({ demoRole: "admin" }, {} as unknown);
       expect(result).toBeNull();
     });
 
     it("rejects NextAuth credentials authorize for demoRole 'ops' with null", async () => {
       const provider = getCredentialsProvider();
-      const result = await provider.authorize({ demoRole: "ops" }, {} as any);
+      const result = await provider.authorize({ demoRole: "ops" }, {} as unknown);
       expect(result).toBeNull();
     });
 
     it("rejects NextAuth credentials authorize for demoRole 'installer' with null", async () => {
       const provider = getCredentialsProvider();
-      const result = await provider.authorize({ demoRole: "installer" }, {} as any);
+      const result = await provider.authorize({ demoRole: "installer" }, {} as unknown);
       expect(result).toBeNull();
     });
 
@@ -113,7 +113,7 @@ describe("Demo-mode security enforcement", () => {
       };
       const result = await provider.authorize(
         { demoRole: "ops", csrfToken: "test" },
-        mockReq as any
+        mockReq as unknown
       );
       expect(result).toBeNull();
       // Verify prisma.user.findFirst was never even queried for demoRole
@@ -178,7 +178,10 @@ describe("Demo-mode security enforcement", () => {
       });
 
       const provider = getCredentialsProvider();
-      const result = await provider.authorize({ demoRole: "ops" }, {} as any) as any;
+      const result = (await provider.authorize({ demoRole: "ops" }, {} as unknown)) as {
+        email?: string;
+        role?: string;
+      } | null;
       expect(result).not.toBeNull();
       expect(result?.email).toBe("ops@demo.firstfix.app");
       expect(result?.role).toBe("OPS");
