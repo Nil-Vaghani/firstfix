@@ -68,7 +68,7 @@ FirstFix enforces a single, non-negotiable rule across all surfaces:
 - **Quarantine-to-Final Cloudflare R2 Upload Pipeline**: Direct-to-storage presigned `PUT` upload URLs (5-minute TTL) with magic-byte inspection (JPEG, PNG, WebP, HEIC) preventing MIME-spoofing attacks. Assets are quarantined under `/temp/` and promoted atomically to permanent storage paths under unique server-generated keys upon confirmation. An automated background worker reconciles and purges abandoned or expired uploads. Includes graceful local fallback (`storageAvailable = false`) when R2 credentials are omitted.
 - **Defense-in-Depth Security**:
   - Double-submit CSRF protection on all server actions and mutations (`firstfix_csrf` cookie).
-  - Multi-tier login throttling combining IP and account-level failure tracking (5 failed attempts → 15-minute lockout).
+  - Multi-tier login throttling combining IP rate-limiting and account-level failure tracking (5 failed attempts → 15-minute lockout). Note: Account lockout is enforced per target account; this defends against distributed credential-stuffing attacks at the accepted trade-off of a potential denial-of-service vector against known user emails (partially mitigated by IP throttling).
   - Bcrypt password hashing (cost factor 12) with timing-attack mitigation (dummy hash verification on missing users).
   - Hardened Content Security Policy (CSP) with Strict Transport Security (HSTS) and restrictive Permissions-Policy.
 - **Distributed PostgreSQL Rate Limiting**: Shared BigInt window rate limiter supporting multi-instance deployments with fail-open operational telemetry.

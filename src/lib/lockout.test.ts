@@ -101,4 +101,50 @@ describe("account lockout enforcement", () => {
     expect(update.data.failedLoginAttempts).toBe(5);
     expect(new Date(update.data.lockedUntil).getTime()).toBeGreaterThan(Date.now());
   });
+
+  it("increments failedLoginAttempts by exactly +1 per failure and locks on the 5th attempt", async () => {
+    let currentAttempts = 0;
+    let currentLockedUntil: Date | null = null;
+
+    mockFindUnique.mockImplementation(() =>
+      Promise.resolve(
+        activeUser({
+          failedLoginAttempts: currentAttempts,
+          lockedUntil: currentLockedUntil,
+        })
+      )
+    );
+
+    mockUpdate.mockImplementation(({ data }: { data: { failedLoginAttempts?: number; lockedUntil?: Date | null } }) => {
+      if (data.failedLoginAttempts !== undefined) {
+        currentAttempts = data.failedLoginAttempts;
+      }
+      if (data.lockedUntil !== undefined) {
+        currentLockedUntil = data.lockedUntil;
+      }
+      return Promise.resolve(
+        activeUser({
+          failedLoginAttempts: currentAttempts,
+          lockedUntil: currentLockedUntil,
+        })
+      );
+    });
+
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      const res = await validateCredentials("user@example.com", "wrong-password");
+      expect(res).toBeNull();
+      if (attempt <= 5) {
+        expect(currentAttempts).toBe(attempt);
+      } else {
+        // 6th attempt while locked does not increment counter
+        expect(currentAttempts).toBe(5);
+      }
+      if (attempt < 5) {
+        expect(currentLockedUntil).toBeNull();
+      } else {
+        expect(currentLockedUntil).not.toBeNull();
+        expect(new Date(currentLockedUntil!).getTime()).toBeGreaterThan(Date.now());
+      }
+    }
+  });
 });
