@@ -29,7 +29,7 @@ Surfaces: `/install` (mobile field installer), `/ops` (desktop operations),
 Before touching code: read README.md for problem/solution, demo accounts, and
 security posture.
 Before any UI work: read PRODUCT.md and DESIGN.md first. Reference engineering
-standards: `docs/Premium Frontend Engineering With AI.pdf`.
+standards: `docs/Premium Frontend Engineering With AI.pdf` (local reference, not in the repo).
 
 ## Coding conventions
 - App Router (`src/app/`), feature folders under `src/features/{installer,landing,ops}`.
