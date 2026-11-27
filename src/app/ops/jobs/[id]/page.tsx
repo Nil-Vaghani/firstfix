@@ -134,7 +134,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
               disabled={!canPrint}
               disabledReason="Available once job is verified"
             />
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
               {TYPE_LABEL[job.type] ?? job.type}
             </span>
           </div>

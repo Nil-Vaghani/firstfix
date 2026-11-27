@@ -193,7 +193,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border-hairline bg-surface">
           <table className="w-full min-w-[760px] text-sm">
-            <thead className="bg-slate-50/90 text-left text-xs uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+            <thead className="bg-slate-50/90 text-left text-xs uppercase tracking-wider text-slate-600 border-b border-slate-200/80">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Job Number</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Workflow</th>
