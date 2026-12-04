@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Check } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -103,19 +104,17 @@ export default function RegisterPage() {
     <div className="relative mx-auto w-full max-w-md py-6 sm:py-12">
       <div className="relative text-center mb-8">
         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white">
-          <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-          </svg>
+          <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Create an <span className="text-brand-navy">organization</span>
         </h1>
-        <p className="mt-1.5 text-xs text-slate-500 max-w-xs mx-auto font-medium">
+        <p className="mt-1.5 text-xs text-body max-w-xs mx-auto font-medium">
           Set up your contractor workspace and manage field quality
         </p>
       </div>
 
-      <div className="relative overflow-hidden rounded-3xl border border-border-hairline bg-surface p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl border border-border-hairline bg-surface p-6 sm:p-8">
         {/* Animated loading progress line */}
         {isLoading && (
           <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 overflow-hidden">
@@ -124,14 +123,14 @@ export default function RegisterPage() {
         )}
 
         {formError && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+          <div className="mb-4 rounded-xl border border-danger-border bg-danger-bg p-3 text-xs font-semibold text-rework-rose">
             {formError}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="name" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="name" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
               Full name
             </label>
             <input
@@ -146,18 +145,18 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                 fieldErrors.name
-                  ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                  : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
               }`}
               placeholder="Jane Doe"
             />
-            {fieldErrors.name && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.name}</p>}
+            {fieldErrors.name && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.name}</p>}
           </div>
 
           <div>
-            <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
               Email address
             </label>
             <input
@@ -172,18 +171,18 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                 fieldErrors.email
-                  ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                  : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
               }`}
               placeholder="you@company.com"
             />
-            {fieldErrors.email && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.email}</p>}
+            {fieldErrors.email && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.email}</p>}
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
               Password
             </label>
             <input
@@ -198,18 +197,18 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                 fieldErrors.password
-                  ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                  : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
               }`}
               placeholder="••••••••"
             />
-            {fieldErrors.password && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.password}</p>}
+            {fieldErrors.password && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.password}</p>}
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            <label htmlFor="confirmPassword" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
               Confirm password
             </label>
             <input
@@ -224,22 +223,22 @@ export default function RegisterPage() {
                 const error = validateField(e.target.name, e.target.value);
                 setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
               }}
-              className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                 fieldErrors.confirmPassword
-                  ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                  : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
               }`}
               placeholder="••••••••"
             />
-            {fieldErrors.confirmPassword && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.confirmPassword}</p>}
+            {fieldErrors.confirmPassword && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.confirmPassword}</p>}
           </div>
 
-          <div className="border-t border-slate-100 pt-4 mt-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3">Organization Details</h3>
+          <div className="border-t border-border-hairline pt-4 mt-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink mb-3">Organization Details</h3>
 
             <div className="space-y-4">
               <div>
-                <label htmlFor="organizationName" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor="organizationName" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
                   Organization name
                 </label>
                 <input
@@ -253,22 +252,22 @@ export default function RegisterPage() {
                     const error = validateField(e.target.name, e.target.value);
                     setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
                   }}
-                  className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                  className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                     fieldErrors.organizationName
-                      ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                      : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                      ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                      : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
                   }`}
                   placeholder="Apex Climate Systems"
                 />
-                {fieldErrors.organizationName && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.organizationName}</p>}
+                {fieldErrors.organizationName && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.organizationName}</p>}
               </div>
 
               <div>
-                <label htmlFor="organizationSlug" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label htmlFor="organizationSlug" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
                   Organization slug <span className="text-body font-normal lowercase">(for URL)</span>
                 </label>
                 <div className="flex">
-                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300/90 bg-slate-100/80 px-3.5 py-2.5 text-xs font-mono font-medium text-slate-500">
+                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-border-hairline bg-surface-subtle px-3.5 py-2.5 text-xs font-mono font-medium text-body">
                     firstfix.app/
                   </span>
                   <input
@@ -282,15 +281,15 @@ export default function RegisterPage() {
                       const error = validateField(e.target.name, e.target.value);
                       setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
                     }}
-                    className={`flex-1 rounded-r-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] shadow-2xs ${
+                    className={`flex-1 min-h-11 rounded-r-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
                       fieldErrors.organizationSlug
-                        ? "border-rose-300 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                        : "border-slate-300/90 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
+                        ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                        : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
                     }`}
                     placeholder="apex-climate"
                   />
                 </div>
-                {fieldErrors.organizationSlug && <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.organizationSlug}</p>}
+                {fieldErrors.organizationSlug && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.organizationSlug}</p>}
                 <p className="mt-1 text-xs text-body">Workspace URL: firstfix.app/{formData.organizationSlug || "slug"}</p>
               </div>
             </div>
@@ -312,9 +311,9 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-slate-500">
+        <div className="mt-6 text-center text-xs text-body">
           Already have an account?{" "}
-          <Link href="/login" className="font-bold text-emerald-700 hover:text-emerald-800 hover:underline">
+          <Link href="/login" className="font-bold text-brand-navy hover:underline">
             Sign in
           </Link>
         </div>

@@ -1,3 +1,5 @@
+import { logger } from "./logger";
+
 export interface MonitoringContext {
   [key: string]: unknown;
 }
@@ -18,12 +20,14 @@ export function reportError(error: unknown, context?: MonitoringContext): void {
   const normalizedError = normalizeError(error);
   const payload = {
     message: normalizedError.message,
-    stack: normalizedError.stack,
+    ...(process.env.NODE_ENV === "development" && normalizedError.stack
+      ? { stack: normalizedError.stack }
+      : {}),
     context,
     timestamp: new Date().toISOString(),
   };
 
-  console.error("[FirstFix]", payload);
+  logger.error("monitoring.report_error", payload);
 
   const trackingUrl = process.env.NEXT_PUBLIC_ERROR_TRACKING_URL?.trim();
   if (!trackingUrl) {
@@ -36,7 +40,8 @@ export function reportError(error: unknown, context?: MonitoringContext): void {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(3000),
   }).catch((reportingError) => {
-    console.warn("[FirstFix] Failed to send monitoring event", reportingError);
+    logger.warn("monitoring.tracking_send_failed", { error: reportingError });
   });
 }

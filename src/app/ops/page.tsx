@@ -1,57 +1,145 @@
+import type { Metadata } from "next";
+import { Prisma } from "@prisma/client";
+
+export const metadata: Metadata = {
+  title: "Operations Dashboard",
+  robots: { index: false, follow: false },
+};
 import { prisma } from "@/lib/db";
 import { AlertTriangle } from "lucide-react";
 import {
-  metrics,
-  scorecards,
-  topReworkDriver,
+  topReworkDriverFromScorecards,
   computeReworkCostUsd,
   REWORK_COST_USD,
   fmtPct,
   fmtUsd,
-  type JobLike,
 } from "@/lib/domain";
+import { JobStatus } from "@/lib/enums";
+import {
+  getOpsPortfolioAggregates,
+  OPS_JOBS_PAGE_SIZE,
+  OPS_OPTIONS_LIMIT,
+} from "@/lib/ops-queries";
 import { ScorecardTable } from "@/features/ops/components/ScorecardTable";
 import { CreateJobModal } from "@/features/ops/components/CreateJobModal";
 import { CreateSubcontractorModal } from "@/features/ops/components/CreateSubcontractorModal";
+import { CreateTeamMemberModal } from "@/features/ops/components/CreateTeamMemberModal";
 import { OpsJobsTable } from "@/features/ops/components/OpsJobsTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { requireServerOpsOrAdmin, getServerOrgId } from "@/lib/server-auth";
 
-// Revalidate every 60 seconds (ops dashboard can show slightly stale data)
-export const revalidate = 60;
 export const dynamic = "force-dynamic";
 
+type OpsFilter = "all" | "review" | "rework";
+
+function parseFilter(raw: string | undefined): OpsFilter {
+  if (raw === "review" || raw === "rework") return raw;
+  return "all";
+}
+
 export default async function OpsDashboard(props: {
-  searchParams?: Promise<{ expand?: string }>;
+  searchParams?: Promise<{
+    expand?: string;
+    page?: string;
+    filter?: string;
+    q?: string;
+  }>;
 }) {
   const searchParams = props.searchParams ? await props.searchParams : undefined;
-  await requireServerOpsOrAdmin();
+  const session = await requireServerOpsOrAdmin();
   const orgId = await getServerOrgId();
+  const canManageTeam = session.user.role === "ORG_ADMIN" || session.user.role === "SUPER_ADMIN";
 
-  const [jobs, subcontractors, installers] = await Promise.all([
+  const filter = parseFilter(searchParams?.filter);
+  const query = (searchParams?.q ?? "").trim().slice(0, 100);
+  const rawPage = Number.parseInt(searchParams?.page ?? "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  const jobWhere: Prisma.JobWhereInput = {
+    organizationId: orgId,
+    ...(filter === "review" ? { status: JobStatus.SUBMITTED } : {}),
+    ...(filter === "rework" ? { status: JobStatus.REWORK } : {}),
+    ...(query
+      ? {
+          OR: [
+            { jobNumber: { contains: query, mode: "insensitive" } },
+            { installerName: { contains: query, mode: "insensitive" } },
+            { building: { street: { contains: query, mode: "insensitive" } } },
+            { building: { city: { contains: query, mode: "insensitive" } } },
+            { subcontractor: { name: { contains: query, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [aggregates, totalFiltered, jobs, subcontractors, installers] = await Promise.all([
+    getOpsPortfolioAggregates(orgId),
+    prisma.job.count({ where: jobWhere }),
     prisma.job.findMany({
-      where: { organizationId: orgId },
-      include: {
+      where: jobWhere,
+      select: {
+        id: true,
+        jobNumber: true,
+        type: true,
+        status: true,
+        scheduledDate: true,
+        installerName: true,
+        subcontractorId: true,
         checks: {
-          include: {
+          select: {
+            id: true,
+            label: true,
+            labelDe: true,
+            type: true,
+            required: true,
+            done: true,
+            valueText: true,
+            unit: true,
+            expectedMin: true,
+            expectedMax: true,
+            photoId: true,
             photo: { select: { id: true, status: true } },
           },
         },
-        visits: true,
-        building: true,
-        subcontractor: true,
+        visits: {
+          select: {
+            id: true,
+            date: true,
+            reason: true,
+          },
+        },
+        building: {
+          select: {
+            street: true,
+            city: true,
+            postalCode: true,
+            units: true,
+            heatingType: true,
+          },
+        },
+        subcontractor: {
+          select: {
+            id: true,
+            name: true,
+            region: true,
+          },
+        },
       },
       orderBy: { scheduledDate: "desc" },
+      skip: (page - 1) * OPS_JOBS_PAGE_SIZE,
+      take: OPS_JOBS_PAGE_SIZE,
     }),
     prisma.subcontractor.findMany({
       where: { organizationId: orgId },
       select: { id: true, name: true, region: true },
       orderBy: { name: "asc" },
+      take: OPS_OPTIONS_LIMIT,
     }),
     prisma.user.findMany({
       where: { organizationId: orgId, role: "INSTALLER", status: "ACTIVE" },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
+      take: OPS_OPTIONS_LIMIT,
     }),
   ]);
 
@@ -63,11 +151,11 @@ export default async function OpsDashboard(props: {
     })),
   }));
 
-  const m = metrics(mappedJobs as unknown as JobLike[]);
-  const cards = scorecards(mappedJobs as unknown as JobLike[]);
+  const m = aggregates.metrics;
+  const cards = aggregates.scorecards;
   const ranked = [...cards].sort((a, b) => a.firstTimeFixRate - b.firstTimeFixRate);
   const subById = new Map(subcontractors.map((s) => [s.id, s]));
-  const driver = topReworkDriver(mappedJobs as unknown as JobLike[]);
+  const driver = topReworkDriverFromScorecards(cards);
   const driverName = driver ? subById.get(driver.subcontractorId)?.name : null;
 
   const ftfOnTarget = m.finishedJobs > 0 && m.firstTimeFixRate >= 0.9;
@@ -84,10 +172,13 @@ export default async function OpsDashboard(props: {
             Active portfolio · First-time-fix performance, callback costs ($), and subcontractor scorecards.
           </p>
         </div>
-        <CreateJobModal
-          subcontractors={subcontractors}
-          installers={installers.map((i) => ({ id: i.id, name: i.name ?? "Unnamed Installer" }))}
-        />
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canManageTeam && <CreateTeamMemberModal />}
+          <CreateJobModal
+            subcontractors={subcontractors}
+            installers={installers.map((i) => ({ id: i.id, name: i.name ?? "Unnamed Installer" }))}
+          />
+        </div>
       </div>
 
       {driver && driverName && (
@@ -190,10 +281,10 @@ export default async function OpsDashboard(props: {
         <div className="mb-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-body">
             Installation &amp; Service Jobs
-            <span className="ml-2 font-normal normal-case tabular-nums text-body">({jobs.length} total)</span>
+            <span className="ml-2 font-normal normal-case tabular-nums text-body">({aggregates.counts.all} total)</span>
           </h2>
         </div>
-        {jobs.length === 0 ? (
+        {aggregates.counts.all === 0 ? (
           <EmptyState
             title="No jobs yet"
             description="Jobs for your organization will appear here once they are created."
@@ -201,6 +292,12 @@ export default async function OpsDashboard(props: {
         ) : (
           <OpsJobsTable
             jobs={mappedJobs as unknown as import("@/features/ops/components/OpsJobsTable").JobRowItem[]}
+            counts={aggregates.counts}
+            totalFiltered={totalFiltered}
+            page={page}
+            pageSize={OPS_JOBS_PAGE_SIZE}
+            initialFilter={filter}
+            initialQuery={query}
             initialExpandedId={
               searchParams?.expand
                 ? searchParams.expand === "1" || searchParams.expand === "true"

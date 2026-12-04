@@ -9,7 +9,12 @@
 jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(), update: jest.fn() },
-    verificationToken: { findUnique: jest.fn(), create: jest.fn(), delete: jest.fn() },
+    verificationToken: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      delete: jest.fn(),
+      deleteMany: jest.fn(),
+    },
     session: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -31,6 +36,7 @@ jest.mock("@/lib/audit", () => ({
   logAnonymousAudit: jest.fn().mockResolvedValue(undefined),
 }));
 
+import { createHash } from "crypto";
 import { NextRequest } from "next/server";
 import { POST, PUT } from "./route";
 import { prisma } from "@/lib/db";
@@ -54,8 +60,9 @@ beforeEach(() => {
 });
 
 describe("password-reset request audit", () => {
-  it("audits known-account requests with ids only", async () => {
+  it("audits known-account requests with ids only and stores hashed token after clearing previous tokens", async () => {
     (prisma.user.findUnique as unknown as jest.Mock).mockResolvedValue(knownUser);
+    (prisma.verificationToken.deleteMany as unknown as jest.Mock).mockResolvedValue({ count: 0 });
     (prisma.verificationToken.create as unknown as jest.Mock).mockResolvedValue({});
 
     const res = await POST(request({ email: knownUser.email }));
@@ -63,6 +70,12 @@ describe("password-reset request audit", () => {
 
     expect(res.status).toBe(200);
     expect(data.message).toBe("If the email exists, a reset link has been sent");
+    expect(prisma.verificationToken.deleteMany).toHaveBeenCalledWith({
+      where: { identifier: knownUser.email },
+    });
+    const createdToken = (prisma.verificationToken.create as unknown as jest.Mock).mock.calls[0][0]
+      .data.token as string;
+    expect(createdToken).toMatch(/^[0-9a-f]{64}$/);
     expect(mockLogAnonymousAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: "org-1",
@@ -92,8 +105,9 @@ describe("password-reset request audit", () => {
 
 describe("password-reset confirm audit", () => {
   it("audits successful resets without recording the token", async () => {
+    const expectedHash = createHash("sha256").update("reset-token").digest("hex");
     (prisma.verificationToken.findUnique as unknown as jest.Mock).mockResolvedValue({
-      token: "reset-token",
+      token: expectedHash,
       identifier: knownUser.email,
       expires: new Date(Date.now() + 60 * 60 * 1000),
     });
@@ -103,6 +117,9 @@ describe("password-reset confirm audit", () => {
     const res = await PUT(request({ token: "reset-token", password: "StrongPass123!" }));
 
     expect(res.status).toBe(200);
+    expect(prisma.verificationToken.findUnique).toHaveBeenCalledWith({
+      where: { token: expectedHash },
+    });
     expect(mockLogAnonymousAudit).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: "org-1",

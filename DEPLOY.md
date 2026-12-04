@@ -149,7 +149,7 @@ Set these in Vercel Dashboard → Settings → Environment Variables:
 
 ```
 DATABASE_URL=postgresql://...pooled... (Production, Preview, Development)
-DIRECT_DATABASE_URL=postgresql://...direct... (Production only)
+DIRECT_DATABASE_URL=postgresql://...direct... (Production, Preview, Build)
 NEXTAUTH_SECRET=... (Production, Preview, Development)
 NEXTAUTH_URL=https://your-domain.vercel.app (Production, Preview)
 NEXT_PUBLIC_APP_URL=https://your-domain.vercel.app (Production, Preview)
@@ -231,12 +231,13 @@ Neon provides built-in connection pooling via PgBouncer:
 
 ```prisma
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")  // Pooled for runtime
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")       // Pooled for runtime
+  directUrl = env("DIRECT_DATABASE_URL") // Direct for migrations
 }
 ```
 
-Prisma automatically uses `DIRECT_DATABASE_URL` for migrations if present.
+Prisma uses `DIRECT_DATABASE_URL` for migrations and requires it to be defined during `prisma generate` / `prisma validate`.
 
 ## 7. Verify Deployment Health
 

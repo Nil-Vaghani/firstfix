@@ -6,8 +6,8 @@ export default function OpsLoading() {
         <div className="mt-2 h-4 w-96 max-w-full rounded bg-slate-200" />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
+      <div className="grid gap-4 md:grid-cols-3">
+        {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-xl border border-border-hairline bg-surface p-5 space-y-3">
             <div className="h-4 w-28 rounded bg-slate-200" />
             <div className="h-9 w-24 rounded bg-slate-200" />
@@ -15,6 +15,8 @@ export default function OpsLoading() {
           </div>
         ))}
       </div>
+
+      <div className="h-12 rounded-xl border border-border-hairline bg-surface-subtle" />
 
       <div className="rounded-xl border border-border-hairline bg-surface p-6 space-y-4">
         <div className="h-5 w-48 rounded bg-slate-200" />

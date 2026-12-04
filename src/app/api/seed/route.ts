@@ -1,19 +1,50 @@
-import { NextResponse } from "next/server";
+import { timingSafeEqual } from "crypto";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { isDemoMode } from "@/lib/demo-seed";
+import { requireCsrf } from "@/lib/csrf";
+import { getServerSession } from "@/lib/server-auth";
+import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const isDemoMode =
-    process.env.DEMO_MODE === "true" ||
-    process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const ADMIN_ROLES = new Set(["ORG_ADMIN", "SUPER_ADMIN"]);
 
-  if (!isDemoMode) {
+function hasValidSeedBearer(request: NextRequest): boolean {
+  const secret =
+    process.env.SEED_SECRET || process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+  if (!secret) return false;
+
+  const authHeader = request.headers.get("authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
+  const provided = authHeader.slice("Bearer ".length).trim();
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(secret, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export async function POST(request: NextRequest) {
+  if (process.env.VERCEL_ENV === "production" || !isDemoMode()) {
     return NextResponse.json(
       { success: false, error: "Demo mode is disabled" },
-      { status: 403 }
+      { status: 403 },
     );
+  }
+
+  const csrfError = requireCsrf(request);
+  if (csrfError) return csrfError;
+
+  const authorizedBySecret = hasValidSeedBearer(request);
+  if (!authorizedBySecret) {
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if (!ADMIN_ROLES.has(session.user.role)) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+    }
   }
 
   try {
@@ -31,7 +62,9 @@ export async function GET() {
       counts: { users, jobs, organizations: orgs },
     });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    logger.error("seed.failed", {
+      message: err instanceof Error ? err.message : "unknown",
+    });
+    return NextResponse.json({ success: false, error: "Seed failed" }, { status: 500 });
   }
 }

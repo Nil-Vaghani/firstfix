@@ -6,7 +6,13 @@
  * objects and invalid content (definitive). Live R2 behavior is explicitly
  * unverified here — R2 stays disabled per task constraints.
  */
-import { isNotFoundStorageError, StorageUnavailableError } from "./storage";
+import {
+  isNotFoundStorageError,
+  StorageUnavailableError,
+  validateFileUpload,
+  generateTempObjectKey,
+  buildFinalObjectKey,
+} from "./storage";
 
 describe("isNotFoundStorageError", () => {
   it("recognizes SDK not-found shapes", () => {
@@ -27,5 +33,27 @@ describe("isNotFoundStorageError", () => {
 
   it("names the outage error distinctly", () => {
     expect(new StorageUnavailableError().name).toBe("StorageUnavailableError");
+  });
+});
+
+describe("validateFileUpload & object key hardening", () => {
+  it("rejects non-positive, fractional, NaN, and oversized sizes", () => {
+    expect(validateFileUpload({ type: "image/jpeg", size: 0 }).valid).toBe(false);
+    expect(validateFileUpload({ type: "image/jpeg", size: -10 }).valid).toBe(false);
+    expect(validateFileUpload({ type: "image/jpeg", size: 12.5 }).valid).toBe(false);
+    expect(validateFileUpload({ type: "image/jpeg", size: Number.NaN }).valid).toBe(false);
+    expect(validateFileUpload({ type: "image/jpeg", size: 5 * 1024 * 1024 + 1 }).valid).toBe(false);
+    expect(validateFileUpload({ type: "image/png", size: 1024 }).valid).toBe(true);
+  });
+
+  it("derives safe image extensions and blocks arbitrary extensions", () => {
+    const tempKey = generateTempObjectKey("org1", "job1", "chk1", "payload.svg", "image/png");
+    expect(tempKey).toMatch(/^org1\/job1\/chk1\/temp\/[0-9a-f-]+\.png$/);
+
+    const finalKey = buildFinalObjectKey("org1", "job1", "chk1", "photo1", "payload.html", "image/webp");
+    expect(finalKey).toBe("org1/job1/chk1/photo1.webp");
+
+    const fallbackKey = buildFinalObjectKey("org1", "job1", "chk1", "photo1", "evil.exe");
+    expect(fallbackKey).toBe("org1/job1/chk1/photo1.jpg");
   });
 });

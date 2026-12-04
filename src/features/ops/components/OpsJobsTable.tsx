@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useMemo, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Search, X, ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TYPE_LABEL, formatCheckLabel, formatCityStateZip, checkPasses, type CheckLike } from "@/lib/domain";
-import { JobStatus } from "@/lib/enums";
 
 export interface JobRowItem {
   id: string;
@@ -48,63 +48,79 @@ export interface JobRowItem {
   }>;
 }
 
+type OpsFilter = "all" | "review" | "rework";
+
 interface OpsJobsTableProps {
   jobs: JobRowItem[];
+  counts: { all: number; review: number; rework: number };
+  totalFiltered: number;
+  page: number;
+  pageSize: number;
+  initialFilter?: OpsFilter;
+  initialQuery?: string;
   initialExpandedId?: string | null;
 }
 
-export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTableProps) {
-  const [filter, setFilter] = useState<"all" | "review" | "rework">("all");
-  const [searchQuery, setSearchQuery] = useState("");
+function buildOpsHref(params: { filter: OpsFilter; q: string; page: number }): string {
+  const sp = new URLSearchParams();
+  if (params.filter !== "all") sp.set("filter", params.filter);
+  if (params.q.trim()) sp.set("q", params.q.trim());
+  if (params.page > 1) sp.set("page", String(params.page));
+  const qs = sp.toString();
+  return qs ? `/ops?${qs}` : "/ops";
+}
+
+export function OpsJobsTable({
+  jobs,
+  counts,
+  totalFiltered,
+  page,
+  pageSize,
+  initialFilter = "all",
+  initialQuery = "",
+  initialExpandedId = null,
+}: OpsJobsTableProps) {
+  const router = useRouter();
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialQuery);
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(initialExpandedId);
-  const [showAll, setShowAll] = useState(false);
+  const filter = initialFilter;
 
-  // Counts for instant AJAX filter tabs
-  const counts = useMemo(() => {
-    return {
-      all: jobs.length,
-      review: jobs.filter((j) => j.status === JobStatus.SUBMITTED).length,
-      rework: jobs.filter((j) => j.status === JobStatus.REWORK).length,
-    };
-  }, [jobs]);
+  if (initialQuery !== prevInitialQuery) {
+    setPrevInitialQuery(initialQuery);
+    setSearchQuery(initialQuery);
+  }
 
-  // Instant reactive client-side filtering and search
-  const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
-      // 1. Filter by category
-      if (filter === "review" && job.status !== JobStatus.SUBMITTED) return false;
-      if (filter === "rework" && job.status !== JobStatus.REWORK) return false;
+  // Debounce server-side search navigation so typing stays smooth without fetching all jobs.
+  useEffect(() => {
+    if (searchQuery.trim() === initialQuery.trim()) return;
+    const timer = setTimeout(() => {
+      router.push(buildOpsHref({ filter, q: searchQuery, page: 1 }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, initialQuery, filter, router]);
 
-      // 2. Search query match
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesJobNo = job.jobNumber.toLowerCase().includes(query);
-        const matchesInstaller = job.installerName.toLowerCase().includes(query);
-        const matchesAddress = `${job.building.street} ${job.building.city}`.toLowerCase().includes(query);
-        const matchesSub = job.subcontractor.name.toLowerCase().includes(query);
-        return matchesJobNo || matchesInstaller || matchesAddress || matchesSub;
-      }
+  const handleFilterChange = (nextFilter: OpsFilter) => {
+    router.push(buildOpsHref({ filter: nextFilter, q: searchQuery, page: 1 }));
+  };
 
-      return true;
-    });
-  }, [jobs, filter, searchQuery]);
+  const handleReset = () => {
+    setSearchQuery("");
+    router.push("/ops");
+  };
 
-  const visibleJobs = useMemo(() => {
-    if (showAll || searchQuery.trim() || filter !== "all" || initialExpandedId) {
-      return filteredJobs;
-    }
-    return filteredJobs.slice(0, 15);
-  }, [filteredJobs, showAll, searchQuery, filter, initialExpandedId]);
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const startRow = totalFiltered === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endRow = Math.min(totalFiltered, page * pageSize);
 
   return (
     <div className="space-y-4">
-      {/* Top Filter and Search Bar with AJAX-fast responsiveness */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Segmented Filter Control */}
         <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border-hairline bg-surface-subtle p-1">
           <button
             type="button"
-            onClick={() => setFilter("all")}
+            onClick={() => handleFilterChange("all")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "all"
                 ? "bg-surface text-ink border border-border-hairline"
@@ -119,7 +135,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
 
           <button
             type="button"
-            onClick={() => setFilter("review")}
+            onClick={() => handleFilterChange("review")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "review"
                 ? "bg-surface text-ink border border-border-hairline"
@@ -134,7 +150,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
 
           <button
             type="button"
-            onClick={() => setFilter("rework")}
+            onClick={() => handleFilterChange("rework")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               filter === "rework"
                 ? "bg-surface text-ink border border-border-hairline"
@@ -148,30 +164,35 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
           </button>
         </div>
 
-        {/* Instant Search Bar */}
+        {/* Server-backed Search Bar */}
         <div className="relative min-w-[240px] sm:max-w-xs">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search jobs by number, address, technician, or contractor"
             placeholder="Search job #, address, technician…"
-            className="w-full rounded-xl border border-slate-300/90 bg-white/95 px-3 py-1.5 pl-9 text-xs text-ink placeholder:text-muted focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20 focus:outline-none transition-[border-color,box-shadow] shadow-2xs"
+            className="w-full rounded-xl border border-border-hairline bg-surface px-3 py-1.5 pl-9 pr-8 text-xs text-ink placeholder:text-muted focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20 focus:outline-none transition-[border-color,box-shadow]"
           />
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted" />
+          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted" aria-hidden="true" />
           {searchQuery && (
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
+              onClick={() => {
+                setSearchQuery("");
+                router.push(buildOpsHref({ filter, q: "", page: 1 }));
+              }}
+              aria-label="Clear search"
               className="absolute right-2.5 top-2 text-xs font-bold text-body hover:text-ink cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
 
       {/* Interactive Table Container */}
-      {filteredJobs.length === 0 ? (
+      {jobs.length === 0 ? (
         <EmptyState
           title={searchQuery ? "No matching jobs found" : filter === "review" ? "Nothing awaiting review" : "No rework open"}
           description={searchQuery ? `No jobs found matching "${searchQuery}". Try a different search term or clear the filter.` : "All caught up! Switch filters to inspect other jobs."}
@@ -179,10 +200,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
             (searchQuery || filter !== "all") && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setFilter("all");
-                }}
+                onClick={handleReset}
                 className="inline-flex min-h-10 items-center rounded-xl bg-white px-4 py-1.5 text-xs font-bold text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 transition-[background-color,transform] active:scale-95 cursor-pointer"
               >
                 Reset filters &amp; search
@@ -205,7 +223,7 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleJobs.map((j) => {
+              {jobs.map((j) => {
                 const isExpanded = expandedJobId === j.id;
                 const passingChecks = j.checks.filter((c) => checkPasses(c as unknown as CheckLike)).length;
                 const totalRequired = j.checks.filter((c) => c.required).length;
@@ -220,17 +238,18 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                             onClick={() => setExpandedJobId(isExpanded ? null : j.id)}
                             className="flex h-5 w-5 items-center justify-center rounded text-body hover:text-ink hover:bg-slate-100 transition-colors cursor-pointer"
                             title="Toggle Quick Preview"
+                            aria-label={`Toggle preview for ${j.jobNumber}`}
                             aria-expanded={isExpanded}
                           >
                             {isExpanded ? (
-                              <ChevronDown className="h-3.5 w-3.5" />
+                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
                             ) : (
-                              <ChevronRight className="h-3.5 w-3.5" />
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                             )}
                           </button>
                           <Link
                             href={`/ops/jobs/${j.id}`}
-                            className="font-bold text-slate-900 hover:text-emerald-700 transition-colors"
+                            className="font-bold text-ink hover:text-brand-navy hover:underline transition-colors"
                           >
                             {j.jobNumber}
                           </Link>
@@ -267,32 +286,32 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <Link
                           href={`/ops/jobs/${j.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 shadow-2xs active:scale-95 transition-[border-color,color,transform]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-border-hairline bg-surface px-2.5 py-1 text-xs font-bold text-ink hover:border-brand-navy hover:text-brand-navy active:scale-95 transition-[border-color,color,transform]"
                         >
                           Inspect &rarr;
                         </Link>
                       </td>
                     </tr>
                     {isExpanded && (
-                      <tr className="bg-slate-50/70 border-t border-slate-100">
+                      <tr className="bg-surface-subtle border-t border-border-hairline">
                         <td colSpan={7} className="px-6 py-4">
-                          <div className="rounded-xl border border-emerald-200/90 bg-emerald-50/40 p-4 shadow-2xs">
+                          <div className="rounded-xl border border-border-hairline bg-surface p-4">
                             <div className="flex items-center justify-between mb-3">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                                <span className="text-xs font-bold uppercase tracking-wider text-body">
                                   Checklist Preview
                                 </span>
-                                <span className="text-xs font-bold tabular-nums text-slate-700">
+                                <span className="text-xs font-bold tabular-nums text-ink">
                                   {j.jobNumber}
                                 </span>
                                 <span className="text-xs text-muted">·</span>
-                                <span className="text-xs text-slate-600 font-medium">
+                                <span className="text-xs text-body font-medium">
                                   {j.visits.length} visit{j.visits.length === 1 ? "" : "s"} recorded
                                 </span>
                               </div>
                               <Link
                                 href={`/ops/jobs/${j.id}`}
-                                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy hover:underline transition-colors"
                               >
                                 Full Job Details &rarr;
                               </Link>
@@ -304,22 +323,22 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
                                 return (
                                   <div
                                     key={c.id}
-                                    className={`rounded-lg border p-2.5 bg-white shadow-2xs ${
-                                      passes ? "border-emerald-200" : c.required ? "border-rose-200" : "border-slate-200"
+                                    className={`rounded-lg border p-2.5 bg-surface-subtle ${
+                                      passes ? "border-success-border" : c.required ? "border-danger-border" : "border-border-hairline"
                                     }`}
                                   >
-                                    <div className="flex items-center justify-between">
-                                      <span className="font-semibold text-slate-800 truncate" title={formatCheckLabel(c)}>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-semibold text-ink truncate" title={formatCheckLabel(c)}>
                                         {formatCheckLabel(c)}
                                       </span>
                                       <span
                                         className={`inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded-full ${
-                                          passes ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                                          passes ? "bg-success-bg text-pass-green" : "bg-danger-bg text-rework-rose"
                                         }`}
                                       >
                                         {passes ? (
                                           <>
-                                            <CheckCircle2 className="h-2.5 w-2.5" /> Pass
+                                            <CheckCircle2 className="h-2.5 w-2.5" aria-hidden="true" /> Pass
                                           </>
                                         ) : (
                                           "Open"
@@ -344,16 +363,33 @@ export function OpsJobsTable({ jobs, initialExpandedId = null }: OpsJobsTablePro
               })}
             </tbody>
           </table>
-          {!showAll && filteredJobs.length > visibleJobs.length && (
-            <div className="border-t border-border-hairline bg-surface-subtle px-4 py-3 text-center">
-              <button
-                type="button"
-                onClick={() => setShowAll(true)}
-                className="inline-flex min-h-10 items-center rounded-lg border border-border-hairline bg-surface px-4 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring cursor-pointer"
-              >
-                Show all {filteredJobs.length} jobs
-              </button>
-            </div>
+          {totalFiltered > pageSize && (
+            <nav
+              aria-label="Jobs pagination"
+              className="flex flex-wrap items-center justify-between gap-3 border-t border-border-hairline bg-surface-subtle px-4 py-3 text-xs"
+            >
+              <span className="font-medium tabular-nums text-body">
+                Showing {startRow}–{endRow} of {totalFiltered} jobs · Page {page} of {totalPages}
+              </span>
+              <div className="flex items-center gap-2">
+                {page > 1 && (
+                  <Link
+                    href={buildOpsHref({ filter, q: searchQuery, page: page - 1 })}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-border-hairline bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-slate-50"
+                  >
+                    &larr; Previous
+                  </Link>
+                )}
+                {page < totalPages && (
+                  <Link
+                    href={buildOpsHref({ filter, q: searchQuery, page: page + 1 })}
+                    className="inline-flex min-h-9 items-center rounded-lg border border-border-hairline bg-surface px-3 py-1.5 font-semibold text-ink hover:bg-slate-50"
+                  >
+                    Next &rarr;
+                  </Link>
+                )}
+              </div>
+            </nav>
           )}
         </div>
       )}

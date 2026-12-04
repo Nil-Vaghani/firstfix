@@ -1,6 +1,8 @@
 import { S3Client, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, GetObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { NodeHttpHandler } from "@smithy/node-http-handler";
 import { prisma } from "./db";
+import { logger } from "./logger";
 
 // R2 configuration
 const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
@@ -9,7 +11,7 @@ const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
 const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME;
 
 if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
-  console.warn("[Storage] R2 environment variables not fully configured. Photo upload will not work.");
+  logger.warn("storage.r2_not_configured");
 }
 
 const s3Client = new S3Client({
@@ -19,6 +21,11 @@ const s3Client = new S3Client({
     accessKeyId: R2_ACCESS_KEY_ID || "",
     secretAccessKey: R2_SECRET_ACCESS_KEY || "",
   },
+  maxAttempts: 3,
+  requestHandler: new NodeHttpHandler({
+    connectionTimeout: 3000,
+    requestTimeout: 10000,
+  }),
 });
 
 export interface UploadAuthResult {
@@ -59,13 +66,45 @@ export interface PhotoMetadata {
   height?: number;
 }
 
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+};
+
+const ALLOWED_IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "heic"]);
+
 /**
- * Generate a unique object key for the photo upload (quarantine/temp key)
+ * Derive a safe image extension. When a verified MIME type is provided, prefer
+ * an extension that matches that MIME type; otherwise restrict to known safe
+ * image extensions and default to "jpg".
+ */
+function safeImageExtension(filename: string, contentType?: string): string {
+  const rawExt = filename.split(".").pop()?.toLowerCase() ?? "";
+  if (contentType && MIME_TO_EXT[contentType]) {
+    const mimeExt = MIME_TO_EXT[contentType];
+    if (rawExt === mimeExt || (mimeExt === "jpg" && rawExt === "jpeg")) {
+      return rawExt;
+    }
+    return mimeExt;
+  }
+  return ALLOWED_IMAGE_EXTENSIONS.has(rawExt) ? rawExt : "jpg";
+}
+
+/**
+ * Generate a unique temp/quarantine object key for incoming uploads
  * Format: orgId/jobId/checkId/temp/{uuid}.{ext}
  * This is the key used for the presigned PUT URL (upload target)
  */
-export function generateTempObjectKey(orgId: string, jobId: string, checkId: string, filename: string): string {
-  const ext = filename.split(".").pop()?.toLowerCase() || "jpg";
+export function generateTempObjectKey(
+  orgId: string,
+  jobId: string,
+  checkId: string,
+  filename: string,
+  contentType?: string
+): string {
+  const ext = safeImageExtension(filename, contentType);
   const uuid = crypto.randomUUID();
   return `${orgId}/${jobId}/${checkId}/temp/${uuid}.${ext}`;
 }
@@ -75,9 +114,15 @@ export function generateTempObjectKey(orgId: string, jobId: string, checkId: str
  * Format: orgId/jobId/checkId/{photoId}.{ext}
  * This is the final immutable key that the browser's upload URL CANNOT modify.
  */
-export function generateFinalObjectKey(orgId: string, jobId: string, checkId: string, photoId: string, filename: string): string {
-  const ext = filename.split(".").pop()?.toLowerCase() || "jpg";
-  return `${orgId}/${jobId}/${checkId}/${photoId}.${ext}`;
+export function generateFinalObjectKey(
+  orgId: string,
+  jobId: string,
+  checkId: string,
+  photoId: string,
+  filename: string,
+  contentType?: string
+): string {
+  return buildFinalObjectKey(orgId, jobId, checkId, photoId, filename, contentType);
 }
 
 /**
@@ -86,8 +131,15 @@ export function generateFinalObjectKey(orgId: string, jobId: string, checkId: st
  * Deterministic from the PhotoAsset row: the reconciler recomputes it to
  * detect a promotion whose database update never landed.
  */
-export function buildFinalObjectKey(orgId: string, jobId: string, checkId: string, photoId: string, filename: string): string {
-  const ext = filename.split(".").pop()?.toLowerCase() || "jpg";
+export function buildFinalObjectKey(
+  orgId: string,
+  jobId: string,
+  checkId: string,
+  photoId: string,
+  filename: string,
+  contentType?: string
+): string {
+  const ext = safeImageExtension(filename, contentType);
   return `${orgId}/${jobId}/${checkId}/${photoId}.${ext}`;
 }
 
@@ -100,6 +152,10 @@ export function validateFileUpload(file: File | { type: string; size: number }):
 
   if (!allowedTypes.includes(file.type)) {
     return { valid: false, error: "Invalid file type. Allowed: JPEG, PNG, WebP, HEIC" };
+  }
+
+  if (typeof file.size !== "number" || !Number.isInteger(file.size) || file.size <= 0) {
+    return { valid: false, error: "File size must be a positive integer" };
   }
 
   if (file.size > maxSize) {
@@ -175,7 +231,8 @@ export async function validateImageMagicBytes(objectKey: string): Promise<{ vali
 export async function createPresignedUploadUrl(
   objectKey: string,
   contentType: string,
-  expiresInSeconds = 300 // 5 minutes
+  expiresInSeconds = 300, // 5 minutes
+  contentLength?: number
 ): Promise<string> {
   if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
     throw new Error("R2 not configured");
@@ -185,6 +242,7 @@ export async function createPresignedUploadUrl(
     Bucket: R2_BUCKET_NAME,
     Key: objectKey,
     ContentType: contentType,
+    ...(typeof contentLength === "number" && contentLength > 0 ? { ContentLength: contentLength } : {}),
   });
 
   return getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
@@ -207,7 +265,7 @@ export async function verifyUploadedObject(objectKey: string): Promise<PhotoMeta
   try {
     // First validate magic bytes
     const magicValidation = await validateImageMagicBytes(objectKey);
-    if (!magicValidation.valid) {
+    if (!magicValidation.valid || !magicValidation.detectedType) {
       return null;
     }
 
@@ -219,7 +277,8 @@ export async function verifyUploadedObject(objectKey: string): Promise<PhotoMeta
     const response = await s3Client.send(command);
 
     return {
-      contentType: response.ContentType || "application/octet-stream",
+      // Trust magic-byte inspection rather than client-supplied S3 ContentType header
+      contentType: magicValidation.detectedType,
       sizeBytes: response.ContentLength || 0,
     };
   } catch (error) {
@@ -251,7 +310,7 @@ export async function promoteToFinalKey(tempObjectKey: string, finalObjectKey: s
     await s3Client.send(command);
     return true;
   } catch (error) {
-    console.error("[Storage] Failed to promote object to final key:", error);
+    logger.error("storage.promote_failed", { error });
     if (isNotFoundStorageError(error)) return false;
     throw new StorageUnavailableError();
   }
@@ -293,7 +352,7 @@ export async function deleteObject(objectKey: string): Promise<boolean> {
     await s3Client.send(command);
     return true;
   } catch (error) {
-    console.error("[Storage] Failed to delete object:", error);
+    logger.error("storage.delete_failed", { error });
     return false;
   }
 }
@@ -372,7 +431,18 @@ export function isR2Configured(): boolean {
  * schedule, so bounding each run keeps invocations short and idempotent;
  * leftovers are picked up on the next run.
  */
-const CLEANUP_BATCH_LIMIT = 500;
+const CLEANUP_BATCH_LIMIT = 100;
+const CLEANUP_CONCURRENCY = 10;
+
+async function runWithConcurrency<T>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<void>
+): Promise<void> {
+  for (let i = 0; i < items.length; i += limit) {
+    await Promise.all(items.slice(i, i + limit).map(fn));
+  }
+}
 
 export interface CleanupResult {
   cleanedCount: number;
@@ -401,7 +471,7 @@ async function recoverConfirmedRow(
 ): Promise<"recovered" | "conflicted" | "skipped"> {
   if (!asset.checkItemId || !asset.jobId) {
     // Cannot safely re-link without job/check references: report, don't touch.
-    console.warn("[Cleanup] Expired PENDING record without job/check refs, reporting:", asset.id);
+    logger.warn("cleanup.pending_missing_refs", { assetId: asset.id });
     return "skipped";
   }
   try {
@@ -457,8 +527,8 @@ async function recoverConfirmedRow(
           data: { tempObjectKey: null },
         });
       }
-    } catch {
-      console.error("[Cleanup] Temp removal after recovery failed, will retry:", asset.id);
+    } catch (error) {
+      logger.warn("cleanup.temp_removal_failed", { assetId: asset.id, error });
     }
     return "recovered";
   } catch (error) {
@@ -517,18 +587,18 @@ export async function cleanupAbandonedUploads(
       take: CLEANUP_BATCH_LIMIT,
     });
 
-    for (const asset of pendingAssets) {
+    await runWithConcurrency(pendingAssets, CLEANUP_CONCURRENCY, async (asset) => {
       try {
         if (!asset.objectKey || !asset.objectKey.includes("/temp/")) {
           // No quarantine key: nothing in R2 to remove. Report the anomaly
           // and remove only the stale DB row (no R2 object is touched here).
-          console.warn("[Cleanup] Expired PENDING record without /temp/ key:", asset.id);
+          logger.warn("cleanup.pending_without_temp_key", { assetId: asset.id });
           result.reportedCount++;
           const deleted = await prisma.photoAsset.deleteMany({
             where: { id: asset.id, status: "PENDING" },
           });
           if (deleted.count === 1) result.cleanedCount++;
-          continue;
+          return;
         }
 
         // Recovery check before any deletion: if promotion already copied the
@@ -544,11 +614,11 @@ export async function cleanupAbandonedUploads(
           let finalStat: R2ObjectStat | null = null;
           try {
             finalStat = await ops.statObject(finalObjectKey);
-          } catch {
+          } catch (error) {
             // R2 unreachable: cannot classify — retry on a later run.
-            console.error("[Cleanup] R2 stat failed, will retry:", asset.id);
+            logger.warn("cleanup.r2_stat_failed", { assetId: asset.id, error });
             result.failedCount++;
-            continue;
+            return;
           }
           if (finalStat) {
             const outcome = await recoverConfirmedRow(
@@ -568,10 +638,10 @@ export async function cleanupAbandonedUploads(
             // "conflicted": confirmation won the race — leave it alone.
             // "skipped": refs missing — already reported inside.
             if (outcome === "skipped") result.reportedCount++;
-            continue;
+            return;
           }
         } else {
-          console.warn("[Cleanup] Expired PENDING record without job/check refs:", asset.id);
+          logger.warn("cleanup.pending_missing_refs", { assetId: asset.id });
           result.reportedCount++;
         }
 
@@ -579,10 +649,10 @@ export async function cleanupAbandonedUploads(
         let tempStat: R2ObjectStat | null = null;
         try {
           tempStat = await ops.statObject(asset.objectKey);
-        } catch {
-          console.error("[Cleanup] R2 stat failed, will retry:", asset.id);
+        } catch (error) {
+          logger.warn("cleanup.r2_stat_failed", { assetId: asset.id, error });
           result.failedCount++;
-          continue;
+          return;
         }
 
         if (tempStat) {
@@ -591,13 +661,14 @@ export async function cleanupAbandonedUploads(
           let removed = false;
           try {
             removed = await ops.removeObject(asset.objectKey);
-          } catch {
+          } catch (error) {
+            logger.warn("cleanup.temp_delete_error", { assetId: asset.id, error });
             removed = false;
           }
           if (!removed) {
-            console.error("[Cleanup] Failed to delete temp object, will retry:", asset.id);
+            logger.error("cleanup.temp_delete_failed", { assetId: asset.id });
             result.failedCount++;
-            continue;
+            return;
           }
         }
         // tempStat === null: temp verifiably absent (never uploaded or already
@@ -615,14 +686,14 @@ export async function cleanupAbandonedUploads(
         // count === 0: raced with confirmation (record now CONFIRMED) or
         // already cleaned — leave it alone, not a failure.
       } catch (error) {
-        console.error("[Cleanup] Failed to cleanup abandoned upload:", asset.id, error);
+        logger.error("cleanup.abandoned_upload_failed", { assetId: asset.id, error });
         result.failedCount++;
       }
-    }
+    });
 
     return result;
   } catch (error) {
-    console.error("[Cleanup] Error during abandoned upload cleanup:", error);
+    logger.error("cleanup.run_failed", { error });
     return { cleanedCount: 0, recoveredCount: 0, failedCount: 1, reportedCount: 0 };
   }
 }
@@ -669,39 +740,40 @@ export async function reconcilePhotoOrphans(
       take: CLEANUP_BATCH_LIMIT,
     });
 
-    for (const row of confirmedLeftovers) {
+    await runWithConcurrency(confirmedLeftovers, CLEANUP_CONCURRENCY, async (row) => {
       const tempKey = row.tempObjectKey;
       if (!tempKey || !tempKey.includes("/temp/")) {
         // Not a quarantine key: never touch R2 — just clear the stale field
         // when still CONFIRMED, and report the anomaly.
-        console.warn("[Reconcile] CONFIRMED record with non-temp tempObjectKey:", row.id);
+        logger.warn("reconcile.non_temp_key", { assetId: row.id });
         result.reportedCount++;
         await prisma.photoAsset.updateMany({
           where: { id: row.id, status: "CONFIRMED" },
           data: { tempObjectKey: null },
         });
-        continue;
+        return;
       }
       try {
         let stat: R2ObjectStat | null = null;
         try {
           stat = await ops.statObject(tempKey);
-        } catch {
-          console.error("[Reconcile] R2 stat failed, will retry:", row.id);
+        } catch (error) {
+          logger.warn("reconcile.r2_stat_failed", { assetId: row.id, error });
           result.failedCount++;
-          continue;
+          return;
         }
         if (stat) {
           let removed = false;
           try {
             removed = await ops.removeObject(tempKey);
-          } catch {
+          } catch (error) {
+            logger.warn("reconcile.temp_removal_error", { assetId: row.id, error });
             removed = false;
           }
           if (!removed) {
-            console.error("[Reconcile] Temp removal failed, will retry:", row.id);
+            logger.error("reconcile.temp_removal_failed", { assetId: row.id });
             result.failedCount++;
-            continue;
+            return;
           }
         }
         // Temp gone (removed or verifiably absent): clear the field guardedly.
@@ -711,10 +783,10 @@ export async function reconcilePhotoOrphans(
         });
         if (cleared.count === 1) result.cleanedCount++;
       } catch (error) {
-        console.error("[Reconcile] Failed to reconcile record:", row.id, error);
+        logger.error("reconcile.record_failed", { assetId: row.id, error });
         result.failedCount++;
       }
-    }
+    });
 
     // Expired PENDING rows, including final-object recovery.
     const pending = await cleanupAbandonedUploads(maxAgeMs, ops);
@@ -725,7 +797,7 @@ export async function reconcilePhotoOrphans(
 
     return result;
   } catch (error) {
-    console.error("[Reconcile] Error during orphan reconciliation:", error);
+    logger.error("reconcile.run_failed", { error });
     result.failedCount++;
     return result;
   }

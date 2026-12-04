@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { ShellHeader, ShellFooter } from "@/components/ui/Shell";
+import { ShellHeader, ShellMain, ShellFooter } from "@/components/ui/Shell";
 import { getServerSession } from "@/lib/server-auth";
 import { validateEnv } from "@/lib/env";
 import "./globals.css";
@@ -16,10 +16,30 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://firstfix.app").replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+  metadataBase: new URL(appUrl),
+  title: {
+    default: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+    template: "%s | FirstFix",
+  },
   description:
     "Make repeat site visits and rework impossible to hide. A verification gate for field installs, plus first-time-fix analytics and subcontractor scorecards.",
+  openGraph: {
+    type: "website",
+    siteName: "FirstFix",
+    title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+    description:
+      "Server-enforced verification gates for field installs, first-time-fix analytics, and subcontractor scorecards.",
+    url: appUrl,
+  },
+  twitter: {
+    card: "summary",
+    title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+    description:
+      "Server-enforced verification gates for field installs, first-time-fix analytics, and subcontractor scorecards.",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -44,11 +64,11 @@ export default async function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-surface-subtle text-ink">
         <ShellHeader userRole={userRole} />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <ShellMain>
           <ErrorBoundary>
             {children}
           </ErrorBoundary>
-        </main>
+        </ShellMain>
         <ShellFooter />
       </body>
     </html>

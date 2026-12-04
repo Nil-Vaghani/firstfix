@@ -14,11 +14,11 @@ interface BooleanInputProps {
 export function BooleanInput({ checked, label, disabled, onChange }: BooleanInputProps) {
   return (
     <label
-      className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-[border-color,background-color,box-shadow,transform] duration-200 ${
+      className={`flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 transition-[border-color,background-color,transform] duration-200 ${
         checked
-          ? "border-emerald-300 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-500/20"
-          : "border-slate-200/90 bg-slate-50/50 hover:bg-slate-100/70 hover:border-slate-300"
-      } ${disabled ? "cursor-not-allowed opacity-60" : "active:scale-[0.99] hover:shadow-2xs"} focus-within:ring-2 focus-within:ring-emerald-500/30`}
+          ? "border-success-border bg-success-bg/70"
+          : "border-border-hairline bg-surface-subtle hover:bg-slate-100/70 hover:border-slate-300"
+      } ${disabled ? "cursor-not-allowed opacity-60" : "active:scale-[0.99]"} focus-within:ring-2 focus-within:ring-focus-ring`}
     >
       <span className={`text-sm font-semibold tracking-tight ${disabled ? "text-body" : "text-ink"}`}>
         {label}
@@ -32,7 +32,7 @@ export function BooleanInput({ checked, label, disabled, onChange }: BooleanInpu
           checked={checked}
           onChange={(e) => onChange(e.target.checked)}
           disabled={disabled}
-          className="h-6 w-6 shrink-0 rounded border-slate-300 text-pass-green accent-emerald-700 focus-visible:ring-focus-ring disabled:bg-slate-100"
+          className="h-6 w-6 shrink-0 rounded border-slate-300 text-pass-green accent-pass-green focus-visible:ring-focus-ring disabled:bg-slate-100"
         />
       </div>
     </label>

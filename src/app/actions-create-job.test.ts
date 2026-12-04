@@ -151,4 +151,70 @@ describe("createJob server action", () => {
       })
     );
   });
+
+  it("retries auto-generated jobNumber on P2002 collision and succeeds", async () => {
+    (prisma.subcontractor.findFirst as jest.Mock).mockResolvedValue({
+      id: "sub-1",
+      name: "HeizProfi Berlin",
+      region: "Berlin",
+    });
+    (prisma.building.findFirst as jest.Mock).mockResolvedValue({ id: "bld-1" });
+
+    (prisma.job.create as jest.Mock)
+      .mockRejectedValueOnce({ code: "P2002" })
+      .mockImplementationOnce(async ({ data }: { data: { jobNumber: string } }) => ({
+        id: "job-retry-1",
+        jobNumber: data.jobNumber,
+      }));
+
+    const res = await createJob(
+      {
+        type: "INSTALL",
+        scheduledDate: "2026-06-01",
+        installerName: "M. Weber",
+        subcontractorId: "sub-1",
+        buildingStreet: "Friedrichstr. 10",
+        buildingCity: "Berlin",
+        buildingPostalCode: "10117",
+      },
+      "valid-csrf"
+    );
+
+    expect(res.success).toBe(true);
+    expect(prisma.job.create).toHaveBeenCalledTimes(2);
+    if (res.success) {
+      expect(res.data.id).toBe("job-retry-1");
+      expect(res.data.jobNumber).toMatch(/^FF-BER-/);
+    }
+  });
+
+  it("fails immediately with ValidationError when an explicit jobNumber collides", async () => {
+    (prisma.subcontractor.findFirst as jest.Mock).mockResolvedValue({
+      id: "sub-1",
+      name: "HeizProfi Berlin",
+      region: "Berlin",
+    });
+    (prisma.building.findFirst as jest.Mock).mockResolvedValue({ id: "bld-1" });
+    (prisma.job.create as jest.Mock).mockRejectedValue({ code: "P2002" });
+
+    const res = await createJob(
+      {
+        jobNumber: "FF-DUP-1001",
+        type: "INSTALL",
+        scheduledDate: "2026-06-01",
+        installerName: "M. Weber",
+        subcontractorId: "sub-1",
+        buildingStreet: "Friedrichstr. 10",
+        buildingCity: "Berlin",
+        buildingPostalCode: "10117",
+      },
+      "valid-csrf"
+    );
+
+    expect(res.success).toBe(false);
+    expect(prisma.job.create).toHaveBeenCalledTimes(1);
+    if (!res.success) {
+      expect(res.message).toContain("already exists");
+    }
+  });
 });

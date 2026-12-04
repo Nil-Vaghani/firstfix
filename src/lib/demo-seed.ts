@@ -1,6 +1,7 @@
 import { prisma } from "./db";
 import { JobStatus, JobType, CheckType } from "./enums";
 import { hashPassword } from "./password";
+import { logger } from "./logger";
 
 type Tpl = [string, string, CheckType, boolean, string?, number?, number?];
 
@@ -65,6 +66,9 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
 let seedingPromise: Promise<void> | null = null;
 
 export function isDemoMode(): boolean {
+  if (process.env.VERCEL_ENV === "production") {
+    return false;
+  }
   return (
     process.env.DEMO_MODE === "true" ||
     process.env.NEXT_PUBLIC_DEMO_MODE === "true"
@@ -73,7 +77,9 @@ export function isDemoMode(): boolean {
 
 export async function ensureDemoSeed(): Promise<void> {
   if (!isDemoMode()) {
-    console.warn("[DemoSeed] Refusing to run demo seed: demo mode is disabled");
+    logger.warn("demo_seed.disabled", {
+      message: "[DemoSeed] Refusing to run demo seed: demo mode is disabled",
+    });
     return;
   }
   // Concurrency guard: avoid concurrent seed runs in the same instance
@@ -96,9 +102,7 @@ async function runSeed(): Promise<void> {
     const installerEmail = process.env.DEMO_INSTALLER_EMAIL;
 
     if (!demoPassword || !opsEmail || !adminEmail || !installerEmail) {
-      console.warn(
-        "[DemoSeed] Missing required DEMO_* environment variables (DEMO_PASSWORD, DEMO_OPS_EMAIL, DEMO_ADMIN_EMAIL, DEMO_INSTALLER_EMAIL); refusing to seed"
-      );
+      logger.warn("demo_seed.missing_env");
       return;
     }
 
@@ -111,7 +115,7 @@ async function runSeed(): Promise<void> {
       return;
     }
 
-    console.log("[DemoSeed] Initializing demo data in database...");
+    logger.info("demo_seed.initializing");
 
     // Find or create organization
     const org = (await prisma.organization.findFirst({
@@ -285,8 +289,8 @@ async function runSeed(): Promise<void> {
       }
     }
 
-    console.log("[DemoSeed] Demo seed completed successfully.");
+    logger.info("demo_seed.completed");
   } catch (err) {
-    console.error("[DemoSeed] Error seeding demo data:", err);
+    logger.error("demo_seed.failed", { error: err });
   }
 }

@@ -23,8 +23,6 @@ import { Card } from "@/components/ui/Card";
 import { isR2Configured } from "@/lib/storage";
 import { getServerOrgId, requireServerOpsOrAdmin } from "@/lib/server-auth";
 
-// Revalidate every 30 seconds (job detail for ops)
-export const revalidate = 30;
 export const dynamic = "force-dynamic";
 
 function photoEvidence(c: { photoId: string | null; photoStatus?: string | null; photoData: string | null }): string {
@@ -125,7 +123,7 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       <div className="no-print rounded-2xl border border-border-hairline bg-surface p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">{job.jobNumber}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{job.jobNumber}</h1>
             <StatusBadge status={job.status} />
           </div>
           <div className="flex items-center gap-3">
@@ -155,22 +153,22 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
       </div>
 
       {job.visits.length > 1 && (
-        <div className="flex items-start gap-3 rounded-xl border border-rose-300 bg-rose-50/70 p-4 text-sm text-rose-900 shadow-2xs">
-          <span className="mt-0.5 shrink-0 rounded-full bg-rose-200 p-1 text-rose-700" aria-hidden="true">
+        <div className="flex items-start gap-3 rounded-xl border border-danger-border bg-danger-bg p-4 text-sm text-rework-rose">
+          <span className="mt-0.5 shrink-0 rounded-full bg-rose-200 p-1 text-rework-rose" aria-hidden="true">
             <AlertTriangle className="h-4 w-4" />
           </span>
           <div>
             <span className="font-bold">Rework History:</span> This job required{" "}
             <span className="font-bold">{job.visits.length} visits</span> — {job.visits.length - 1} avoidable return trip(s).
-            {job.reworkReason ? <> Last reason: <span className="font-semibold text-rose-950">&ldquo;{formatReworkReason(job.reworkReason)}&rdquo;</span></> : null}
+            {job.reworkReason ? <> Last reason: <span className="font-semibold text-ink">&ldquo;{formatReworkReason(job.reworkReason)}&rdquo;</span></> : null}
           </div>
         </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-3">
         <section aria-label="Verification checklist" className="md:col-span-2 print:col-span-3">
-          <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Verification Checklist</h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200/85 bg-white shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
+          <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-body">Verification Checklist</h2>
+          <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface">
             <ul className="divide-y divide-slate-100">
               {checks.map((c) => {
                 const pass = checkPasses(c);
@@ -247,16 +245,16 @@ export default async function OpsJobDetail({ params }: { params: Promise<{ id: s
 
         <div className="no-print space-y-6">
           <section aria-label="Review">
-            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Quality Review</h2>
-            <Card className="shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-body">Quality Review</h2>
+            <Card>
               <OpsJobActions jobId={job.id} status={job.status} />
             </Card>
           </section>
           <section aria-label="Visit history">
-            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">Visit History</h2>
+            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-body">Visit History</h2>
             <ol className="space-y-2">
               {job.visits.map((v, i) => (
-                <li key={v.id} className="rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 text-sm shadow-[0_1px_2px_0_rgba(15,23,42,0.03)]">
+                <li key={v.id} className="rounded-xl border border-border-hairline bg-surface px-3.5 py-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900">Visit {i + 1}</span>
                     <span className="text-xs font-medium tabular-nums text-body">{fmtDate(v.date)}</span>

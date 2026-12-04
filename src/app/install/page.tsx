@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "My Jobs",
+  robots: { index: false, follow: false },
+};
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { gateState, fmtDate, EDITABLE_STATUSES, type CheckLike } from "@/lib/domain";
@@ -7,8 +13,6 @@ import { StatusBadge } from "@/features/ops/components/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { requireServerInstallerOrAbove, getServerOrgId, getServerUserId } from "@/lib/server-auth";
 
-// Revalidate every 30 seconds (installer needs fresher data)
-export const revalidate = 30;
 export const dynamic = "force-dynamic";
 
 const JOBS_PER_PAGE = 50;

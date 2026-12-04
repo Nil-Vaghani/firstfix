@@ -1,7 +1,8 @@
 "use strict";
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { buildCsrfSetCookie, issueCsrfToken } from "@/lib/csrf";
+import { withRateLimit } from "@/lib/rate-limit";
 
 /**
  * Bootstrap endpoint for CSRF double-submit tokens.
@@ -10,9 +11,13 @@ import { buildCsrfSetCookie, issueCsrfToken } from "@/lib/csrf";
  * pass the token as an argument). Safe method: no state change beyond
  * rotating the caller's own token.
  */
-export async function GET() {
-  const token = issueCsrfToken();
-  const response = NextResponse.json({ csrfToken: token });
-  response.headers.append("Set-Cookie", buildCsrfSetCookie(token));
-  return response;
-}
+export const GET = withRateLimit(
+  "csrf",
+  async (_request: NextRequest) => {
+    const token = issueCsrfToken();
+    const response = NextResponse.json({ csrfToken: token });
+    response.headers.append("Set-Cookie", buildCsrfSetCookie(token));
+    return response;
+  },
+  { limit: 60 },
+);

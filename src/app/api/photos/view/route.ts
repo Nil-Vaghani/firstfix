@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getServerSession } from "@/lib/server-auth";
 import { createPresignedViewUrl, isR2Configured } from "@/lib/storage";
 import { withRateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   // Signed-URL minting is throttled like the other photo endpoints so one
@@ -57,13 +58,17 @@ export async function GET(request: NextRequest) {
 
     if (!canViewAll) {
       // Installers can only view photos for jobs they're assigned to
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { name: true },
-      });
+      let userName = session.user.name;
+      if (!userName) {
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { name: true },
+        });
+        userName = user?.name ?? null;
+      }
 
       const job = photoAsset.checkItem?.job;
-      if (!job || !user?.name || job.installerName !== user.name) {
+      if (!job || !userName || job.installerName !== userName) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
@@ -82,7 +87,7 @@ export async function GET(request: NextRequest) {
       expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
     });
     } catch (error) {
-      console.error("[ViewPhoto] Error:", error);
+      logger.error("photos.view_failed", { error });
       return NextResponse.json({ error: "Failed to generate view URL" }, { status: 500 });
     }
   }, { limit: 60, failClosed: true })(request); // invoke the rate-limited handler with the incoming request

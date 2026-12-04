@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { CheckCircle2, AlertCircle, Cloud, Save, Check, ShieldCheck, X, Lock } from "lucide-react";
 import { updateCheck, submitJob } from "@/app/actions";
 import { ensureCsrfToken } from "@/lib/csrf-client";
@@ -68,10 +67,6 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
   // Checks with a real client upload currently in flight (reported by
   // PhotoInput). Server-hydrated PENDING alone never implies activity.
   const [activeUploads, setActiveUploads] = useState<ReadonlySet<string>>(new Set());
-
-  // AutoAnimate hooks for fluid list micro-interactions
-  const [checklistRef] = useAutoAnimate<HTMLUListElement>();
-  const [blockersRef] = useAutoAnimate<HTMLUListElement>();
 
   const gate = gateState(checks);
   const pct = gate.requiredTotal ? (gate.requiredPassing / gate.requiredTotal) * 100 : 0;
@@ -209,7 +204,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
       {!locked && (
         <Card
           padding="sm"
-          className={`order-1 ${gate.canSubmit ? "border-emerald-300 bg-emerald-50/70" : "border-amber-300/90 bg-amber-50/50"}`}
+          className={`order-1 ${gate.canSubmit ? "border-success-border bg-success-bg/70" : "border-warning-border bg-warning-bg/60"}`}
         >
           {gate.blocking.length > 0 ? (
             <div>
@@ -221,7 +216,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
                   {deInstaller.openBlockersTitle} ({gate.blocking.length})
                 </h2>
               </div>
-              <ul ref={blockersRef} className="mt-2.5 space-y-1.5">
+              <ul className="mt-2.5 space-y-1.5">
                 {gate.blocking.map((c) => {
                   const hint = hintFor(c);
                   const isOutOfRange =
@@ -358,7 +353,7 @@ export function InstallerJob({ jobId, initialChecks, locked, storageAvailable }:
       )}
       </div>
 
-      <ul ref={checklistRef} className="order-2 min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
+      <ul className="order-2 min-w-0 space-y-3 lg:col-start-1 lg:row-start-1">
         {checks.map((c) => {
           const pass = checkPasses(c);
           const hint = hintFor(c);

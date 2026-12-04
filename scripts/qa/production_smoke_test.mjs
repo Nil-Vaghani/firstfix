@@ -29,6 +29,9 @@ async function main() {
     where: { email: testEmail },
     data: { failedLoginAttempts: 0, lockedUntil: null },
   });
+  await prisma.rateLimitCounter.deleteMany({
+    where: { key: { startsWith: "login:" } },
+  });
 
   const lockoutContext = await browser.newContext();
   const lockoutPage = await lockoutContext.newPage();
@@ -70,10 +73,13 @@ async function main() {
 
   await lockoutContext.close();
 
-  // Reset lockout so installer can be used in subsequent tests
+  // Reset lockout and login throttle counters so subsequent tests can authenticate
   await prisma.user.update({
     where: { email: testEmail },
     data: { failedLoginAttempts: 0, lockedUntil: null },
+  });
+  await prisma.rateLimitCounter.deleteMany({
+    where: { key: { startsWith: "login:" } },
   });
   console.log("  [PASS] Test 1: Account lockout enforced at 5+ failures and rejected correct password.");
 

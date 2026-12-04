@@ -88,7 +88,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
       <Button
         variant="primary"
         onClick={() => setIsOpen(true)}
-        className="shadow-xs font-semibold inline-flex items-center gap-1.5"
+        className="font-semibold inline-flex items-center gap-1.5"
       >
         <Plus className="h-4 w-4" />
         <span>Create New Job</span>
@@ -148,8 +148,8 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                       onClick={() => setFormData((p) => ({ ...p, type: t.id }))}
                       className={`min-h-10 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         formData.type === t.id
-                          ? "border-slate-900 bg-slate-900 text-white shadow-2xs"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          ? "border-brand-navy bg-brand-navy text-white"
+                          : "border-border-hairline bg-surface text-ink hover:bg-slate-50"
                       }`}
                     >
                       {t.label}
@@ -167,7 +167,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                     id="job-sub"
                     value={formData.subcontractorId}
                     onChange={(e) => setFormData((p) => ({ ...p, subcontractorId: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                     required
                   >
                     {subcontractors.map((s) => (
@@ -187,7 +187,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                       id="job-installer"
                       value={formData.installerName}
                       onChange={(e) => setFormData((p) => ({ ...p, installerName: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                       required
                     >
                       {installers.map((inst) => (
@@ -203,7 +203,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                       value={formData.installerName}
                       onChange={(e) => setFormData((p) => ({ ...p, installerName: e.target.value }))}
                       placeholder="e.g. Marcus Weber"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                       required
                     />
                   )}
@@ -220,7 +220,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                   value={formData.buildingStreet}
                   onChange={(e) => setFormData((p) => ({ ...p, buildingStreet: e.target.value }))}
                   placeholder="e.g. 100 Metro Parkway"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                   required
                 />
               </div>
@@ -236,7 +236,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                     value={formData.buildingPostalCode}
                     onChange={(e) => setFormData((p) => ({ ...p, buildingPostalCode: e.target.value }))}
                     placeholder="e.g. 94105"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                     required
                   />
                 </div>
@@ -251,7 +251,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                     value={formData.buildingCity}
                     onChange={(e) => setFormData((p) => ({ ...p, buildingCity: e.target.value }))}
                     placeholder="e.g. San Francisco"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                     required
                   />
                 </div>
@@ -268,7 +268,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                     min="1"
                     value={formData.buildingUnits}
                     onChange={(e) => setFormData((p) => ({ ...p, buildingUnits: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                   />
                 </div>
 
@@ -281,7 +281,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                     type="date"
                     value={formData.scheduledDate}
                     onChange={(e) => setFormData((p) => ({ ...p, scheduledDate: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                     required
                   />
                 </div>

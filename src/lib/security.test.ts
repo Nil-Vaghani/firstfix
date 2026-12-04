@@ -81,6 +81,13 @@ describe("Authentication & Authorization - Unit Logic", () => {
       expect(result.errors).toContain("Password must contain at least one special character");
     });
 
+    it("should reject password exceeding 128 characters (bcrypt DoS guard)", () => {
+      const tooLong = `Aa1!${"x".repeat(125)}`;
+      const result = validatePasswordStrength(tooLong);
+      expect(result.valid).toBe(false);
+      expect(result.errors).toContain("Password must be at most 128 characters long");
+    });
+
     it("should accept strong password", () => {
       const result = validatePasswordStrength("StrongPass123!");
       expect(result.valid).toBe(true);

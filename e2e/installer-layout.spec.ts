@@ -368,7 +368,7 @@ test.describe("installer layout (real browser geometry)", () => {
         // 3. Required controls reachable: blocker click brings check into view, uncovered.
         const blockerBtn = page
           .getByRole("button")
-          .filter({ hasText: /Pflicht|Foto|Wert|Bestätigung/i })
+          .filter({ hasText: /Open|Out of range|Photo/i })
           .first();
         if ((await blockerBtn.count()) > 0) {
           await blockerBtn.click();

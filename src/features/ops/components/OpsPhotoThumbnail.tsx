@@ -52,6 +52,9 @@ export function OpsPhotoThumbnail({
       <img
         src={viewUrl}
         alt={alt}
+        width={56}
+        height={40}
+        loading="lazy"
         onError={() => setFailed(true)}
         className="h-10 w-14 rounded-lg border border-border-hairline object-cover"
       />

@@ -48,7 +48,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     let cancelled = false;
     (async () => {
       try {
-        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
+        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`, {
+          signal: AbortSignal.timeout(10000),
+        });
         const viewData = await viewResponse.json();
         if (!cancelled && viewResponse.ok && viewData.viewUrl) {
           setFetchedViewUrl({ photoId, url: viewData.viewUrl });
@@ -149,6 +151,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
     setUploading(true);
     onUploadActiveChange?.(true);
 
+    let createdPhotoId: string | null = null;
     try {
       // 1. Request upload authorization (CSRF-protected session mutation)
       const authResponse = await fetch("/api/photos/upload-authorize", {
@@ -160,6 +163,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
           fileSize: file.size,
           filename,
         }),
+        signal: AbortSignal.timeout(10000),
       });
 
       const authData = await authResponse.json();
@@ -173,6 +177,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       }
 
       const { uploadUrl, photoId } = authData;
+      createdPhotoId = photoId;
       setPendingPhotoId(photoId);
 
       // 2. Upload directly to storage via presigned URL
@@ -182,6 +187,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
         headers: {
           "Content-Type": file.type || "image/jpeg",
         },
+        signal: AbortSignal.timeout(30000),
       });
 
       if (!uploadResponse.ok) {
@@ -194,6 +200,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await csrfHeaders()) },
         body: JSON.stringify({ photoId }),
+        signal: AbortSignal.timeout(10000),
       });
 
       const confirmData = await confirmResponse.json();
@@ -207,7 +214,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       // a confirmed photo — the gate only cares about CONFIRMED status)
       let viewUrl: string | null = null;
       try {
-        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`);
+        const viewResponse = await fetch(`/api/photos/view?photoId=${photoId}`, {
+          signal: AbortSignal.timeout(10000),
+        });
         const viewData = await viewResponse.json();
         if (viewResponse.ok) {
           viewUrl = viewData.viewUrl;
@@ -233,10 +242,17 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       }
       setError(message);
       // Clean up pending photo if it was created
-      if (pendingPhotoId) {
+      const cleanupId = createdPhotoId ?? pendingPhotoId;
+      if (cleanupId) {
         try {
-          await fetch(`/api/photos/${pendingPhotoId}`, { method: "DELETE", headers: await csrfHeaders() });
-        } catch {}
+          await fetch(`/api/photos/${cleanupId}`, {
+            method: "DELETE",
+            headers: await csrfHeaders(),
+            signal: AbortSignal.timeout(10000),
+          });
+        } catch (cleanupErr) {
+          console.error("Failed to clean up pending photo:", cleanupErr);
+        }
         setPendingPhotoId(null);
       }
     } finally {
@@ -252,6 +268,7 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
       const response = await fetch(`/api/photos/${photoId}`, {
         method: "DELETE",
         headers: await csrfHeaders(),
+        signal: AbortSignal.timeout(10000),
       });
 
       if (!response.ok) {
@@ -281,6 +298,9 @@ export function PhotoInput({ photoId, photoStatus, photoViewUrl, disabled, check
             <img
               src={resolvedViewUrl}
               alt={dePhoto.confirmedAlt}
+              width={800}
+              height={800}
+              loading="lazy"
               className="h-full w-full object-cover"
             />
           ) : (

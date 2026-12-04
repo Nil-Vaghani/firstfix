@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
+import { getServerSession, hasInstallerOrAboveRole } from "@/lib/server-auth";
 import { deleteObject, isR2Configured } from "@/lib/storage";
 import { requireCsrf } from "@/lib/csrf";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { withRateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
+
+const photoIdSchema = z
+  .string()
+  .trim()
+  .min(1, "Invalid photo ID")
+  .max(64, "Invalid photo ID")
+  .regex(/^[a-zA-Z0-9_-]+$/, "Invalid photo ID");
 
 export const DELETE = withRateLimit(
   "photo-delete",
@@ -21,7 +30,12 @@ export const DELETE = withRateLimit(
       return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
     }
 
-    const { id: photoId } = await params;
+    const { id: rawPhotoId } = await params;
+    const parsedId = photoIdSchema.safeParse(rawPhotoId);
+    if (!parsedId.success) {
+      return NextResponse.json({ error: "Invalid photo ID" }, { status: 400 });
+    }
+    const photoId = parsedId.data;
 
     // Authentication & authorization
     const session = await getServerSession();
@@ -29,7 +43,9 @@ export const DELETE = withRateLimit(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    await requireServerInstallerOrAbove();
+    if (!hasInstallerOrAboveRole(session.user.role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const orgId = session.user.organizationId;
     const userId = session.user.id;
@@ -52,32 +68,32 @@ export const DELETE = withRateLimit(
 
     // Authorization: check if user can delete this photo
     const canManageAll = ["OPS", "ORG_ADMIN", "SUPER_ADMIN"].includes(userRole);
+    const job = photoAsset.checkItem?.job;
+
+    // Can only delete if linked job is still editable (authoritative rule for all roles;
+    // submitted/verified/closed evidence cannot be altered without a rework request).
+    if (job && !(EDITABLE_STATUSES as readonly string[]).includes(job.status)) {
+      return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
+    }
 
     if (!canManageAll) {
       // Installers can only delete their own uploads on assigned jobs
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { name: true },
-      });
-
       if (photoAsset.uploadedById !== userId) {
         return NextResponse.json({ error: "You can only delete your own photos" }, { status: 403 });
       }
 
-      const job = photoAsset.checkItem?.job;
-      if (!job || !user?.name || job.installerName !== user.name) {
+      let userName = session.user.name;
+      if (!userName) {
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { name: true },
+        });
+        userName = user?.name ?? null;
+      }
+
+      if (!job || !userName || job.installerName !== userName) {
         return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
       }
-
-      // Can only delete if job is still editable (authoritative rule)
-      if (!(EDITABLE_STATUSES as readonly string[]).includes(job.status)) {
-        return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
-      }
-    }
-
-    // Check if photo is confirmed (can't delete confirmed photos without admin)
-    if (photoAsset.status === "CONFIRMED" && !["ORG_ADMIN", "SUPER_ADMIN"].includes(userRole)) {
-      return NextResponse.json({ error: "Confirmed photos cannot be deleted" }, { status: 409 });
     }
 
     // Delete from R2 storage first. S3 deletes are idempotent on missing
@@ -86,20 +102,24 @@ export const DELETE = withRateLimit(
     // orphaning a final object with no database record.
     const deleted = await deleteObject(photoAsset.objectKey);
     if (!deleted) {
-      console.error("[DeletePhoto] Failed to delete object from R2, keeping record:", photoAsset.objectKey);
+      logger.error("photos.r2_delete_failed", { photoId });
       return NextResponse.json({ error: "Failed to delete photo, please retry" }, { status: 502 });
     }
 
-    // Update check item to remove photo reference
+    // Update check item to remove photo reference and unlock replacement upload
     await prisma.$transaction([
-      prisma.checkItem.update({
-        where: { id: photoAsset.checkItemId! },
-        data: {
-          photoId: null,
-          done: false,
-          photoData: null,
-        },
-      }),
+      ...(photoAsset.checkItemId
+        ? [
+            prisma.checkItem.update({
+              where: { id: photoAsset.checkItemId },
+              data: {
+                photoId: null,
+                done: false,
+                photoData: null,
+              },
+            }),
+          ]
+        : []),
       prisma.photoAsset.delete({
         where: { id: photoId },
       }),
@@ -122,7 +142,7 @@ export const DELETE = withRateLimit(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("[DeletePhoto] Error:", error);
+    logger.error("photos.delete_failed", { error });
     return NextResponse.json({ error: "Failed to delete photo" }, { status: 500 });
   }
   },

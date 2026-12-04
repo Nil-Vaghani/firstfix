@@ -123,6 +123,7 @@ describe("job-mutation rate limiting", () => {
     expect(result).toEqual({ success: true, data: null });
     const key = mockUpsert.mock.calls[0][0].where.key as string;
     expect(key).toContain("job-mutation:10.0.0.1:");
+    expect(key).toContain(":user-1:");
     expect(key).not.toContain("9.9.9.9");
   });
 });

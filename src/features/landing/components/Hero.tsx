@@ -1,194 +1,284 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { Lock, CheckCircle2, Thermometer, Camera, CheckSquare } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState } from "react";
+import { Lock, CheckCircle2, Thermometer, Camera, CheckSquare, Check } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
-const FOCAL_EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+const MIN_TEMP = 35.0;
+const MAX_TEMP = 65.0;
+const TARGET_MIN = 45.0;
+const TARGET_MAX = 55.0;
 
 export function Hero() {
   const [temperature, setTemperature] = useState(49.2);
   const [photoConfirmed, setPhotoConfirmed] = useState(true);
   const [insulationConfirmed, setInsulationConfirmed] = useState(true);
-  const reducedMotion = useSyncExternalStore(
-    (cb) => {
-      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false
-  );
+  const [submittedDemo, setSubmittedDemo] = useState(false);
 
-  const tempPasses = temperature >= 45.0 && temperature <= 55.0;
-  const passedCount = (tempPasses ? 1 : 0) + (photoConfirmed ? 1 : 0) + (insulationConfirmed ? 1 : 0);
+  const tempPasses = temperature >= TARGET_MIN && temperature <= TARGET_MAX;
+  const passedCount =
+    (tempPasses ? 1 : 0) + (photoConfirmed ? 1 : 0) + (insulationConfirmed ? 1 : 0);
   const canSubmit = passedCount === 3;
-  const transition = reducedMotion ? "none" : `opacity 240ms ${FOCAL_EASE}, transform 240ms ${FOCAL_EASE}`;
 
-  const renderCheckRow = (
-    label: string,
-    value: string,
-    target: string,
-    passes: boolean,
-    icon: ReactNode,
-    extra?: ReactNode
-  ) => (
-    <div key={label} className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-hairline bg-surface-subtle text-brand-navy" aria-hidden="true">
-            {icon}
-          </span>
-          <span className="text-sm font-semibold text-ink">{label}</span>
-        </div>
-        <span
-          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold ring-1 ring-inset ${
-            passes
-              ? "bg-success-bg text-pass-green ring-success-border"
-              : "bg-danger-bg text-rework-rose ring-danger-border"
-          }`}
-        >
-          {passes ? "PASS" : "BLOCKED"}
-        </span>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="font-semibold tabular-nums text-ink">{value}</span>
-        <span className="text-[13px] text-body tabular-nums">{target}</span>
-      </div>
-      {extra}
-    </div>
+  const markerPct = Math.min(
+    Math.max(((temperature - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100, 0),
+    100
   );
+  const targetStartPct = ((TARGET_MIN - MIN_TEMP) / (MAX_TEMP - MIN_TEMP)) * 100;
+  const targetWidthPct = ((TARGET_MAX - TARGET_MIN) / (MAX_TEMP - MIN_TEMP)) * 100;
+
+  const blockers: string[] = [];
+  if (!tempPasses) blockers.push("flow temp out of 45.0–55.0 °C range");
+  if (!photoConfirmed) blockers.push("validated site photo required");
+  if (!insulationConfirmed) blockers.push("pipe insulation check required");
+
+  const handleTemperatureChange = (value: number) => {
+    setTemperature(value);
+    setSubmittedDemo(false);
+  };
+
+  const handleTogglePhoto = () => {
+    setPhotoConfirmed((prev) => !prev);
+    setSubmittedDemo(false);
+  };
+
+  const handleToggleInsulation = () => {
+    setInsulationConfirmed((prev) => !prev);
+    setSubmittedDemo(false);
+  };
+
+  const gateState = submittedDemo ? "submitted" : canSubmit ? "unlocked" : "locked";
 
   return (
-    <div className="w-full">
-      <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface">
-        {/* Header bar — real product UI, no window chrome */}
-        <div className="flex flex-col gap-3 border-b border-border-hairline bg-surface-subtle p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
-          <div>
-            <h2 className="text-xl font-heading font-semibold text-ink">
-              Heat Pump Commissioning · Austin, TX
-            </h2>
-            <p className="mt-0.5 text-[13px] tabular-nums text-body">
-              Job FF-2026-0842 · {passedCount}/3 checks verified
-            </p>
-          </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-lg border border-border-hairline bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink">
+    <div
+      className="overflow-hidden rounded-xl border border-border-hairline bg-surface"
+      data-gate-state={gateState}
+    >
+      {/* Chromeless product header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline bg-surface px-5 py-4 sm:px-6">
+        <div>
+          <p className="font-mono text-xs font-semibold tracking-wide text-muted tabular-nums">
+            JOB FF-2026-0418 · COMMISSIONING GATE
+          </p>
+          <h2 className="mt-0.5 font-heading text-lg font-semibold text-ink sm:text-xl">
+            Air-to-Water Heat Pump · Unit 4B
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium text-muted tabular-nums">
+            {passedCount}/3 verified
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+              canSubmit
+                ? "bg-success-bg text-pass-green ring-success-border"
+                : "bg-danger-bg text-rework-rose ring-danger-border"
+            }`}
+          >
             <span
-              className={`h-2 w-2 rounded-full ${canSubmit ? "bg-pass-green" : "bg-rework-rose"}`}
+              className={`h-1.5 w-1.5 rounded-full ${
+                canSubmit ? "bg-pass-green" : "bg-rework-rose"
+              }`}
               aria-hidden="true"
             />
-            <span>{canSubmit ? "Gate unlocked" : "Gate blocked"}</span>
-          </div>
+            {canSubmit ? "PASS" : "BLOCKED"}
+          </span>
         </div>
+      </div>
 
-        {/* Checks list — flat divider rows, no nested cards */}
-        <div className="divide-y divide-border-hairline">
-          {renderCheckRow(
-            "Supply Flow Temperature",
-            `${temperature.toFixed(1)} °C`,
-            "Target: 45.0–55.0 °C",
-            tempPasses,
-            <Thermometer className="h-4 w-4" />,
-            <div className="mt-3 relative h-2.5 w-full rounded-full bg-slate-200" aria-hidden="true">
-              <div
-                className="absolute top-0 h-full rounded-full bg-success-border/80"
-                style={{ left: "25.9%", width: "37.1%" }}
-              />
-              <div
-                className={`absolute top-1/2 h-4 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-                  tempPasses ? "bg-pass-green" : "bg-rework-rose"
+      {/* 3 hairline-divided interactive verification checks (no nested cards) */}
+      <div className="divide-y divide-border-hairline">
+        {/* Check 1: Supply Flow Temperature */}
+        <div className="px-5 py-4 sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <Thermometer className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
+              <label
+                htmlFor="hero-temp-slider"
+                className="text-sm font-semibold text-ink"
+              >
+                Supply Flow Temperature
+              </label>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono text-sm font-bold text-ink tabular-nums">
+                {temperature.toFixed(1)} °C
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                  tempPasses
+                    ? "bg-success-bg text-pass-green ring-success-border"
+                    : "bg-danger-bg text-rework-rose ring-danger-border"
                 }`}
+              >
+                {tempPasses ? "PASS" : "BLOCKED"}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <div
+              className="relative h-2 w-full rounded-full bg-slate-200"
+              aria-hidden="true"
+            >
+              <div
+                className="absolute top-0 h-full rounded-full bg-success-border"
                 style={{
-                  left: `${Math.min(Math.max((temperature - 38) / (65 - 38), 0), 1) * 100}%`,
-                  transition: reducedMotion ? "none" : `left 240ms ${FOCAL_EASE}`,
+                  left: `${targetStartPct}%`,
+                  width: `${targetWidthPct}%`,
                 }}
               />
+              <div
+                className={`absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  tempPasses ? "bg-pass-green" : "bg-rework-rose"
+                }`}
+                style={{ left: `${markerPct}%` }}
+              />
             </div>
-          )}
-          {renderCheckRow(
-            "Outdoor Clearance Photo",
-            photoConfirmed ? "Photo validated" : "No photo uploaded",
-            "300mm min clearance",
-            photoConfirmed,
-            <Camera className="h-4 w-4" />
-          )}
-          {renderCheckRow(
-            "Pipework Insulation Check",
-            insulationConfirmed ? "Confirmed on-site" : "Pending confirmation",
-            "Required boolean check",
-            insulationConfirmed,
-            <CheckSquare className="h-4 w-4" />
-          )}
-        </div>
 
-        {/* Interactive sandbox controls + Submit Gate */}
-        <div className="border-t border-border-hairline bg-surface-subtle p-4 sm:p-6 space-y-5">
-          <div className="space-y-2">
-            <label htmlFor="hero-temp-slider" className="flex items-center justify-between text-sm font-semibold text-ink">
-              <span>Test flow temperature threshold</span>
-              <span className="tabular-nums text-body">{temperature.toFixed(1)} °C</span>
-            </label>
             <input
               id="hero-temp-slider"
               type="range"
-              min="38"
-              max="65"
+              min={MIN_TEMP}
+              max={MAX_TEMP}
               step="0.2"
               value={temperature}
-              onChange={(e) => setTemperature(parseFloat(e.target.value))}
-              className="min-h-11 w-full accent-brand-navy cursor-pointer"
+              onChange={(e) => handleTemperatureChange(parseFloat(e.target.value))}
+              aria-describedby="hero-temp-range-note"
+              className="mt-1 min-h-11 w-full cursor-pointer accent-brand-navy"
             />
-            <div className="flex justify-between text-[13px] tabular-nums text-body">
-              <span>38.0 °C</span>
-              <span className="font-semibold text-ink">Target: 45.0–55.0 °C</span>
+            <div
+              id="hero-temp-range-note"
+              className="flex justify-between text-xs text-muted tabular-nums"
+            >
+              <span>35.0 °C</span>
+              <span className="font-medium text-body">Target band: 45.0–55.0 °C</span>
               <span>65.0 °C</span>
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => setPhotoConfirmed((p) => !p)}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            >
-              {photoConfirmed ? "Simulate missing photo" : "Restore clearance photo"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setInsulationConfirmed((s) => !s)}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-            >
-              {insulationConfirmed ? "Uncheck insulation" : "Confirm insulation"}
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-3 border-t border-border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-body">
-              {canSubmit
-                ? "All required items verified. Ready to submit job."
-                : `Blocked: ${!tempPasses ? "flow temperature out of range (45–55 °C). " : ""}${!photoConfirmed ? "clearance photo required. " : ""}${!insulationConfirmed ? "insulation check required." : ""}`}
+        {/* Check 2: Manifold & Piping Photo */}
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <Camera className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
+              <span className="text-sm font-semibold text-ink">
+                Manifold &amp; Piping Photo
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                  photoConfirmed
+                    ? "bg-success-bg text-pass-green ring-success-border"
+                    : "bg-danger-bg text-rework-rose ring-danger-border"
+                }`}
+              >
+                {photoConfirmed ? "PASS" : "BLOCKED"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-body tabular-nums">
+              {photoConfirmed
+                ? "manifold-clearance.jpg · 2.4 MB · File signature verified"
+                : "Missing required photo (JPEG/PNG/WebP/HEIC, ≤ 5 MB)"}
             </p>
-            <button
-              type="button"
-              disabled={!canSubmit}
-              style={{ transition }}
-              className={`inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 py-2.5 text-sm font-semibold text-white sm:w-auto ${
-                canSubmit ? "opacity-100" : "opacity-50 cursor-not-allowed"
-              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2`}
-            >
-              {canSubmit ? (
-                <>
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Submit Installation Job</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="h-4 w-4" aria-hidden="true" />
-                  <span>Submit Installation Job</span>
-                </>
-              )}
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleTogglePhoto}
+            aria-pressed={photoConfirmed}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border-hairline bg-surface px-4 text-xs font-semibold text-ink transition-[background-color] duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            {photoConfirmed ? "Simulate missing photo" : "Upload validated photo"}
+          </button>
+        </div>
+
+        {/* Check 3: Primary Pipe Insulation Check */}
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <CheckSquare className="h-4 w-4 shrink-0 text-ink" aria-hidden="true" />
+              <span className="text-sm font-semibold text-ink">
+                Primary Pipe Insulation Check
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                  insulationConfirmed
+                    ? "bg-success-bg text-pass-green ring-success-border"
+                    : "bg-danger-bg text-rework-rose ring-danger-border"
+                }`}
+              >
+                {insulationConfirmed ? "PASS" : "BLOCKED"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-body">
+              {insulationConfirmed
+                ? "Confirmed continuous vapor-tight lagging on primary flow & return"
+                : "Installer confirmation required before gate can unlock"}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={insulationConfirmed}
+            onClick={handleToggleInsulation}
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-semibold transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
+              insulationConfirmed
+                ? "border-success-border bg-success-bg text-pass-green hover:bg-emerald-100"
+                : "border-border-hairline bg-surface text-ink hover:bg-surface-subtle"
+            }`}
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {insulationConfirmed ? "Confirmed" : "Confirm check"}
+          </button>
+        </div>
+      </div>
+
+      {/* Gate Footer with focal lock-to-check motion */}
+      <div className="flex flex-col gap-3 border-t border-border-hairline bg-surface-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <p className="text-xs leading-relaxed text-body" aria-live="polite">
+          {submittedDemo ? (
+            <span className="font-semibold text-pass-green">
+              Job FF-2026-0418 submitted for operations review.
+            </span>
+          ) : canSubmit ? (
+            "All 3 checks verified. Verification gate unlocked."
+          ) : (
+            <span className="font-medium text-rework-rose">
+              Gate locked: {blockers.join("; ")}.
+            </span>
+          )}
+        </p>
+
+        <div className="flex items-center gap-2">
+          {submittedDemo ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="field"
+              onClick={() => setSubmittedDemo(false)}
+              className="w-full sm:w-auto"
+            >
+              Reset gate preview
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="field"
+              disabled={!canSubmit}
+              onClick={() => setSubmittedDemo(true)}
+              className="gate-unlock-target ff-gate-btn w-full shrink-0 sm:w-auto"
+            >
+              <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
+                <Lock className="gate-icon-lock h-4 w-4" />
+                <CheckCircle2 className="gate-icon-check h-4 w-4" />
+              </span>
+              <span>Complete Commissioning</span>
+            </Button>
+          )}
         </div>
       </div>
     </div>
