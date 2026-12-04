@@ -2,6 +2,7 @@
 
 import { createHash } from "crypto";
 import { checkRateLimitWithKey, WINDOW_MS, type RateLimitResult } from "./rate-limit";
+import { logger } from "./logger";
 
 // Login throttling: two shared, windowed layers over the PostgreSQL counters.
 //  - IP layer: caps credential-stuffing / brute force from a single source.
@@ -80,7 +81,7 @@ export async function checkLoginAllowed(input: LoginThrottleInput): Promise<Logi
 
   // Backend failure on either layer fails closed for login.
   if (ipResult.backendError || accountResult.backendError) {
-    console.error("[LoginThrottle] Rate-limit backend unavailable - denying login attempt");
+    logger.error("login_throttle.backend_unavailable");
     return {
       allowed: false,
       backendError: "Rate limit store unavailable - login denied pending backend recovery",

@@ -1,35 +1,75 @@
 "use strict";
 
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { hashPassword } from "@/lib/password";
-import { validatePasswordStrength } from "@/lib/password";
+import { hashPassword, validatePasswordStrength, MAX_PASSWORD_LENGTH } from "@/lib/password";
 import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
+
+const registerSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Missing required fields")
+    .max(254, "Invalid email address")
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email address"),
+  password: z.string().min(1, "Missing required fields").max(MAX_PASSWORD_LENGTH),
+  name: z
+    .string()
+    .optional()
+    .transform((v) => (typeof v === "string" ? v.trim().slice(0, 120) : undefined)),
+  organizationName: z
+    .string()
+    .trim()
+    .min(1, "Missing required fields")
+    .max(120, "Organization name too long"),
+  organizationSlug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Missing required fields")
+    .min(2, "Invalid organization slug")
+    .max(64, "Invalid organization slug")
+    .regex(/^[a-z0-9-]+$/, "Invalid organization slug"),
+});
 
 export async function POST(request: NextRequest) {
   // NOTE: no CSRF token required — account creation is anonymous (no ambient
   // cookie authority to abuse). Abuse protection is fail-closed IP rate
-  // limiting (60/min).
+  // limiting (10/min).
   return withRateLimit("register", async (innerRequest: NextRequest) => {
     try {
-      const body = await innerRequest.json();
-      const { email, password, name, organizationName, organizationSlug } = body;
+      let body: unknown;
+      try {
+        body = await innerRequest.json();
+      } catch {
+        return NextResponse.json({ message: "Invalid JSON payload" }, { status: 400 });
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json({ message: "Invalid request payload" }, { status: 400 });
+      }
 
-      if (!email || !password || !organizationName || !organizationSlug) {
+      const raw = body as Record<string, unknown>;
+      if (
+        typeof raw.email !== "string" ||
+        typeof raw.password !== "string" ||
+        typeof raw.organizationName !== "string" ||
+        typeof raw.organizationSlug !== "string"
+      ) {
         return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
       }
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return NextResponse.json({ message: "Invalid email address" }, { status: 400 });
+      const parsed = registerSchema.safeParse(raw);
+      if (!parsed.success) {
+        const message = parsed.error.issues[0]?.message || "Invalid request payload";
+        return NextResponse.json({ message }, { status: 400 });
       }
 
-      const slugRegex = /^[a-z0-9-]+$/;
-      if (!slugRegex.test(organizationSlug) || organizationSlug.length < 2) {
-        return NextResponse.json({ message: "Invalid organization slug" }, { status: 400 });
-      }
+      const { email, password, name, organizationName, organizationSlug } = parsed.data;
 
       const passwordValidation = validatePasswordStrength(password);
       if (!passwordValidation.valid) {
@@ -103,10 +143,10 @@ export async function POST(request: NextRequest) {
         throw createError;
       }
     } catch (error) {
-      console.error("[Register] Error:", error);
+      logger.error("register.failed", { error });
       return NextResponse.json({ message: "Registration failed" }, { status: 500 });
     }
-  }, { limit: 60, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
+  }, { limit: 10, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
 
 export async function GET() {

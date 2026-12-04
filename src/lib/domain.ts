@@ -220,8 +220,7 @@ export type ReworkDriver = {
   firstTimeFixRate: number;
 };
 
-export function topReworkDriver(jobs: JobLike[]): ReworkDriver | null {
-  const cards = scorecards(jobs);
+export function topReworkDriverFromScorecards(cards: Scorecard[]): ReworkDriver | null {
   const totalCost = cards.reduce((s, c) => s + c.reworkVisits * REWORK_COST_USD, 0);
   if (totalCost === 0) return null;
   const worst = cards
@@ -237,6 +236,10 @@ export function topReworkDriver(jobs: JobLike[]): ReworkDriver | null {
     costShare: costUsd / totalCost,
     firstTimeFixRate: worst.firstTimeFixRate,
   };
+}
+
+export function topReworkDriver(jobs: JobLike[]): ReworkDriver | null {
+  return topReworkDriverFromScorecards(scorecards(jobs));
 }
 
 export type Scorecard = {

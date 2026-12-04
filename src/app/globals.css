@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Gate Tailwind hover:* utilities strictly behind pointer-capable devices */
+@custom-variant hover (@media (hover: hover) and (pointer: fine));
+
 /* ==========================================================================
    Typography — Fontshare Web Fonts (Clash Display & Satoshi)
    Served locally from /fonts/ for zero latency and strict CSP font-src 'self'
@@ -290,6 +293,60 @@ textarea:disabled,
 
 [data-gate-state="unlocked"] .gate-unlock-target {
   animation: gateUnlock 240ms var(--ease-gate) both;
+}
+
+/* ==========================================================================
+   Landing Micro-Interactions (transform + opacity only, pointer-gated)
+   ========================================================================== */
+
+@keyframes ffFadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ffFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ff-mobile-drawer {
+  animation: ffFadeSlideDown 150ms var(--ease-gate) both;
+}
+
+.ff-fade-in-150 {
+  animation: ffFadeIn 150ms var(--ease-gate) both;
+}
+
+.ff-fade-in-240 {
+  animation: ffFadeIn 240ms var(--ease-gate) both;
+}
+
+.ff-arrow-icon {
+  transition-property: transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-gate);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ff-arrow-link:hover .ff-arrow-icon {
+    transform: translateX(3px);
+  }
+}
+
+.ff-gate-btn {
+  transition-property: background-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-gate);
 }
 
 /* Respect users who prefer reduced motion: kill nonessential animation. */

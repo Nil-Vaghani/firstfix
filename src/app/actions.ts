@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { EDITABLE_STATUSES, gateState, DEFAULT_CHECK_TEMPLATES, type CheckLike } from "@/lib/domain";
 import { JobStatus } from "@/lib/enums";
-import { requireActionInstallerOrAbove, requireActionOpsOrAdmin, getServerSession } from "@/lib/server-auth";
+import { requireActionInstallerOrAbove, requireActionOpsOrAdmin, requireActionRole, getServerSession } from "@/lib/server-auth";
 import { validateCheckId, validateCheckPatch, validateReason } from "@/lib/validation";
 import { NotFoundError, InvalidStateError, AppError, ValidationError, errorResult, successResult, type ActionResult, ForbiddenError, RateLimitError } from "@/lib/errors";
+import { hashPassword, validatePasswordStrength } from "@/lib/password";
 import { reportError } from "@/lib/monitoring";
 import { logAudit, summarizeCheckPatchForAudit } from "@/lib/audit";
 import { verifyCsrfAction } from "@/lib/csrf";
@@ -25,8 +27,17 @@ const JOB_MUTATION_RATE_LIMIT = 120;
 type ActionErrorResult = { success: false; error: string; message: string };
 
 async function requireActionRateLimit(): Promise<ActionErrorResult | null> {
-  const headerList = await headers();
-  const verdict = await checkServerActionRateLimit(headerList, "job-mutation", JOB_MUTATION_RATE_LIMIT);
+  const [headerList, session] = await Promise.all([
+    headers(),
+    getServerSession().catch(() => null),
+  ]);
+  const verdict = await checkServerActionRateLimit(
+    headerList,
+    "job-mutation",
+    JOB_MUTATION_RATE_LIMIT,
+    undefined,
+    session?.user?.id,
+  );
   if (!verdict.allowed) {
     return errorResult(new RateLimitError()) as ActionErrorResult;
   }
@@ -573,6 +584,50 @@ export type CreateJobInput = {
   buildingHeatingType?: string;
 };
 
+const createJobSchema = z.object({
+  jobNumber: z.string().trim().max(40, "Job number cannot exceed 40 characters").optional(),
+  type: z.string().trim().min(1).max(32),
+  scheduledDate: z
+    .string()
+    .refine((v) => Boolean(v) && !isNaN(new Date(v).getTime()), "A valid scheduled date is required"),
+  installerName: z
+    .string()
+    .trim()
+    .min(1, "Installer name is required")
+    .max(100, "Installer name cannot exceed 100 characters"),
+  subcontractorId: z
+    .string()
+    .trim()
+    .min(1, "Subcontractor is required")
+    .max(64, "Invalid subcontractor ID"),
+  buildingStreet: z
+    .string()
+    .trim()
+    .min(1, "Complete building address is required")
+    .max(200, "Street address cannot exceed 200 characters"),
+  buildingCity: z
+    .string()
+    .trim()
+    .min(1, "Complete building address is required")
+    .max(100, "City cannot exceed 100 characters"),
+  buildingPostalCode: z
+    .string()
+    .trim()
+    .min(1, "Complete building address is required")
+    .max(20, "Postal code cannot exceed 20 characters"),
+  buildingUnits: z.coerce
+    .number()
+    .int("Residential units must be a whole number")
+    .min(1, "Residential units must be at least 1")
+    .max(10000, "Residential units cannot exceed 10,000")
+    .optional(),
+  buildingHeatingType: z
+    .string()
+    .trim()
+    .max(100, "Heating type cannot exceed 100 characters")
+    .optional(),
+});
+
 /**
  * Creates a new job with its initial verification checklist and initial visit.
  * Restricts access to OPS or Admin roles within the authenticated organization.
@@ -587,24 +642,17 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
 
     await requireActionOpsOrAdmin();
 
-    if (!input.installerName?.trim()) {
-      return errorResult(new ValidationError("Installer name is required"));
+    const parsed = createJobSchema.safeParse(input);
+    if (!parsed.success) {
+      return errorResult(new ValidationError(parsed.error.issues[0]?.message || "Invalid job input"));
     }
-    if (!input.subcontractorId?.trim()) {
-      return errorResult(new ValidationError("Subcontractor is required"));
-    }
-    if (!input.buildingStreet?.trim() || !input.buildingCity?.trim() || !input.buildingPostalCode?.trim()) {
-      return errorResult(new ValidationError("Complete building address is required"));
-    }
-    if (!input.scheduledDate || isNaN(new Date(input.scheduledDate).getTime())) {
-      return errorResult(new ValidationError("A valid scheduled date is required"));
-    }
+    const valid = parsed.data;
 
     const orgId = await getUserOrgId();
 
     // Verify subcontractor belongs to organization
     const sub = await prisma.subcontractor.findFirst({
-      where: { id: input.subcontractorId, organizationId: orgId },
+      where: { id: valid.subcontractorId, organizationId: orgId },
     });
     if (!sub) {
       throw new NotFoundError("Subcontractor");
@@ -614,9 +662,9 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
     let building = await prisma.building.findFirst({
       where: {
         organizationId: orgId,
-        street: input.buildingStreet.trim(),
-        city: input.buildingCity.trim(),
-        postalCode: input.buildingPostalCode.trim(),
+        street: valid.buildingStreet,
+        city: valid.buildingCity,
+        postalCode: valid.buildingPostalCode,
       },
     });
 
@@ -624,53 +672,87 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
       building = await prisma.building.create({
         data: {
           organizationId: orgId,
-          street: input.buildingStreet.trim(),
-          city: input.buildingCity.trim(),
-          postalCode: input.buildingPostalCode.trim(),
-          units: Math.max(1, Number(input.buildingUnits) || 1),
-          heatingType: input.buildingHeatingType?.trim() || "Gas heating (existing)",
+          street: valid.buildingStreet,
+          city: valid.buildingCity,
+          postalCode: valid.buildingPostalCode,
+          units: valid.buildingUnits ?? 1,
+          heatingType: valid.buildingHeatingType || "Gas heating (existing)",
         },
       });
     }
 
-    const cityPrefix = input.buildingCity.trim().slice(0, 3).toUpperCase();
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const jobNo = input.jobNumber?.trim() || `FF-${cityPrefix}-${randomSuffix}`;
-    const jobType = (input.type in DEFAULT_CHECK_TEMPLATES ? input.type : "INSTALL") as keyof typeof DEFAULT_CHECK_TEMPLATES;
+    const explicitJobNo = valid.jobNumber || null;
+    const cityPrefix =
+      valid.buildingCity
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 3)
+        .toUpperCase() || "JOB";
+    const jobType = (valid.type in DEFAULT_CHECK_TEMPLATES ? valid.type : "INSTALL") as keyof typeof DEFAULT_CHECK_TEMPLATES;
     const templates = DEFAULT_CHECK_TEMPLATES[jobType] || DEFAULT_CHECK_TEMPLATES.INSTALL;
 
-    const newJob = await prisma.job.create({
-      data: {
-        jobNumber: jobNo,
-        type: jobType,
-        status: JobStatus.ASSIGNED,
-        scheduledDate: new Date(input.scheduledDate),
-        installerName: input.installerName.trim(),
-        organizationId: orgId,
-        buildingId: building.id,
-        subcontractorId: sub.id,
-        checks: {
-          create: templates.map((tpl, idx) => ({
-            label: tpl.label,
-            labelDe: tpl.labelDe,
-            type: tpl.type,
-            required: tpl.required,
-            unit: tpl.unit ?? null,
-            expectedMin: tpl.expectedMin ?? null,
-            expectedMax: tpl.expectedMax ?? null,
-            order: idx,
-          })),
+    const createWithNumber = (jobNo: string) =>
+      prisma.job.create({
+        data: {
+          jobNumber: jobNo,
+          type: jobType,
+          status: JobStatus.ASSIGNED,
+          scheduledDate: new Date(valid.scheduledDate),
+          installerName: valid.installerName,
+          organizationId: orgId,
+          buildingId: building.id,
+          subcontractorId: sub.id,
+          checks: {
+            create: templates.map((tpl, idx) => ({
+              label: tpl.label,
+              labelDe: tpl.labelDe,
+              type: tpl.type,
+              required: tpl.required,
+              unit: tpl.unit ?? null,
+              expectedMin: tpl.expectedMin ?? null,
+              expectedMax: tpl.expectedMax ?? null,
+              order: idx,
+            })),
+          },
+          visits: {
+            create: [
+              {
+                date: new Date(input.scheduledDate),
+                reason: "Initial Visit",
+              },
+            ],
+          },
         },
-        visits: {
-          create: [
-            {
-              date: new Date(input.scheduledDate),
-              reason: "Initial Visit",
-            },
-          ],
-        },
-      },
-    });
+      });
+
+    let newJob;
+    const maxAttempts = explicitJobNo ? 1 : 5;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const candidateJobNo =
+        explicitJobNo ??
+        (attempt === 0
+          ? `FF-${cityPrefix}-${Math.floor(1000 + Math.random() * 9000)}`
+          : `FF-${cityPrefix}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`);
+      try {
+        newJob = await createWithNumber(candidateJobNo);
+        break;
+      } catch (err: unknown) {
+        const isUniqueViolation =
+          typeof err === "object" &&
+          err !== null &&
+          "code" in err &&
+          (err as { code?: unknown }).code === "P2002";
+        if (!isUniqueViolation) throw err;
+        if (explicitJobNo) {
+          throw new ValidationError(`A job with number "${explicitJobNo}" already exists.`);
+        }
+        if (attempt === maxAttempts - 1) {
+          throw err;
+        }
+      }
+    }
+    if (!newJob) {
+      throw new Error("Failed to create job");
+    }
 
     await logAudit({
       action: "JOB_CREATE",
@@ -684,7 +766,7 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
 
     return successResult({ id: newJob.id, jobNumber: newJob.jobNumber });
   } catch (error) {
-    reportError(error, { action: "createJob", input });
+    reportError(error, { action: "createJob", type: input.type });
     if (error instanceof AppError) {
       return errorResult(error);
     }
@@ -697,6 +779,24 @@ export interface CreateSubcontractorInput {
   region: string;
   contactName: string;
 }
+
+const createSubcontractorSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Subcontractor company name must be at least 2 characters")
+    .max(100, "Subcontractor company name cannot exceed 100 characters"),
+  region: z
+    .string()
+    .trim()
+    .min(2, "Region must be at least 2 characters")
+    .max(100, "Region cannot exceed 100 characters"),
+  contactName: z
+    .string()
+    .trim()
+    .min(2, "Primary contact name must be at least 2 characters")
+    .max(100, "Primary contact name cannot exceed 100 characters"),
+});
 
 export async function createSubcontractor(
   input: CreateSubcontractorInput,
@@ -711,28 +811,11 @@ export async function createSubcontractor(
 
     await requireActionOpsOrAdmin();
 
-    const name = input.name?.trim();
-    const region = input.region?.trim();
-    const contactName = input.contactName?.trim();
-
-    if (!name || name.length < 2) {
-      return errorResult(new ValidationError("Subcontractor company name must be at least 2 characters"));
+    const parsed = createSubcontractorSchema.safeParse(input);
+    if (!parsed.success) {
+      return errorResult(new ValidationError(parsed.error.issues[0]?.message || "Invalid subcontractor input"));
     }
-    if (name.length > 100) {
-      return errorResult(new ValidationError("Subcontractor company name cannot exceed 100 characters"));
-    }
-    if (!region || region.length < 2) {
-      return errorResult(new ValidationError("Region must be at least 2 characters"));
-    }
-    if (region.length > 100) {
-      return errorResult(new ValidationError("Region cannot exceed 100 characters"));
-    }
-    if (!contactName || contactName.length < 2) {
-      return errorResult(new ValidationError("Primary contact name must be at least 2 characters"));
-    }
-    if (contactName.length > 100) {
-      return errorResult(new ValidationError("Primary contact name cannot exceed 100 characters"));
-    }
+    const { name, region, contactName } = parsed.data;
 
     const orgId = await getUserOrgId();
 
@@ -767,10 +850,123 @@ export async function createSubcontractor(
 
     return successResult({ id: sub.id, name: sub.name });
   } catch (error) {
-    reportError(error, { action: "createSubcontractor", input });
+    reportError(error, { action: "createSubcontractor" });
     if (error instanceof AppError) {
       return errorResult(error);
     }
     return errorResult(new Error("Failed to create subcontractor"));
+  }
+}
+
+export type AssignableTeamRole = "INSTALLER" | "OPS" | "SUBCONTRACTOR_MANAGER";
+
+export interface CreateTeamMemberInput {
+  name: string;
+  email: string;
+  password: string;
+  role: AssignableTeamRole;
+}
+
+const createTeamMemberSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Full name must be between 2 and 100 characters")
+    .max(100, "Full name must be between 2 and 100 characters"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(254, "A valid email address is required")
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "A valid email address is required"),
+  password: z.string(),
+  role: z.enum(["INSTALLER", "OPS", "SUBCONTRACTOR_MANAGER"], {
+    message: "Invalid team role",
+  }),
+});
+
+/**
+ * Creates a team member (installer, ops manager, or subcontractor manager)
+ * inside the caller's own organization. Strictly restricted to ORG_ADMIN or
+ * SUPER_ADMIN; privilege escalation to ORG_ADMIN/SUPER_ADMIN is rejected.
+ */
+export async function createTeamMember(
+  input: CreateTeamMemberInput,
+  csrfToken: string,
+): Promise<ActionResult<{ id: string; name: string; role: string }>> {
+  try {
+    const csrfError = await requireActionCsrf(csrfToken);
+    if (csrfError) return csrfError;
+
+    const rateLimitError = await requireActionRateLimit();
+    if (rateLimitError) return rateLimitError;
+
+    await requireActionRole("ORG_ADMIN", "SUPER_ADMIN");
+
+    const parsed = createTeamMemberSchema.safeParse(input);
+    if (!parsed.success) {
+      return errorResult(new ValidationError(parsed.error.issues[0]?.message || "Invalid team member input"));
+    }
+    const { name, email, password, role } = parsed.data;
+    const passwordCheck = validatePasswordStrength(password);
+    if (!passwordCheck.valid) {
+      return errorResult(new ValidationError(passwordCheck.errors.join(". ")));
+    }
+
+    const orgId = await getUserOrgId();
+
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      return errorResult(new ValidationError("A user with this email already exists."));
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    let member;
+    try {
+      member = await prisma.user.create({
+        data: {
+          email,
+          name,
+          passwordHash,
+          role,
+          organizationId: orgId,
+          status: "ACTIVE",
+          emailVerified: new Date(),
+        },
+        select: { id: true, name: true, role: true },
+      });
+    } catch (err: unknown) {
+      if (
+        typeof err === "object" &&
+        err !== null &&
+        "code" in err &&
+        (err as { code?: unknown }).code === "P2002"
+      ) {
+        return errorResult(new ValidationError("A user with this email already exists."));
+      }
+      throw err;
+    }
+
+    await logAudit({
+      action: "TEAM_MEMBER_CREATE",
+      entity: "User",
+      entityId: member.id,
+      metadata: { role: member.role },
+    });
+
+    revalidatePath("/ops");
+
+    return successResult({
+      id: member.id,
+      name: member.name ?? name,
+      role: member.role,
+    });
+  } catch (error) {
+    reportError(error, { action: "createTeamMember", role: input.role });
+    if (error instanceof AppError) {
+      return errorResult(error);
+    }
+    return errorResult(new Error("Failed to create team member"));
   }
 }

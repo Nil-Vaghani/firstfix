@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
+import { getServerSession, hasInstallerOrAboveRole } from "@/lib/server-auth";
 import { verifyUploadedObject, promoteToFinalKey, deleteTempObject, isR2Configured, validateObjectSize, buildFinalObjectKey, StorageUnavailableError } from "@/lib/storage";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
   return withRateLimit("confirm", async (innerRequest: NextRequest) => {
@@ -24,16 +25,26 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
 
-      await requireServerInstallerOrAbove();
+      if (!hasInstallerOrAboveRole(session.user.role)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
 
       const orgId = session.user.organizationId;
       const userId = session.user.id;
 
       // Parse request body
-      const body = await innerRequest.json();
-      const { photoId } = body;
+      let body: unknown;
+      try {
+        body = await innerRequest.json();
+      } catch {
+        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+      }
+      const { photoId } = body as Record<string, unknown>;
 
-      if (!photoId) {
+      if (typeof photoId !== "string" || !photoId) {
         return NextResponse.json({ error: "Missing required field: photoId" }, { status: 400 });
       }
 
@@ -82,11 +93,15 @@ export async function POST(request: NextRequest) {
       // Verify installer is assigned to this job
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
-        const user = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { name: true },
-        });
-        if (!user?.name || photoAsset.checkItem?.job.installerName !== user.name) {
+        let userName = session.user.name;
+        if (!userName) {
+          const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { name: true },
+          });
+          userName = user?.name ?? null;
+        }
+        if (!userName || photoAsset.checkItem?.job.installerName !== userName) {
           return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
         }
       }
@@ -148,9 +163,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Uploaded file is empty" }, { status: 400 });
       }
 
-      // Validate content type matches expected image types
+      // Validate content type matches expected image types (preferring magic-byte inspection)
       const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/heic"];
-      if (!allowedTypes.includes(validatedMetadata.contentType!)) {
+      const verifiedContentType = metadata.contentType || validatedMetadata.contentType;
+      if (
+        !verifiedContentType ||
+        !allowedTypes.includes(verifiedContentType) ||
+        (validatedMetadata.contentType && !allowedTypes.includes(validatedMetadata.contentType))
+      ) {
         await prisma.photoAsset.update({
           where: { id: photoId },
           data: { status: PhotoStatus.FAILED },
@@ -164,7 +184,7 @@ export async function POST(request: NextRequest) {
       const checkId = photoAsset.checkItemId!;
       const jobId = photoAsset.jobId!;
       const filename = photoAsset.filename;
-      const finalObjectKey = buildFinalObjectKey(orgId, jobId, checkId, photoId, filename);
+      const finalObjectKey = buildFinalObjectKey(orgId, jobId, checkId, photoId, filename, verifiedContentType);
 
       // Promote temp object to final immutable key (copy, not move)
       // This prevents replay attacks - the presigned URL only works for the temp key.
@@ -203,7 +223,7 @@ export async function POST(request: NextRequest) {
             uploadedAt: new Date(),
             confirmedAt: new Date(),
             sizeBytes: validatedMetadata.sizeBytes,
-            contentType: validatedMetadata.contentType,
+            contentType: verifiedContentType,
             objectKey: finalObjectKey, // Store final immutable key
             tempObjectKey: tempRemoved ? null : tempObjectKey, // retain for reconciler when removal failed
           },
@@ -265,7 +285,7 @@ export async function POST(request: NextRequest) {
       if (error instanceof Error && error.message === "PHOTO_CONFIRM_CONFLICT") {
         return NextResponse.json({ error: "Photo upload expired, please retry" }, { status: 409 });
       }
-      console.error("[ConfirmUpload] Error:", error);
+      logger.error("photos.confirm_failed", { error });
       return NextResponse.json({ error: "Failed to confirm upload" }, { status: 500 });
     }
   }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request

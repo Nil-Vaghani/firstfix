@@ -1,3 +1,5 @@
+import { logger } from "./logger";
+
 /**
  * Shared contact email helper.
  *
@@ -10,7 +12,9 @@ export function getContactEmail(): string | null {
   const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
   if (!email) {
     if (!hasWarned && typeof window === "undefined") {
-      console.warn("[FirstFix] NEXT_PUBLIC_CONTACT_EMAIL is unset; contact and pilot mailto links are disabled.");
+      logger.warn("contact.email_unset", {
+        message: "[FirstFix] NEXT_PUBLIC_CONTACT_EMAIL is unset; contact and pilot mailto links are disabled.",
+      });
       hasWarned = true;
     }
     return null;

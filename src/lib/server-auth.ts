@@ -3,6 +3,9 @@ import { auth } from "@/lib/auth-config";
 import { prisma } from "./db";
 import { redirect } from "next/navigation";
 import { UnauthorizedError, ForbiddenError } from "./errors";
+import { INSTALLER_OR_ABOVE_ROLES, hasInstallerOrAboveRole } from "./enums";
+
+export { INSTALLER_OR_ABOVE_ROLES, hasInstallerOrAboveRole };
 
 export interface ServerSessionUser {
   id: string;
@@ -66,7 +69,7 @@ export async function requireServerOpsOrAdmin(): Promise<ServerSession> {
 }
 
 export async function requireServerInstallerOrAbove(): Promise<ServerSession> {
-  return requireServerRole("INSTALLER", "OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER");
+  return requireServerRole(...INSTALLER_OR_ABOVE_ROLES);
 }
 
 /**

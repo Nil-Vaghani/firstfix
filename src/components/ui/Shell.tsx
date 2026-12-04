@@ -23,6 +23,7 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
   const active = shellActiveForPath(pathname);
+  const isLanding = pathname === "/";
   const showLogout = Boolean(pathname?.startsWith("/ops") || pathname?.startsWith("/install"));
   const isLoggedOutAuthPage =
     userRole === null &&
@@ -41,7 +42,11 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
     const ro = new ResizeObserver(syncHeight);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [isLanding]);
+
+  if (isLanding) {
+    return null;
+  }
 
   const linkCls = (isActive: boolean) =>
     `inline-flex min-h-11 items-center rounded-xl px-2.5 sm:px-3.5 py-2 text-sm font-semibold tracking-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
@@ -60,7 +65,7 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-navy text-white" aria-hidden="true">
             <Check className="h-4.5 w-4.5" strokeWidth={3} />
           </span>
-          <span className="text-base font-extrabold tracking-tight text-ink">FirstFix</span>
+          <span className="text-base font-bold tracking-tight text-ink">FirstFix</span>
         </Link>
         <nav aria-label={copy.navLabel} className="flex flex-wrap items-center justify-end gap-1.5 text-sm">
           {showOpsLink && (
@@ -126,7 +131,7 @@ export function LogoutButton({ label, buttonClassName }: { label: string; button
         {pending ? `${label} …` : label}
       </button>
       {error ? (
-        <span role="alert" className="ml-1 text-xs text-rose-700">
+        <span role="alert" className="ml-1 text-xs text-rework-rose">
           {error}
         </span>
       ) : null}
@@ -134,10 +139,22 @@ export function LogoutButton({ label, buttonClassName }: { label: string; button
   );
 }
 
+export function ShellMain({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === "/") {
+    return <main className="w-full flex-1">{children}</main>;
+  }
+  return <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>;
+}
+
 export function ShellFooter() {
   const pathname = usePathname();
   const copy = shellCopyForPath(pathname);
   const contactEmail = getContactEmail();
+
+  if (pathname === "/") {
+    return null;
+  }
 
   return (
     <footer className="mt-auto border-t border-border-hairline bg-surface py-5 text-sm text-body">

@@ -2,6 +2,7 @@
 
 import React, { ReactNode } from "react";
 import { errorCopyForPath } from "@/lib/error-copy";
+import { reportError } from "@/lib/monitoring";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -44,8 +45,8 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     ) {
       return;
     }
-    // Log to error tracking service in production
-    console.error("ErrorBoundary caught:", error, errorInfo);
+    // Report to monitoring hook (structured logging + optional tracking endpoint)
+    reportError(error, { boundary: "ErrorBoundary", componentStack: errorInfo.componentStack });
   }
 
   render() {
@@ -57,30 +58,32 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         typeof window !== "undefined" ? window.location.pathname : "/",
       );
       return (
-        <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
-          <div className="w-full max-w-md rounded-lg border border-red-200 bg-red-50 p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-red-900">{copy.title}</h2>
-            <p className="mt-2 text-sm text-red-700">
-              {this.state.error?.message || copy.fallbackMessage}
+        <div className="flex min-h-dvh items-center justify-center bg-surface-subtle p-4">
+          <div className="w-full max-w-md rounded-xl border border-danger-border bg-danger-bg p-6">
+            <h2 className="text-lg font-bold text-ink">{copy.title}</h2>
+            <p className="mt-2 text-sm text-rework-rose">
+              {process.env.NODE_ENV === "development" && this.state.error?.message
+                ? this.state.error.message
+                : copy.fallbackMessage}
             </p>
             <div className="mt-4 flex gap-2">
               <button
                 onClick={() => window.location.reload()}
-                className="flex-1 rounded bg-red-600 px-4 py-2 font-medium text-white hover:bg-red-700"
+                className="min-h-11 flex-1 rounded-xl bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
               >
                 {copy.reload}
               </button>
               <button
                 onClick={() => window.history.back()}
-                className="flex-1 rounded bg-slate-300 px-4 py-2 font-medium text-slate-700 hover:bg-slate-400"
+                className="min-h-11 flex-1 rounded-xl border border-border-hairline bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-slate-50"
               >
                 {copy.back}
               </button>
             </div>
             {process.env.NODE_ENV === "development" && (
-              <details className="mt-4 text-xs text-red-600">
+              <details className="mt-4 text-xs text-rework-rose">
                 <summary className="cursor-pointer font-mono">{copy.details}</summary>
-                <pre className="mt-2 overflow-auto rounded bg-red-100 p-2 text-xs">
+                <pre className="mt-2 overflow-auto rounded-lg border border-danger-border bg-surface p-2 text-xs text-ink">
                   {this.state.error?.stack}
                 </pre>
               </details>

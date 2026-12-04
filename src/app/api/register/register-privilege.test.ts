@@ -132,4 +132,45 @@ describe("public registration privilege", () => {
       /password|DemoPass|secret/i,
     );
   });
+
+  it("returns 400 on malformed JSON instead of 500", async () => {
+    const badReq = {
+      json: async () => {
+        throw new SyntaxError("Unexpected end of JSON input");
+      },
+    } as unknown as Parameters<typeof POST>[0];
+
+    const res = await POST(badReq);
+    expect(res.status).toBe(400);
+  });
+
+  it("normalizes email and organizationSlug to trimmed lowercase", async () => {
+    const res = await POST(
+      request({
+        email: "  Alice@Example.COM ",
+        password: "DemoPassword123!",
+        name: "  Alice  ",
+        organizationName: "  Acme Heat  ",
+        organizationSlug: "  ACME-HEAT ",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(prisma.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: "alice@example.com",
+          name: "Alice",
+        }),
+      }),
+    );
+    expect(prisma.organization.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: "Acme Heat",
+          slug: "acme-heat",
+        }),
+      }),
+    );
+  });
 });

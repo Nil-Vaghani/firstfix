@@ -1,98 +1,304 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { z } from "zod";
+import { CheckCircle2 } from "lucide-react";
 import { getContactEmail } from "@/lib/contact";
+import { Button } from "@/components/ui/Button";
+
+const VOLUME_OPTIONS = [
+  "10–50 installs / month",
+  "51–150 installs / month",
+  "151–350 installs / month",
+  "350+ installs / month",
+] as const;
+
+const pilotSchema = z.object({
+  fullName: z.string().trim().min(2, "Enter your full name."),
+  workEmail: z.string().trim().email("Enter a valid work email address."),
+  companyName: z.string().trim().min(2, "Enter your company name."),
+  monthlyVolume: z.enum(VOLUME_OPTIONS),
+  notes: z.string().trim().max(600, "Notes must be 600 characters or fewer.").optional(),
+});
+
+type PilotFieldErrors = Partial<Record<keyof z.infer<typeof pilotSchema>, string>>;
+
+interface SubmittedPilot {
+  fullName: string;
+  workEmail: string;
+  companyName: string;
+  monthlyVolume: string;
+  mailtoHref: string | null;
+}
 
 export function RequestPilot({
   contactEmail: explicitEmail,
 }: {
   contactEmail?: string | null;
 }) {
-  const contactEmail = explicitEmail ?? getContactEmail();
-  const [submitted, setSubmitted] = useState(false);
+  const contactEmail = explicitEmail === undefined ? getContactEmail() : explicitEmail;
 
-  if (!contactEmail) {
-    return null;
-  }
+  const [fullName, setFullName] = useState("");
+  const [workEmail, setWorkEmail] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [monthlyVolume, setMonthlyVolume] = useState<(typeof VOLUME_OPTIONS)[number]>(
+    VOLUME_OPTIONS[1]
+  );
+  const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState<PilotFieldErrors>({});
+  const [submitted, setSubmitted] = useState<SubmittedPilot | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
-    const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
-    const company = (form.elements.namedItem("company") as HTMLInputElement).value.trim();
-    const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
-    const subject = encodeURIComponent("FirstFix pilot request");
-    const body = encodeURIComponent(
-      `Name: ${name}\nCompany: ${company}\nEmail: ${email}\n\nI would like to run a FirstFix pilot on my next heat-pump rollout.`
-    );
-    window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
-    setSubmitted(true);
+
+    const parsed = pilotSchema.safeParse({
+      fullName,
+      workEmail,
+      companyName,
+      monthlyVolume,
+      notes: notes.trim() || undefined,
+    });
+
+    if (!parsed.success) {
+      const nextErrors: PilotFieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof z.infer<typeof pilotSchema> | undefined;
+        if (key && !nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setErrors(nextErrors);
+      return;
+    }
+
+    setErrors({});
+    const data = parsed.data;
+
+    let mailtoHref: string | null = null;
+    if (contactEmail) {
+      const subject = encodeURIComponent(`FirstFix Pilot Request — ${data.companyName}`);
+      const bodyLines = [
+        `Name: ${data.fullName}`,
+        `Work Email: ${data.workEmail}`,
+        `Company: ${data.companyName}`,
+        `Monthly Install Volume: ${data.monthlyVolume}`,
+      ];
+      if (data.notes) {
+        bodyLines.push(`Notes: ${data.notes}`);
+      }
+      mailtoHref = `mailto:${contactEmail}?subject=${subject}&body=${encodeURIComponent(
+        bodyLines.join("\n")
+      )}`;
+      window.location.href = mailtoHref;
+    }
+
+    setSubmitted({
+      fullName: data.fullName,
+      workEmail: data.workEmail,
+      companyName: data.companyName,
+      monthlyVolume: data.monthlyVolume,
+      mailtoHref,
+    });
   };
 
   if (submitted) {
     return (
-      <div className="rounded-xl border border-border-hairline bg-surface-subtle p-6">
-        <h3 className="text-lg font-heading font-semibold text-ink">Pilot request ready</h3>
-        <p className="mt-2 text-sm text-body">
-          Your email client should open with a pre-filled request to{" "}
-          <a href={`mailto:${contactEmail}`} className="font-semibold text-brand-navy underline">
-            {contactEmail}
-          </a>
-          .
-        </p>
+      <div
+        role="status"
+        className="ff-fade-in-240 rounded-xl border border-success-border bg-success-bg p-6 sm:p-8"
+      >
+        <div className="flex items-start gap-3">
+          <CheckCircle2
+            className="mt-0.5 h-5 w-5 shrink-0 text-pass-green"
+            aria-hidden="true"
+          />
+          <div>
+            <h3 className="font-heading text-xl font-semibold text-pass-green">
+              Pilot brief prepared for {submitted.companyName}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink">
+              {submitted.mailtoHref
+                ? "Your email client should open with a pre-filled pilot summary. You can also reopen the draft below or explore the live environment right away."
+                : "Your pilot details are validated and ready. You can explore the full operations and installer workflow immediately in the live demo."}
+            </p>
+            <dl className="mt-4 grid gap-2 border-t border-success-border pt-4 text-xs text-ink sm:grid-cols-2">
+              <div>
+                <dt className="text-muted">Contact</dt>
+                <dd className="font-semibold">
+                  {submitted.fullName} ({submitted.workEmail})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Rollout volume</dt>
+                <dd className="font-semibold tabular-nums">{submitted.monthlyVolume}</dd>
+              </div>
+            </dl>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              {submitted.mailtoHref && contactEmail && (
+                <a
+                  href={submitted.mailtoHref}
+                  className="ff-gate-btn inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                >
+                  Open email draft to {contactEmail}
+                </a>
+              )}
+              <Link
+                href="/login?callbackUrl=%2Fops"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-5 text-sm font-semibold text-ink transition-[background-color] duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              >
+                Try the live demo
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSubmitted(null)}
+                className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-body transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              >
+                Edit details
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
 
+  const inputBase =
+    "mt-1.5 min-h-11 w-full rounded-lg border bg-surface px-3.5 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+    <form
+      noValidate
+      onSubmit={handleSubmit}
+      className="rounded-xl border border-border-hairline bg-surface-subtle p-6 sm:p-8"
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="pilot-name" className="mb-1.5 block text-sm font-semibold text-ink">
-            Name
+          <label htmlFor="pilot-full-name" className="block text-sm font-semibold text-ink">
+            Full Name
           </label>
           <input
-            id="pilot-name"
-            name="name"
+            id="pilot-full-name"
+            name="fullName"
             type="text"
-            required
-            className="min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            aria-invalid={Boolean(errors.fullName)}
+            aria-describedby={errors.fullName ? "pilot-full-name-error" : undefined}
+            className={`${inputBase} ${
+              errors.fullName ? "border-rework-rose" : "border-border-hairline"
+            }`}
           />
+          {errors.fullName && (
+            <p id="pilot-full-name-error" role="alert" className="mt-1.5 text-xs font-medium text-rework-rose">
+              {errors.fullName}
+            </p>
+          )}
         </div>
+
         <div>
-          <label htmlFor="pilot-company" className="mb-1.5 block text-sm font-semibold text-ink">
-            Company
+          <label htmlFor="pilot-work-email" className="block text-sm font-semibold text-ink">
+            Work Email
           </label>
           <input
-            id="pilot-company"
-            name="company"
-            type="text"
-            required
-            className="min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-          />
-        </div>
-        <div>
-          <label htmlFor="pilot-email" className="mb-1.5 block text-sm font-semibold text-ink">
-            Work email
-          </label>
-          <input
-            id="pilot-email"
-            name="email"
+            id="pilot-work-email"
+            name="workEmail"
             type="email"
-            required
-            className="min-h-11 w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            autoComplete="email"
+            value={workEmail}
+            onChange={(e) => setWorkEmail(e.target.value)}
+            aria-invalid={Boolean(errors.workEmail)}
+            aria-describedby={errors.workEmail ? "pilot-work-email-error" : undefined}
+            className={`${inputBase} ${
+              errors.workEmail ? "border-rework-rose" : "border-border-hairline"
+            }`}
           />
+          {errors.workEmail && (
+            <p id="pilot-work-email-error" role="alert" className="mt-1.5 text-xs font-medium text-rework-rose">
+              {errors.workEmail}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="pilot-company-name" className="block text-sm font-semibold text-ink">
+            Company Name
+          </label>
+          <input
+            id="pilot-company-name"
+            name="companyName"
+            type="text"
+            autoComplete="organization"
+            value={companyName}
+            onChange={(e) => setCompanyName(e.target.value)}
+            aria-invalid={Boolean(errors.companyName)}
+            aria-describedby={errors.companyName ? "pilot-company-name-error" : undefined}
+            className={`${inputBase} ${
+              errors.companyName ? "border-rework-rose" : "border-border-hairline"
+            }`}
+          />
+          {errors.companyName && (
+            <p id="pilot-company-name-error" role="alert" className="mt-1.5 text-xs font-medium text-rework-rose">
+              {errors.companyName}
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="pilot-monthly-volume" className="block text-sm font-semibold text-ink">
+            Monthly Install Volume
+          </label>
+          <select
+            id="pilot-monthly-volume"
+            name="monthlyVolume"
+            value={monthlyVolume}
+            onChange={(e) =>
+              setMonthlyVolume(e.target.value as (typeof VOLUME_OPTIONS)[number])
+            }
+            className={`${inputBase} border-border-hairline`}
+          >
+            {VOLUME_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="submit"
-          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-        >
-          Send pilot request
-        </button>
-        <p className="text-[13px] text-body">
-          Opens your email client (no backend storage).
+
+      <div className="mt-4">
+        <label htmlFor="pilot-notes" className="block text-sm font-semibold text-ink">
+          Optional Notes{" "}
+          <span className="font-normal text-muted">(subcontractor regions, target checks)</span>
+        </label>
+        <textarea
+          id="pilot-notes"
+          name="notes"
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          aria-invalid={Boolean(errors.notes)}
+          aria-describedby={errors.notes ? "pilot-notes-error" : undefined}
+          className={`mt-1.5 w-full rounded-lg border bg-surface px-3.5 py-2.5 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-1 ${
+            errors.notes ? "border-rework-rose" : "border-border-hairline"
+          }`}
+        />
+        {errors.notes && (
+          <p id="pilot-notes-error" role="alert" className="mt-1.5 text-xs font-medium text-rework-rose">
+            {errors.notes}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <Button type="submit" variant="primary" size="field" className="w-full sm:w-auto">
+          Request a pilot
+        </Button>
+        <p className="text-xs text-muted">
+          {contactEmail
+            ? `Opens a pre-addressed email draft to ${contactEmail}.`
+            : "Pilot details are validated locally."}
         </p>
       </div>
     </form>

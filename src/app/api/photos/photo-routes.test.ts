@@ -39,12 +39,15 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-jest.mock("@/lib/server-auth", () => ({
-  getServerSession: jest.fn(),
-  requireServerInstallerOrAbove: jest.fn(),
-  getServerOrgId: jest.fn(),
-  getServerUserId: jest.fn(),
-}));
+jest.mock("@/lib/server-auth", () => {
+  const enums = jest.requireActual("@/lib/enums");
+  return {
+    getServerSession: jest.fn(),
+    hasInstallerOrAboveRole: enums.hasInstallerOrAboveRole,
+    getServerOrgId: jest.fn(),
+    getServerUserId: jest.fn(),
+  };
+});
 
 jest.mock("@/lib/csrf", () => ({
   requireCsrf: jest.fn(),
@@ -83,7 +86,7 @@ import { POST as authorize } from "./upload-authorize/route";
 import { POST as confirm } from "./confirm/route";
 import { DELETE as removePhoto } from "./[id]/route";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
+import { getServerSession } from "@/lib/server-auth";
 import { requireCsrf } from "@/lib/csrf";
 import {
   StorageUnavailableError,
@@ -98,7 +101,6 @@ import {
 } from "@/lib/storage";
 
 const mockSession = getServerSession as jest.Mock;
-const mockRequireInstaller = requireServerInstallerOrAbove as jest.Mock;
 const mockRequireCsrf = requireCsrf as jest.Mock;
 
 const installerSession = {
@@ -124,7 +126,6 @@ function leakedKeys(body: Record<string, unknown>): string[] {
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.mockResolvedValue(installerSession);
-  mockRequireInstaller.mockResolvedValue(undefined);
   mockRequireCsrf.mockReturnValue(null);
   (validateFileUpload as jest.Mock).mockReturnValue({ valid: true });
   (generateTempObjectKey as jest.Mock).mockReturnValue("org-1/job-1/check-1/temp/fresh.jpg");
@@ -307,5 +308,120 @@ describe("photo deletion responses", () => {
     expect(res.status).toBe(200);
     expect(data).toEqual({ success: true });
     expect(JSON.stringify(data)).not.toContain("temp/");
+  });
+
+  it("allows an assigned installer to remove their own CONFIRMED photo on an editable job", async () => {
+    (prisma.photoAsset.findFirst as unknown as jest.Mock).mockResolvedValue(
+      pendingAsset({
+        status: "CONFIRMED",
+        objectKey: "org-1/job-1/check-1/final/photo-1.jpg",
+        tempObjectKey: null,
+        checkItem: {
+          id: "check-1",
+          jobId: "job-1",
+          job: { id: "job-1", status: "REWORK", organizationId: "org-1", installerName: "Installer One" },
+        },
+      }),
+    );
+    (deleteObject as jest.Mock).mockResolvedValue(true);
+
+    const res = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
+
+    expect(res.status).toBe(200);
+    expect(deleteObject).toHaveBeenCalledWith("org-1/job-1/check-1/final/photo-1.jpg");
+    expect(prisma.checkItem.update).toHaveBeenCalledWith({
+      where: { id: "check-1" },
+      data: { photoId: null, done: false, photoData: null },
+    });
+    expect(prisma.photoAsset.delete).toHaveBeenCalledWith({ where: { id: "photo-1" } });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: "DELETE_PHOTO", entity: "PhotoAsset", entityId: "photo-1" }),
+      }),
+    );
+  });
+
+  it("blocks deleting another installer's photo with 403", async () => {
+    (prisma.photoAsset.findFirst as unknown as jest.Mock).mockResolvedValue(
+      pendingAsset({ uploadedById: "other-user", status: "CONFIRMED" }),
+    );
+
+    const res = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
+
+    expect(res.status).toBe(403);
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("blocks deleting a photo on a locked (SUBMITTED/CLOSED) job even for ORG_ADMIN", async () => {
+    mockSession.mockResolvedValueOnce({
+      user: {
+        id: "admin-1",
+        email: "admin@example.com",
+        name: "Admin One",
+        role: "ORG_ADMIN",
+        organizationId: "org-1",
+        organizationSlug: "demo",
+      },
+      expires: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    (prisma.photoAsset.findFirst as unknown as jest.Mock).mockResolvedValue(
+      pendingAsset({
+        status: "CONFIRMED",
+        checkItem: {
+          id: "check-1",
+          jobId: "job-1",
+          job: { id: "job-1", status: "SUBMITTED", organizationId: "org-1", installerName: "Installer One" },
+        },
+      }),
+    );
+
+    const res = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
+
+    expect(res.status).toBe(422);
+    expect(deleteObject).not.toHaveBeenCalled();
+  });
+
+  it("keeps database record and returns 502 if R2 object deletion fails", async () => {
+    (prisma.photoAsset.findFirst as unknown as jest.Mock).mockResolvedValue(
+      pendingAsset({ status: "CONFIRMED" }),
+    );
+    (deleteObject as jest.Mock).mockResolvedValue(false);
+
+    const res = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
+
+    expect(res.status).toBe(502);
+    expect(prisma.photoAsset.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("photo route RBAC enforcement", () => {
+  const viewerSession = {
+    user: {
+      id: "viewer-1",
+      email: "viewer@example.com",
+      name: "Viewer One",
+      role: "VIEWER",
+      organizationId: "org-1",
+      organizationSlug: "demo",
+    },
+    expires: new Date(Date.now() + 3600_000).toISOString(),
+  };
+
+  it("returns 403 JSON (never 500) for VIEWER on upload-authorize, confirm, and delete", async () => {
+    mockSession.mockResolvedValue(viewerSession);
+
+    const authRes = await authorize(
+      postBody({ checkId: "check-1", contentType: "image/jpeg", fileSize: 1000, filename: "a.jpg" }),
+    );
+    expect(authRes.status).toBe(403);
+    expect(await authRes.json()).toEqual({ error: "Forbidden" });
+
+    const confirmRes = await confirm(postBody({ photoId: "photo-1" }));
+    expect(confirmRes.status).toBe(403);
+    expect(await confirmRes.json()).toEqual({ error: "Forbidden" });
+
+    const deleteRes = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
+    expect(deleteRes.status).toBe(403);
+    expect(await deleteRes.json()).toEqual({ error: "Forbidden" });
   });
 });

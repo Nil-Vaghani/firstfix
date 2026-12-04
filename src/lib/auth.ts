@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { prisma } from "./db";
-import { verifyPassword, hashPassword } from "./password";
+import { verifyPassword, hashPassword, MAX_PASSWORD_LENGTH } from "./password";
 import { ForbiddenError, UnauthorizedError } from "./errors";
 
 export type UserRole = "SUPER_ADMIN" | "ORG_ADMIN" | "OPS" | "INSTALLER" | "SUBCONTRACTOR_MANAGER" | "VIEWER";
@@ -26,7 +26,7 @@ const SESSION_MAX_AGE_REMEMBER = 60 * 60 * 24 * 365; // 1 year
 // Well-formed bcrypt hash of a random password that can never match a real
 // login. Used only to equalize timing for unknown accounts (see
 // validateCredentials). Not a credential.
-const DUMMY_PASSWORD_HASH = "$2b$10$ubxie4yfO5rXx2CipVn19.AAmsFmP4Lh0EqRN0jQrLLHjItzM4G8y";
+const DUMMY_PASSWORD_HASH = "$2b$12$xisWERfUtfEhIgXV9I5YlOCtxU5JDFosebNNg1Zqm8w1hXPwSaqBu";
 
 async function getSessionCookie(): Promise<string | undefined> {
   const cookieStore = await cookies();
@@ -119,7 +119,21 @@ export async function deleteAllUserSessions(userId: string): Promise<void> {
   await prisma.session.deleteMany({ where: { userId } });
 }
 
-export async function validateCredentials(email: string, password: string): Promise<SessionUser | null> {
+export async function validateCredentials(rawEmail: string, password: string): Promise<SessionUser | null> {
+  if (
+    typeof rawEmail !== "string" ||
+    typeof password !== "string" ||
+    password.length === 0 ||
+    password.length > MAX_PASSWORD_LENGTH
+  ) {
+    return null;
+  }
+
+  const email = rawEmail.trim().toLowerCase();
+  if (!email || email.length > 254) {
+    return null;
+  }
+
   let user = await prisma.user.findUnique({
     where: { email },
     include: { organization: { select: { id: true, slug: true } } },
@@ -127,8 +141,9 @@ export async function validateCredentials(email: string, password: string): Prom
 
   // Auto-seed demo accounts if unseeded in live database and demo mode is enabled
   const isDemoMode =
-    process.env.DEMO_MODE === "true" ||
-    process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+    process.env.VERCEL_ENV !== "production" &&
+    (process.env.DEMO_MODE === "true" ||
+      process.env.NEXT_PUBLIC_DEMO_MODE === "true");
   if (
     isDemoMode &&
     !user &&
@@ -143,13 +158,12 @@ export async function validateCredentials(email: string, password: string): Prom
   }
 
   // Timing-oracle hardening: run a dummy bcrypt comparison when there is no
-  // user (or no password hash) so unknown emails cost ~the same as a real
-  // password check. All failures below return null uniformly.
-  if (!user || !user.passwordHash) {
+  // user (or no password hash, or inactive account) so non-eligible accounts
+  // cost ~the same as a real password check. All failures return null uniformly.
+  if (!user || !user.passwordHash || user.status !== "ACTIVE") {
     await verifyPassword(password, DUMMY_PASSWORD_HASH);
     return null;
   }
-  if (user.status !== "ACTIVE") return null;
 
   // Account lockout: a lockout set by repeated failures stays enforced until
   // it expires, even with the correct password. Attempts during an active

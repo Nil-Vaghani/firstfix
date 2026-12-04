@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession, requireServerInstallerOrAbove } from "@/lib/server-auth";
+import { getServerSession, hasInstallerOrAboveRole } from "@/lib/server-auth";
 import { createPresignedUploadUrl, generateTempObjectKey, validateFileUpload, isR2Configured } from "@/lib/storage";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 /** True for Prisma unique-constraint violations (e.g. concurrent creates). */
 function isUniqueConstraintError(error: unknown): boolean {
@@ -33,17 +34,41 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
 
-      await requireServerInstallerOrAbove();
+      if (!hasInstallerOrAboveRole(session.user.role)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
 
       const orgId = session.user.organizationId;
       const userId = session.user.id;
 
       // Parse request body
-      const body = await innerRequest.json();
-      const { checkId, contentType, fileSize, filename } = body;
+      let body: unknown;
+      try {
+        body = await innerRequest.json();
+      } catch {
+        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+      }
 
-      if (!checkId || !contentType || !fileSize || !filename) {
+      const { checkId, contentType, fileSize, filename: rawFilename } = body as Record<string, unknown>;
+
+      if (
+        typeof checkId !== "string" ||
+        !checkId ||
+        typeof contentType !== "string" ||
+        !contentType ||
+        typeof fileSize !== "number" ||
+        typeof rawFilename !== "string" ||
+        !rawFilename
+      ) {
         return NextResponse.json({ error: "Missing required fields: checkId, contentType, fileSize, filename" }, { status: 400 });
+      }
+
+      const filename = rawFilename.replace(/[\r\n\0/\\]+/g, "_").trim().slice(0, 120);
+      if (!filename) {
+        return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
       }
 
       // Validate file type and size
@@ -88,11 +113,15 @@ export async function POST(request: NextRequest) {
       // Verify installer is assigned to this job (resource-level authorization)
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
-        const user = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { name: true },
-        });
-        if (!user?.name || check.job.installerName !== user.name) {
+        let userName = session.user.name;
+        if (!userName) {
+          const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { name: true },
+          });
+          userName = user?.name ?? null;
+        }
+        if (!userName || check.job.installerName !== userName) {
           return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
         }
       }
@@ -102,7 +131,7 @@ export async function POST(request: NextRequest) {
       // or after a FAILED attempt — resets the same row instead of creating a
       // second one, so the unique checkItemId constraint can never surface as
       // an uncaught 500 and no orphan attempt accumulates.
-      const tempObjectKey = generateTempObjectKey(orgId, check.jobId, checkId, filename);
+      const tempObjectKey = generateTempObjectKey(orgId, check.jobId, checkId, filename, contentType);
 
       let photoAsset;
       const existingAsset = await prisma.photoAsset.findFirst({
@@ -167,8 +196,8 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Generate presigned PUT URL for TEMP key (5 minutes expiry)
-      const uploadUrl = await createPresignedUploadUrl(tempObjectKey, contentType, 300);
+      // Generate presigned PUT URL for TEMP key (5 minutes expiry, exact byte length bound)
+      const uploadUrl = await createPresignedUploadUrl(tempObjectKey, contentType, 300, fileSize);
 
       // The response carries only the presigned upload URL and ids. Storage
       // object keys (temp or final) are never exposed: the client uploads to
@@ -179,7 +208,7 @@ export async function POST(request: NextRequest) {
         expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
       });
     } catch (error) {
-      console.error("[UploadAuthorize] Error:", error);
+      logger.error("photos.upload_authorize_failed", { error });
       return NextResponse.json({ error: "Failed to create upload authorization" }, { status: 500 });
     }
   }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request

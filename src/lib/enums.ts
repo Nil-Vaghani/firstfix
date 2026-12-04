@@ -90,3 +90,15 @@ export const JobTypeLabels: Record<JobType, string> = {
   [JobType.INSTALL]: "Installation",
   [JobType.COMMISSION]: "Commissioning",
 };
+
+export const INSTALLER_OR_ABOVE_ROLES = [
+  "INSTALLER",
+  "OPS",
+  "ORG_ADMIN",
+  "SUPER_ADMIN",
+  "SUBCONTRACTOR_MANAGER",
+] as const;
+
+export function hasInstallerOrAboveRole(role: string | null | undefined): boolean {
+  return Boolean(role && (INSTALLER_OR_ABOVE_ROLES as readonly string[]).includes(role));
+}

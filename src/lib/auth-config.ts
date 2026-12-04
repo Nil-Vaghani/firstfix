@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { validateCredentials } from "@/lib/auth";
 import { checkLoginAllowed } from "@/lib/login-throttle";
 import { getClientIpFromHeaders } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 declare module "next-auth" {
   interface Session {
@@ -66,8 +67,9 @@ export const authConfig: NextAuthConfig = {
       },
       async authorize(credentials, req) {
         const isDemoMode =
-          process.env.DEMO_MODE === "true" ||
-          process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+          process.env.VERCEL_ENV !== "production" &&
+          (process.env.DEMO_MODE === "true" ||
+            process.env.NEXT_PUBLIC_DEMO_MODE === "true");
 
         if (credentials?.demoRole) {
           if (!isDemoMode) {
@@ -133,7 +135,7 @@ export const authConfig: NextAuthConfig = {
           }
         } catch {
           // Fail closed with a sanitized log: never leak throttle internals.
-          console.error("[Auth] Login throttle error - denying attempt");
+          logger.error("auth.login_throttle_error");
           if (!isDemo) return null;
         }
 

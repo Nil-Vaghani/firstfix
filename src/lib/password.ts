@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 
 const BCRYPT_COST = 12;
+export const MAX_PASSWORD_LENGTH = 128;
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, BCRYPT_COST);
@@ -15,6 +16,9 @@ export function validatePasswordStrength(password: string): { valid: boolean; er
 
   if (password.length < 10) {
     errors.push("Password must be at least 10 characters long");
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.push(`Password must be at most ${MAX_PASSWORD_LENGTH} characters long`);
   }
   if (!/[A-Z]/.test(password)) {
     errors.push("Password must contain at least one uppercase letter");

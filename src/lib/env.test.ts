@@ -3,6 +3,9 @@ import { validateEnv } from "./env";
 describe("validateEnv", () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
   const originalNextAuthSecret = process.env.NEXTAUTH_SECRET;
+  const originalDirectDatabaseUrl = process.env.DIRECT_DATABASE_URL;
+  const originalNextPublicAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const originalVercelEnv = process.env.VERCEL_ENV;
 
   afterEach(() => {
     if (originalDatabaseUrl === undefined) {
@@ -14,6 +17,21 @@ describe("validateEnv", () => {
       delete process.env.NEXTAUTH_SECRET;
     } else {
       process.env.NEXTAUTH_SECRET = originalNextAuthSecret;
+    }
+    if (originalDirectDatabaseUrl === undefined) {
+      delete process.env.DIRECT_DATABASE_URL;
+    } else {
+      process.env.DIRECT_DATABASE_URL = originalDirectDatabaseUrl;
+    }
+    if (originalNextPublicAppUrl === undefined) {
+      delete process.env.NEXT_PUBLIC_APP_URL;
+    } else {
+      process.env.NEXT_PUBLIC_APP_URL = originalNextPublicAppUrl;
+    }
+    if (originalVercelEnv === undefined) {
+      delete process.env.VERCEL_ENV;
+    } else {
+      process.env.VERCEL_ENV = originalVercelEnv;
     }
   });
 
@@ -31,9 +49,26 @@ describe("validateEnv", () => {
   });
 
   it("does not throw when both DATABASE_URL and NEXTAUTH_SECRET are present", () => {
+    delete process.env.VERCEL_ENV;
     process.env.DATABASE_URL = "file:./dev.db";
     process.env.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars";
 
+    expect(() => validateEnv()).not.toThrow();
+  });
+
+  it("requires DIRECT_DATABASE_URL and NEXT_PUBLIC_APP_URL when VERCEL_ENV=production", () => {
+    process.env.VERCEL_ENV = "production";
+    process.env.DATABASE_URL = "postgresql://user:pass@host:5432/firstfix";
+    process.env.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars";
+    delete process.env.DIRECT_DATABASE_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+
+    expect(() => validateEnv()).toThrow(
+      "Missing required environment variables: DIRECT_DATABASE_URL, NEXT_PUBLIC_APP_URL",
+    );
+
+    process.env.DIRECT_DATABASE_URL = "postgresql://user:pass@host:5432/firstfix";
+    process.env.NEXT_PUBLIC_APP_URL = "https://firstfix.app";
     expect(() => validateEnv()).not.toThrow();
   });
 });

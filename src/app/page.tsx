@@ -1,140 +1,300 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "FirstFix — Stop Paying for the Second Visit",
+  description:
+    "Prevent avoidable repeat truck rolls on heat-pump rollouts with live reading tolerances, verified site photos, and subcontractor First-Time-Fix scorecards.",
+};
+import { LandingHeader } from "@/features/landing/components/LandingHeader";
 import { Hero } from "@/features/landing/components/Hero";
 import { SavingsCalculator } from "@/features/landing/components/SavingsCalculator";
 import { FaqSection } from "@/features/landing/components/FaqSection";
 import { RequestPilot } from "@/features/landing/components/RequestPilot";
+import { LandingFooter } from "@/features/landing/components/LandingFooter";
 import { getContactEmail } from "@/lib/contact";
+
+const WORKFLOW_MODULES = [
+  {
+    title: "Live Tolerance Enforcement",
+    description:
+      "Readings for supply flow temperature (45.0–55.0 °C) and system pressure (1.0–2.0 bar) are validated live against job thresholds on-site, flagging out-of-range measurements before crews pack up.",
+    meta: "45.0–55.0 °C · 1.0–2.0 bar",
+  },
+  {
+    title: "Validated Site Photo Gate",
+    description:
+      "Mandatory commissioning photos upload directly under unique server-generated keys, checked by server-side file-signature verification (JPEG, PNG, WebP, HEIC) under a strict 5 MB cap to reject placeholder or spoofed files.",
+    meta: "File-signature check · ≤ 5 MB",
+  },
+  {
+    title: "Server-Enforced Completion Lock",
+    description:
+      "Completion rules are enforced both on mobile and inside atomic server checks during job submission and operations review—blocking incomplete jobs even if a connection drops or is retried.",
+    meta: "Atomic submit & review lock",
+  },
+  {
+    title: "Portfolio Scorecards & Print-Gated A4 Protocols",
+    description:
+      "Operations tracks First-Time-Fix rates, repeat-visit counts, and callback cost attribution by subcontractor, with clean A4 handover certificates unlocked strictly after verification.",
+    meta: "FTF % · Verified-only A4 print",
+  },
+] as const;
+
+const PILOT_NEXT_STEPS = [
+  {
+    title: "Share your current check template",
+    detail:
+      "Send the flow temperature, pressure, and photo requirements your subcontractors sign off today.",
+  },
+  {
+    title: "Configure live tolerances for your team",
+    detail:
+      "We set up your organization workspace with sample buildings, target ranges, and partner subcontractor scorecards.",
+  },
+  {
+    title: "Track First-Time-Fix on live installs",
+    detail:
+      "Measure blocked submissions, rework drivers, and verified handover protocols across your rollout.",
+  },
+] as const;
 
 export default function Home() {
   const contactEmail = getContactEmail();
 
   return (
-    <div className="space-y-16 pb-20 pt-2">
-      {/* Hero — primary conversion surface */}
-      <section className="pt-4 sm:pt-8">
-        <div className="max-w-3xl">
-          <h1 className="text-[40px] leading-[48px] font-heading font-bold tracking-tight text-ink sm:text-[56px] sm:leading-[64px]">
-            Stop paying for the second visit.
-          </h1>
-          <p className="mt-5 text-base leading-relaxed font-sans text-body sm:text-lg">
-            Every repeat truck roll costs your rollout margin. FirstFix blocks incomplete jobs on-site until required meter readings and photo checks pass—giving operations first-time-fix rates and contractor scorecards up to date on every load.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-            <Link
-              href="/login?callbackUrl=%2Fops"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto"
-            >
-              Try the live demo
-            </Link>
-            <Link
-              href="/login?callbackUrl=%2Finstall"
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-hairline bg-surface px-6 py-3 text-sm font-semibold text-ink transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto"
-            >
-              See the installer app{" "}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-        <div className="mt-10 sm:mt-12">
-          <Hero />
-        </div>
-      </section>
+    <div className="min-h-full bg-surface-subtle text-ink">
+      {/* Section 1: Sticky Header */}
+      <LandingHeader />
 
-      {/* Who it's for — full-width editorial band (no boxed card) */}
-      <section aria-label="Who it's for" className="border-y border-border-hairline bg-surface py-10 sm:py-12">
-        <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
-          Built for rollout teams and field crews
-        </h2>
-        <div className="mt-6 grid gap-8 md:grid-cols-2">
-          <div className="border-t border-border-hairline pt-4">
-            <h3 className="text-lg font-heading font-semibold text-ink">Operations &amp; Rollout Leads</h3>
-            <p className="mt-2 text-base leading-relaxed text-body">
-              Track First-Time-Fix (FTF) rates, repeat-visit counts, and callback costs across every subcontracted crew before warranty claims pile up.
+      {/* Section 2: Hero with Live Verification Gate Preview */}
+      <section className="bg-surface-subtle py-12 sm:py-16 lg:py-20">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+          <div className="lg:col-span-5">
+            <h1 className="font-heading text-[40px] leading-[48px] font-bold tracking-tight text-ink sm:text-[56px] sm:leading-[64px]">
+              Stop paying for the second visit.
+            </h1>
+            <p className="mt-5 text-base leading-relaxed text-body sm:text-lg">
+              Every avoidable repeat truck roll drains roughly $280 from your heat-pump rollout margin. FirstFix blocks incomplete jobs on-site until meter readings and photo checks pass—giving operations real-time First-Time-Fix visibility.
             </p>
-          </div>
-          <div className="border-t border-border-hairline pt-4">
-            <h3 className="text-lg font-heading font-semibold text-ink">Field Installers &amp; Subcontractors</h3>
-            <p className="mt-2 text-base leading-relaxed text-body">
-              Follow a clear mobile checklist with live reading ranges and photo uploads—knowing every required item passes before leaving site.
-            </p>
-          </div>
-        </div>
-      </section>
 
-      {/* How it works — asymmetric sticky heading + hairline list */}
-      <section aria-label="How it works" className="grid gap-8 lg:grid-cols-[1fr_1.5fr] lg:items-start">
-        <div className="lg:sticky lg:top-24">
-          <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
-            How FirstFix stops repeat visits
-          </h2>
-          <p className="mt-3 text-base leading-relaxed text-body">
-            Replace informal sign-offs with a verification gate enforced at job completion.
-          </p>
-        </div>
-        <div className="divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface">
-          <div className="p-6">
-            <h3 className="text-lg font-heading font-semibold text-ink">Assign with target tolerances</h3>
-            <p className="mt-1.5 text-base leading-relaxed text-body">
-              Dispatch installation, survey, or commissioning jobs with required temperature ranges, pressure checks, and photo angles.
-            </p>
-          </div>
-          <div className="p-6">
-            <h3 className="text-lg font-heading font-semibold text-ink">Verify on-site before sign-off</h3>
-            <p className="mt-1.5 text-base leading-relaxed text-body">
-              The submission gate stays locked until every required reading is within range and every required photo is uploaded and verified.
-            </p>
-          </div>
-          <div className="p-6">
-            <h3 className="text-lg font-heading font-semibold text-ink">Review portfolio &amp; scorecards</h3>
-            <p className="mt-1.5 text-base leading-relaxed text-body">
-              Spot repeat-visit drivers by subcontractor, review submitted photos in operations, and print commissioning protocols for handover.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ROI Calculator — flattened section, editable assumptions, illustrative output */}
-      <section aria-label="ROI Calculator" className="rounded-xl border border-border-hairline bg-surface p-6 sm:p-10">
-        <div className="mb-8 max-w-2xl">
-          <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
-            Estimate avoided callback costs
-          </h2>
-          <p className="mt-2 text-base leading-relaxed text-body">
-            Adjust your monthly volume and editable assumptions below. Output is an <strong>illustrative estimate</strong>.
-          </p>
-        </div>
-        <SavingsCalculator />
-      </section>
-
-      {/* FAQ — centered narrow column */}
-      <section aria-label="Frequently Asked Questions" className="rounded-xl border border-border-hairline bg-surface-subtle p-6 sm:p-10">
-        <FaqSection />
-      </section>
-
-      {/* Request a pilot — 2-column split */}
-      {contactEmail && (
-        <section aria-label="Request a pilot" className="rounded-xl border border-border-hairline bg-surface p-6 sm:p-10">
-          <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:items-start">
-            <div>
-              <h2 className="text-[30px] leading-[38px] font-heading font-semibold tracking-tight text-ink">
-                Request a pilot
-              </h2>
-              <p className="mt-2 text-base leading-relaxed text-body">
-                Run FirstFix on your next heat-pump rollout and measure your first-time-fix rate on live jobs.
-              </p>
-              <p className="mt-4 text-sm text-body">
-                Prefer direct email? Write to{" "}
-                <a href={`mailto:${contactEmail}`} className="font-semibold text-brand-navy underline">
-                  {contactEmail}
-                </a>
-                .
-              </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
+              <Link
+                href="/login?callbackUrl=%2Fops"
+                className="ff-gate-btn inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto"
+              >
+                Try the live demo
+              </Link>
+              <Link
+                href="/login?callbackUrl=%2Finstall"
+                className="ff-arrow-link inline-flex min-h-11 w-full items-center justify-center gap-1.5 border-b border-border-hairline px-1 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto sm:justify-start"
+              >
+                <span>See the installer app</span>
+                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
+
+            <dl className="mt-10 grid grid-cols-3 gap-4 border-t border-border-hairline pt-5">
+              <div>
+                <dt className="text-xs font-medium text-muted">Flow target</dt>
+                <dd className="mt-1 font-mono text-sm font-bold text-ink tabular-nums">
+                  45.0–55.0 °C
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-muted">Pressure band</dt>
+                <dd className="mt-1 font-mono text-sm font-bold text-ink tabular-nums">
+                  1.0–2.0 bar
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-muted">Photo gate</dt>
+                <dd className="mt-1 font-mono text-sm font-bold text-ink tabular-nums">
+                  ≤ 5 MB verified
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="lg:col-span-7">
+            <Hero />
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Who It's For Editorial Band */}
+      <section
+        aria-label="Who it is for"
+        className="border-y border-border-hairline bg-surface py-14 sm:py-20"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+            Built for rollout teams and field crews
+          </h2>
+
+          <div className="mt-8 grid border-t border-border-hairline lg:grid-cols-2">
+            <div className="py-8 lg:border-r lg:border-border-hairline lg:pr-10">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-heading text-xl font-semibold text-ink">
+                  Operations Managers &amp; Rollout Leads
+                </h3>
+                <span className="text-xs font-medium text-muted">
+                  Operations view
+                </span>
+              </div>
+              <p className="mt-3 text-base leading-relaxed text-body">
+                Monitor First-Time-Fix rates, repeat-visit counts, and callback cost attribution across every subcontracted crew. Inspect submitted site photos, trigger rework when checks fall short, and print A4 commissioning protocols once verified.
+              </p>
+              <Link
+                href="/login?callbackUrl=%2Fops"
+                className="ff-arrow-link mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              >
+                <span>Open operations dashboard</span>
+                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="border-t border-border-hairline py-8 lg:border-t-0 lg:pl-10">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-heading text-xl font-semibold text-ink">
+                  Field Installers &amp; Subcontractors
+                </h3>
+                <span className="text-xs font-medium text-muted">
+                  Mobile field view
+                </span>
+              </div>
+              <p className="mt-3 text-base leading-relaxed text-body">
+                Work through unambiguous mobile checklists with live threshold validation (45.0–55.0 °C flow, 1.0–2.0 bar pressure), ≤ 5 MB site photo verification, and 44px+ glove-friendly controls that show exactly what is missing before leaving site.
+              </p>
+              <Link
+                href="/login?callbackUrl=%2Finstall"
+                className="ff-arrow-link mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              >
+                <span>See the installer workflow</span>
+                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: How FirstFix Stops Repeat Visits */}
+      <section
+        id="how-it-works"
+        aria-label="How FirstFix stops repeat visits"
+        className="bg-surface-subtle py-14 sm:py-20"
+      >
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+          <div className="lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
+            <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+              How FirstFix stops repeat visits
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-body">
+              Informal checklists let crews drive off with missing photos or unverified temperatures. FirstFix enforces every tolerance at the moment of job submission.
+            </p>
+
+            <div className="mt-6 space-y-2.5 border-t border-border-hairline pt-5">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="inline-flex w-20 justify-center rounded-full bg-success-bg px-2 py-0.5 font-semibold text-pass-green ring-1 ring-inset ring-success-border">
+                  PASS
+                </span>
+                <span className="text-body">Within range &amp; photo confirmed</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="inline-flex w-20 justify-center rounded-full bg-warning-bg px-2 py-0.5 font-semibold text-review-amber ring-1 ring-inset ring-warning-border">
+                  REVIEW
+                </span>
+                <span className="text-body">Submitted for ops sign-off</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="inline-flex w-20 justify-center rounded-full bg-danger-bg px-2 py-0.5 font-semibold text-rework-rose ring-1 ring-inset ring-danger-border">
+                  REWORK
+                </span>
+                <span className="text-body">Blocked or returned for fix</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8">
+            <div className="divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface">
+              {WORKFLOW_MODULES.map((mod) => (
+                <div key={mod.title} className="p-6 sm:p-7">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="font-heading text-xl font-semibold text-ink">
+                      {mod.title}
+                    </h3>
+                    <span className="font-mono text-xs font-medium text-muted tabular-nums">
+                      {mod.meta}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-base leading-relaxed text-body">
+                    {mod.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 5: Illustrative Callback-Savings Calculator */}
+      <section
+        id="calculator"
+        aria-label="Callback savings calculator"
+        className="border-y border-border-hairline bg-surface py-14 sm:py-20"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SavingsCalculator />
+        </div>
+      </section>
+
+      {/* Section 6: FAQ Accordion */}
+      <section
+        id="faq"
+        aria-label="Frequently asked questions"
+        className="bg-surface-subtle py-14 sm:py-20"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <FaqSection />
+        </div>
+      </section>
+
+      {/* Section 7: Request a Pilot Split */}
+      <section
+        id="pilot"
+        aria-label="Request a pilot"
+        className="border-t border-border-hairline bg-surface py-14 sm:py-20"
+      >
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+          <div className="lg:col-span-5">
+            <h2 className="font-heading text-[32px] leading-[40px] font-bold tracking-tight text-ink sm:text-[40px] sm:leading-[48px]">
+              Request a pilot
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-body">
+              Test FirstFix on a subset of active heat-pump installs and baseline your First-Time-Fix rate against existing sign-offs.
+            </p>
+
+            <ul className="mt-7 divide-y divide-border-hairline border-y border-border-hairline">
+              {PILOT_NEXT_STEPS.map((step) => (
+                <li key={step.title} className="py-4">
+                  <p className="text-sm font-semibold text-ink">{step.title}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-body">
+                    {step.detail}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="lg:col-span-7">
             <RequestPilot contactEmail={contactEmail} />
           </div>
-        </section>
-      )}
+        </div>
+      </section>
+
+      {/* Section 8: Landing Footer */}
+      <LandingFooter contactEmail={contactEmail} />
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { reconcilePhotoOrphans } from "@/lib/storage";
+import { pruneRateLimitCounters } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
 // Server-only secret. Vercel Cron sends `Authorization: Bearer <secret>`
 // automatically when CRON_SECRET / VERCEL_CRON_SECRET is configured.
@@ -34,17 +36,24 @@ export async function GET(request: NextRequest) {
     // Full reconciliation: leftover-temp removal for confirmed records plus
     // expired-PENDING cleanup with final-object recovery. Idempotent, bounded,
     // and safe to retry; CONFIRMED finals are never deleted.
-    const result = await reconcilePhotoOrphans();
+    const [result, prunedCounters] = await Promise.all([
+      reconcilePhotoOrphans(),
+      pruneRateLimitCounters().catch((err) => {
+        logger.error("cleanup.prune_rate_limit_failed", { error: err });
+        return 0;
+      }),
+    ]);
     return NextResponse.json({
       success: true,
       cleanedCount: result.cleanedCount,
       recoveredCount: result.recoveredCount,
       failedCount: result.failedCount,
       reportedCount: result.reportedCount,
-      message: `Cleaned up ${result.cleanedCount} abandoned uploads, recovered ${result.recoveredCount}`,
+      prunedCounters,
+      message: `Cleaned up ${result.cleanedCount} abandoned uploads, recovered ${result.recoveredCount}, pruned ${prunedCounters} rate-limit counters`,
     });
   } catch (error) {
-    console.error("[Internal/Cleanup] Error:", error);
+    logger.error("cleanup.route_failed", { error });
     return NextResponse.json(
       { error: "Failed to run cleanup" },
       { status: 500 }

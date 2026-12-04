@@ -2,6 +2,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "./db";
+import { logger } from "./logger";
 
 const WINDOW_MS = 60 * 1000; // 1-minute windows
 // Stale windows are never reused (the key embeds windowStart), so prune
@@ -73,8 +74,8 @@ export function getClientIpFromHeaders(headers: Headers): string {
  * windowStart is a bigint of unix-ms digits; template rendering emits the
  * same decimal digits as before, so key format is unchanged.
  */
-function rateLimitKey(endpoint: string, ip: string, windowStart: bigint): string {
-  return `${endpoint}:${ip}:${windowStart}`;
+function rateLimitKey(endpoint: string, ip: string, windowStart: bigint, userId?: string): string {
+  return userId ? `${endpoint}:${ip}:${userId}:${windowStart}` : `${endpoint}:${ip}:${windowStart}`;
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -144,9 +145,8 @@ export async function checkRateLimitWithKey(
     // Opportunistic bounded-table maintenance; never fail the request.
     // Prune probabilistically (~1 in 20 requests) to avoid hogging database
     // connection pool with DELETE queries on every single mutation.
-    if (Math.random() < 0.05) {
-      void pruneRateLimitCounters().catch(() => {});
-    }
+    // Rate limit cleanup is run out-of-band by /api/internal/cleanup cron rather
+    // than on hot request paths.
 
     const count = record.count;
     return {
@@ -161,7 +161,7 @@ export async function checkRateLimitWithKey(
     // Log a sanitized message only: raw DB errors may contain connection
     // details and must never reach the client (see response below).
     const message = error instanceof Error ? error.message : "unknown error";
-    console.error(`[RateLimit] Database error checking rate limit: ${message}`);
+    logger.error("rate_limit.db_error", { message });
     // Fail open: allow the request but document that abuse protection is unverified
     return {
       allowed: true,
@@ -285,12 +285,13 @@ export async function checkServerActionRateLimit(
   headers: Headers,
   endpoint: string,
   limit: number,
-  windowMs: number = WINDOW_MS
+  windowMs: number = WINDOW_MS,
+  userId?: string,
 ): Promise<{ allowed: boolean; retryAfterSec: number }> {
   const ip = getClientIpFromHeaders(headers);
   const now = Date.now();
   const windowStart = BigInt(Math.floor(now / windowMs) * windowMs);
-  const key = rateLimitKey(endpoint, ip, windowStart);
+  const key = rateLimitKey(endpoint, ip, windowStart, userId);
   const result = await checkRateLimitWithKey(key, windowStart, limit, windowMs);
   if (!result.allowed || result.backendError) {
     return {

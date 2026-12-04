@@ -50,12 +50,28 @@ jest.mock("@/lib/login-throttle", () => ({
 
 jest.mock("@/lib/rate-limit", () => ({
   getClientIpFromHeaders: jest.fn().mockReturnValue("127.0.0.1"),
+  withRateLimit: jest.fn((_name: string, handler: unknown) => handler),
 }));
 
+jest.mock("@/lib/csrf", () => ({
+  requireCsrf: jest.fn(() => null),
+}));
+
+jest.mock("@/lib/server-auth", () => ({
+  getServerSession: jest.fn().mockResolvedValue(null),
+}));
+
+import { NextRequest } from "next/server";
 import { authConfig } from "./auth-config";
 import { isDemoMode, ensureDemoSeed } from "./demo-seed";
-import { GET as seedHandler } from "@/app/api/seed/route";
+import * as seedRoute from "@/app/api/seed/route";
 import { GET as healthHandler } from "@/app/api/health/route";
+import { GET as healthzHandler } from "@/app/api/healthz/route";
+import { GET as readyzHandler } from "@/app/api/readyz/route";
+import { requireCsrf } from "@/lib/csrf";
+import { getServerSession } from "@/lib/server-auth";
+
+const seedHandler = seedRoute.POST;
 
 describe("Demo-mode security enforcement", () => {
   const originalEnv = process.env;
@@ -120,8 +136,11 @@ describe("Demo-mode security enforcement", () => {
       expect(mockFindFirst).not.toHaveBeenCalled();
     });
 
-    it("/api/seed returns 403 Forbidden with 'Demo mode is disabled'", async () => {
-      const response = await seedHandler();
+    it("/api/seed does not expose GET and returns 403 Forbidden on POST when demo mode is disabled", async () => {
+      expect((seedRoute as Record<string, unknown>).GET).toBeUndefined();
+      const response = await seedHandler(
+        new NextRequest("http://localhost:3000/api/seed", { method: "POST" }),
+      );
       expect(response.status).toBe(403);
       const data = await response.json();
       expect(data).toEqual({
@@ -139,14 +158,23 @@ describe("Demo-mode security enforcement", () => {
       warnSpy.mockRestore();
     });
 
-    it("/api/health refuses to auto-seed even if database user count is 0", async () => {
+    it("/api/health is strictly read-only, omits user counts, and /healthz + /readyz respond cleanly", async () => {
       mockUserCount.mockResolvedValueOnce(0);
-      const response = await healthHandler();
+      const response = await healthHandler(new NextRequest("http://localhost:3000/api/health"));
       expect(response.status).toBe(200);
       const data = await response.json();
       expect(data.status).toBe("healthy");
-      // user count in db was 0 and it did NOT run demo seeding
+      expect(data.database).not.toHaveProperty("users");
+      expect(mockUserCount).not.toHaveBeenCalled();
       expect(mockFindFirst).not.toHaveBeenCalled();
+
+      const healthzRes = await healthzHandler(new NextRequest("http://localhost:3000/api/healthz"));
+      expect(healthzRes.status).toBe(200);
+      expect((await healthzRes.json()).status).toBe("ok");
+
+      const readyzRes = await readyzHandler(new NextRequest("http://localhost:3000/api/readyz"));
+      expect(readyzRes.status).toBe(200);
+      expect((await readyzRes.json()).status).toBe("ready");
     });
   });
 
@@ -185,6 +213,47 @@ describe("Demo-mode security enforcement", () => {
       expect(result).not.toBeNull();
       expect(result?.email).toBe("ops@demo.firstfix.app");
       expect(result?.role).toBe("OPS");
+    });
+
+    it("hard-disables demo mode, demoRole login, and /api/seed when VERCEL_ENV='production'", async () => {
+      process.env.VERCEL_ENV = "production";
+      process.env.DEMO_MODE = "true";
+      process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+
+      expect(isDemoMode()).toBe(false);
+
+      const provider = getCredentialsProvider();
+      const authResult = await provider.authorize({ demoRole: "ops" }, {} as unknown);
+      expect(authResult).toBeNull();
+      expect(mockFindFirst).not.toHaveBeenCalled();
+
+      const seedRes = await seedHandler(
+        new NextRequest("http://localhost:3000/api/seed", { method: "POST" }),
+      );
+      expect(seedRes.status).toBe(403);
+    });
+
+    it("requires CSRF and admin auth on POST /api/seed even when demo mode is enabled", async () => {
+      process.env.DEMO_MODE = "true";
+      delete process.env.VERCEL_ENV;
+      delete process.env.SEED_SECRET;
+      delete process.env.VERCEL_CRON_SECRET;
+      delete process.env.CRON_SECRET;
+
+      (requireCsrf as jest.Mock).mockReturnValueOnce(
+        new Response(JSON.stringify({ error: "Invalid CSRF token" }), { status: 403 }),
+      );
+      const csrfFail = await seedHandler(
+        new NextRequest("http://localhost:3000/api/seed", { method: "POST" }),
+      );
+      expect(csrfFail.status).toBe(403);
+
+      (requireCsrf as jest.Mock).mockReturnValue(null);
+      (getServerSession as jest.Mock).mockResolvedValueOnce(null);
+      const unauthRes = await seedHandler(
+        new NextRequest("http://localhost:3000/api/seed", { method: "POST" }),
+      );
+      expect(unauthRes.status).toBe(401);
     });
   });
 });
