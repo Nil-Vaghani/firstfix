@@ -35,7 +35,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login?callbackUrl=%2Fops"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Live Ops Demo
                   </Link>
@@ -43,7 +43,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login?callbackUrl=%2Finstall"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Installer App
                   </Link>
@@ -51,7 +51,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Sign In
                   </Link>
@@ -67,7 +67,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#how-it-works"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     How It Works
                   </a>
@@ -75,7 +75,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#calculator"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Savings Calculator
                   </a>
@@ -83,7 +83,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#faq"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     FAQ
                   </a>
@@ -91,7 +91,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#pilot"
-                    className="inline-flex min-h-11 items-center text-body transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Request a Pilot
                   </a>
@@ -103,23 +103,23 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-hairline py-5 text-xs text-muted">
           <p className="tabular-nums">© 2026 FirstFix. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/privacy"
-              className="inline-flex min-h-11 items-center transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               Privacy
             </Link>
             <Link
               href="/terms"
-              className="inline-flex min-h-11 items-center transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               Terms &amp; Legal Notice
             </Link>
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="inline-flex min-h-11 items-center transition-opacity duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="-mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {contactEmail}
               </a>

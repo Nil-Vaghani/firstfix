@@ -62,23 +62,23 @@ export function LandingHeader() {
 
         <nav
           aria-label="Primary"
-          className="hidden items-center gap-7 md:flex"
+          className="hidden items-center gap-2 md:flex"
         >
           {NAV_ANCHORS.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="inline-flex min-h-11 items-center text-sm font-medium text-body transition-opacity duration-150 hover:text-ink hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-100/90 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           <Link
             href="/login"
-            className="inline-flex min-h-11 items-center rounded-lg px-3.5 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 transition-colors duration-150 hover:bg-slate-100/90 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
           >
             Sign in
           </Link>
@@ -111,22 +111,22 @@ export function LandingHeader() {
           id="landing-mobile-drawer"
           className="ff-mobile-drawer border-t border-border-hairline bg-surface px-4 pb-5 pt-3 md:hidden"
         >
-          <nav aria-label="Mobile navigation" className="flex flex-col divide-y divide-border-hairline">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {NAV_ANCHORS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-11 items-center py-2 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="-mx-3 inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-100/90 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {item.label}
               </a>
             ))}
-            <div className="flex flex-col gap-2.5 pt-4">
+            <div className="mt-2 flex flex-col gap-2.5 border-t border-border-hairline pt-4">
               <Link
                 href="/login"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-4 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-4 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100/90 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 Sign in
               </Link>
