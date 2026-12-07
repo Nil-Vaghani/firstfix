@@ -51,7 +51,7 @@ export function SavingsCalculator() {
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface-subtle">
+    <div className="overflow-hidden rounded-xl border border-border-hairline bg-surface-subtle transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none">
       <div className="grid lg:grid-cols-12">
         {/* Left: Input ledger (col-span-7) */}
         <div className="p-6 sm:p-8 lg:col-span-7 lg:border-r lg:border-border-hairline">
@@ -70,7 +70,7 @@ export function SavingsCalculator() {
               type="button"
               onClick={handleReset}
               disabled={!isModified}
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border-hairline bg-surface px-3.5 text-xs font-semibold text-ink transition-[background-color,opacity] duration-150 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border-hairline bg-surface px-3.5 text-xs font-semibold text-ink transition-[transform,background-color,border-color,opacity] duration-150 ease-out enabled:hover:-translate-y-0.5 enabled:hover:border-slate-300 hover:bg-slate-100 enabled:active:translate-y-0 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Reset defaults
@@ -198,7 +198,7 @@ export function SavingsCalculator() {
           <div className="mt-7 border-t border-border-hairline pt-5">
             <Link
               href="/login?callbackUrl=%2Fops"
-              className="ff-gate-btn inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              className="ff-gate-btn inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:bg-slate-800 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
             >
               Try the live demo
             </Link>

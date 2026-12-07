@@ -82,16 +82,19 @@ export default function Home() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
               <Link
                 href="/login?callbackUrl=%2Fops"
-                className="ff-gate-btn inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto"
+                className="ff-gate-btn inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-brand-navy px-6 py-3 text-sm font-semibold text-white transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:bg-slate-800 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto"
               >
                 Try the live demo
               </Link>
               <Link
                 href="/login?callbackUrl=%2Finstall"
-                className="ff-arrow-link inline-flex min-h-11 w-full items-center justify-center gap-1.5 border-b border-border-hairline px-1 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto sm:justify-start"
+                className="group inline-flex min-h-11 w-full items-center justify-center gap-1.5 border-b border-border-hairline px-1 text-sm font-semibold text-ink transition-opacity duration-150 ease-out hover:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 sm:w-auto sm:justify-start"
               >
                 <span>See the installer app</span>
-                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
               </Link>
             </div>
 
@@ -134,7 +137,7 @@ export default function Home() {
           </h2>
 
           <div className="mt-8 grid border-t border-border-hairline lg:grid-cols-2">
-            <div className="py-8 lg:border-r lg:border-border-hairline lg:pr-10">
+            <div className="py-8 transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none lg:border-r lg:border-border-hairline lg:pr-10">
               <div className="flex items-baseline justify-between gap-4">
                 <h3 className="font-heading text-xl font-semibold text-ink">
                   Operations Managers &amp; Rollout Leads
@@ -148,14 +151,17 @@ export default function Home() {
               </p>
               <Link
                 href="/login?callbackUrl=%2Fops"
-                className="ff-arrow-link mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                className="group mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 ease-out hover:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
               >
                 <span>Open operations dashboard</span>
-                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
               </Link>
             </div>
 
-            <div className="border-t border-border-hairline py-8 lg:border-t-0 lg:pl-10">
+            <div className="border-t border-border-hairline py-8 transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none lg:border-t-0 lg:pl-10">
               <div className="flex items-baseline justify-between gap-4">
                 <h3 className="font-heading text-xl font-semibold text-ink">
                   Field Installers &amp; Subcontractors
@@ -169,10 +175,13 @@ export default function Home() {
               </p>
               <Link
                 href="/login?callbackUrl=%2Finstall"
-                className="ff-arrow-link mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                className="group mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink transition-opacity duration-150 ease-out hover:opacity-80 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
               >
                 <span>See the installer workflow</span>
-                <ArrowRight className="ff-arrow-icon h-4 w-4" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 transition-transform duration-150 ease-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:transform-none"
+                  aria-hidden="true"
+                />
               </Link>
             </div>
           </div>
@@ -217,9 +226,9 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-8">
-            <div className="divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface">
+            <div className="divide-y divide-border-hairline rounded-xl border border-border-hairline bg-surface transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none">
               {WORKFLOW_MODULES.map((mod) => (
-                <div key={mod.title} className="p-6 sm:p-7">
+                <div key={mod.title} className="p-6 transition-colors duration-150 ease-out hover:bg-surface-subtle/50 motion-reduce:transition-none sm:p-7">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="font-heading text-xl font-semibold text-ink">
                       {mod.title}

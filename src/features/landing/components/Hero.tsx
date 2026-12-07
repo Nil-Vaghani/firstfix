@@ -51,7 +51,7 @@ export function Hero() {
 
   return (
     <div
-      className="overflow-hidden rounded-xl border border-border-hairline bg-surface"
+      className="overflow-hidden rounded-xl border border-border-hairline bg-surface transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none"
       data-gate-state={gateState}
     >
       {/* Chromeless product header */}
@@ -70,14 +70,14 @@ export function Hero() {
             {passedCount}/3 verified
           </span>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset transition-colors duration-200 ease-out motion-reduce:transition-none ${
               canSubmit
                 ? "bg-success-bg text-pass-green ring-success-border"
                 : "bg-danger-bg text-rework-rose ring-danger-border"
             }`}
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-full transition-colors duration-200 ease-out motion-reduce:transition-none ${
                 canSubmit ? "bg-pass-green" : "bg-rework-rose"
               }`}
               aria-hidden="true"
@@ -106,7 +106,7 @@ export function Hero() {
                 {temperature.toFixed(1)} °C
               </span>
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset transition-colors duration-200 ease-out motion-reduce:transition-none ${
                   tempPasses
                     ? "bg-success-bg text-pass-green ring-success-border"
                     : "bg-danger-bg text-rework-rose ring-danger-border"
@@ -130,7 +130,7 @@ export function Hero() {
                 }}
               />
               <div
-                className={`absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                className={`absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[left,background-color] duration-200 ease-out motion-reduce:transition-none ${
                   tempPasses ? "bg-pass-green" : "bg-rework-rose"
                 }`}
                 style={{ left: `${markerPct}%` }}
@@ -168,7 +168,7 @@ export function Hero() {
                 Manifold &amp; Piping Photo
               </span>
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset transition-colors duration-200 ease-out motion-reduce:transition-none ${
                   photoConfirmed
                     ? "bg-success-bg text-pass-green ring-success-border"
                     : "bg-danger-bg text-rework-rose ring-danger-border"
@@ -188,7 +188,7 @@ export function Hero() {
             type="button"
             onClick={handleTogglePhoto}
             aria-pressed={photoConfirmed}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border-hairline bg-surface px-4 text-xs font-semibold text-ink transition-[background-color] duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-border-hairline bg-surface px-4 text-xs font-semibold text-ink transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:bg-surface-subtle active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
           >
             {photoConfirmed ? "Simulate missing photo" : "Upload validated photo"}
           </button>
@@ -203,7 +203,7 @@ export function Hero() {
                 Primary Pipe Insulation Check
               </span>
               <span
-                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset transition-colors duration-200 ease-out motion-reduce:transition-none ${
                   insulationConfirmed
                     ? "bg-success-bg text-pass-green ring-success-border"
                     : "bg-danger-bg text-rework-rose ring-danger-border"
@@ -224,10 +224,10 @@ export function Hero() {
             role="switch"
             aria-checked={insulationConfirmed}
             onClick={handleToggleInsulation}
-            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-semibold transition-[background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
+            className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-semibold transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 ${
               insulationConfirmed
                 ? "border-success-border bg-success-bg text-pass-green hover:bg-emerald-100"
-                : "border-border-hairline bg-surface text-ink hover:bg-surface-subtle"
+                : "border-border-hairline bg-surface text-ink hover:border-slate-300 hover:bg-surface-subtle"
             }`}
           >
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -259,7 +259,7 @@ export function Hero() {
               variant="secondary"
               size="field"
               onClick={() => setSubmittedDemo(false)}
-              className="w-full sm:w-auto"
+              className="w-full ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none sm:w-auto"
             >
               Reset gate preview
             </Button>
@@ -270,7 +270,7 @@ export function Hero() {
               size="field"
               disabled={!canSubmit}
               onClick={() => setSubmittedDemo(true)}
-              className="gate-unlock-target ff-gate-btn w-full shrink-0 sm:w-auto"
+              className="gate-unlock-target ff-gate-btn w-full shrink-0 ease-out enabled:hover:-translate-y-0.5 enabled:active:translate-y-0 enabled:active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none sm:w-auto"
             >
               <span className="relative inline-flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true">
                 <Lock className="gate-icon-lock h-4 w-4" />

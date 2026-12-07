@@ -343,6 +343,22 @@ textarea:disabled,
   }
 }
 
+@keyframes ff-footer-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ff-footer-nudge:hover {
+    animation: ff-footer-bob 450ms var(--ease-gate) 1;
+  }
+}
+
 .ff-gate-btn {
   transition-property: background-color, opacity;
   transition-duration: 150ms;

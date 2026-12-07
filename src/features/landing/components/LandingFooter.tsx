@@ -35,7 +35,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login?callbackUrl=%2Fops"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Live Ops Demo
                   </Link>
@@ -43,7 +43,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login?callbackUrl=%2Finstall"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Installer App
                   </Link>
@@ -51,7 +51,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <Link
                     href="/login"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Sign In
                   </Link>
@@ -67,7 +67,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#how-it-works"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     How It Works
                   </a>
@@ -75,7 +75,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#calculator"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Savings Calculator
                   </a>
@@ -83,7 +83,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#faq"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     FAQ
                   </a>
@@ -91,7 +91,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <li>
                   <a
                     href="#pilot"
-                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
                   >
                     Request a Pilot
                   </a>
@@ -106,20 +106,20 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/privacy"
-              className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               Privacy
             </Link>
             <Link
               href="/terms"
-              className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+              className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
             >
               Terms &amp; Legal Notice
             </Link>
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="-mx-2 inline-flex min-h-11 items-center rounded-md border border-transparent px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {contactEmail}
               </a>

@@ -138,14 +138,14 @@ export function RequestPilot({
               {submitted.mailtoHref && contactEmail && (
                 <a
                   href={submitted.mailtoHref}
-                  className="ff-gate-btn inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                  className="ff-gate-btn inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:bg-slate-800 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
                 >
                   Open email draft to {contactEmail}
                 </a>
               )}
               <Link
                 href="/login?callbackUrl=%2Fops"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-5 text-sm font-semibold text-ink transition-[background-color] duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-5 text-sm font-semibold text-ink transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:bg-surface-subtle active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
               >
                 Try the live demo
               </Link>
@@ -170,7 +170,7 @@ export function RequestPilot({
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="rounded-xl border border-border-hairline bg-surface-subtle p-6 sm:p-8"
+      className="rounded-xl border border-border-hairline bg-surface-subtle p-6 transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm motion-reduce:transition-none motion-reduce:transform-none sm:p-8"
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -292,7 +292,12 @@ export function RequestPilot({
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <Button type="submit" variant="primary" size="field" className="w-full sm:w-auto">
+        <Button
+          type="submit"
+          variant="primary"
+          size="field"
+          className="w-full ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none sm:w-auto"
+        >
           Request a pilot
         </Button>
         <p className="text-xs text-muted">
