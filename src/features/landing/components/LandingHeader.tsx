@@ -68,7 +68,7 @@ export function LandingHeader() {
             <a
               key={item.href}
               href={item.href}
-              className="inline-flex min-h-11 items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 ease-out hover:border-slate-400 hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+              className="ff-footer-nudge inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
             >
               {item.label}
             </a>
@@ -78,13 +78,13 @@ export function LandingHeader() {
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
             href="/login"
-            className="inline-flex min-h-11 items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-semibold text-slate-600 transition-colors duration-150 ease-out hover:border-slate-400 hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            className="ff-footer-nudge inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
           >
             Sign in
           </Link>
           <Link
             href="/login?callbackUrl=%2Fops"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-navy bg-brand-navy px-5 text-sm font-semibold text-white transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-navy hover:bg-slate-100 hover:text-brand-navy active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            className="ff-footer-nudge inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-slate-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
           >
             Try the live demo
           </Link>
@@ -117,7 +117,7 @@ export function LandingHeader() {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
-                className="-mx-3 inline-flex min-h-11 items-center rounded-lg border border-transparent px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 ease-out hover:border-slate-400 hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="ff-footer-nudge -mx-3 inline-flex min-h-11 items-center rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 {item.label}
               </a>
@@ -126,14 +126,14 @@ export function LandingHeader() {
               <Link
                 href="/login"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border-hairline bg-surface px-4 text-sm font-semibold text-slate-700 transition-colors duration-150 ease-out hover:border-slate-400 hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="ff-footer-nudge inline-flex min-h-11 items-center justify-center rounded-xl bg-surface px-4 text-sm font-semibold text-slate-700 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 Sign in
               </Link>
               <Link
                 href="/login?callbackUrl=%2Fops"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-navy bg-brand-navy px-4 text-sm font-semibold text-white transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-brand-navy hover:bg-slate-100 hover:text-brand-navy active:translate-y-0 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                className="ff-footer-nudge inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-4 text-sm font-semibold text-white transition-[transform,background-color] duration-150 ease-out hover:bg-slate-800 active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 Try the live demo
               </Link>
