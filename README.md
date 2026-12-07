@@ -3,7 +3,7 @@
 > **Zero avoidable return visits:** FirstFix enforces a strict, server-side transactional verification gate that blocks installers from submitting jobs until every required photo, meter reading, and sign-off is verified on-site — eliminating repeat callback visits and turning subcontractor quality into transparent, actionable metrics.
 
 [![CI Checks](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml/badge.svg)](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml)
-**Live Demo:** [https://first-fix.vercel.app](https://first-fix.vercel.app) *(or use 1-click demo logins locally)*
+**Live Demo:** [https://firstfix-beta.vercel.app](https://firstfix-beta.vercel.app) *(or use 1-click demo logins locally)*
 
 ---
 
@@ -153,4 +153,4 @@ npx lighthouse http://localhost:3000 --only-categories=performance,accessibility
 
 ## License
 
-MIT License. Designed and engineered for clean-energy contractor quality operations.
+MIT License — see [LICENSE](LICENSE) for details. Designed and engineered for clean-energy contractor quality operations.
