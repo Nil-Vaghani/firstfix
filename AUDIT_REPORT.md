@@ -1,46 +1,47 @@
 # FirstFix Production & Open-Source Readiness Audit Report
 
 ## Progress checkpoint
-- **Current Phase**: Phase 2 — Batch 3 (`fix/batch-3`) Complete — awaiting F-08 schema decision, CI logs, & Batch 4 (Docker/OSS) approval
+- **Current Phase**: Phase 2 — Batch 4 (`fix/batch-4`) Complete — awaiting CI results (`fix/batch-4`), F-08 decision, & Phase 3 Final Verification
 - **Completed**:
   - Phase 0 & Phase 1 Audit.
   - **Batch 0 (`fix/batch-0`)**: `secret-scan` + `dependency-audit` CI jobs.
-  - **Batch 1 (`fix/batch-1`)**: F-01, F-02, F-03, F-06, F-08 (immediate), F-10, F-19, F-20. (CI green per user.)
+  - **Batch 1 (`fix/batch-1`)**: F-01, F-02, F-03, F-06, F-08 (immediate), F-10, F-19, F-20.
   - **Batch 2 (`fix/batch-2`)**: F-05, F-07, F-09, F-15, F-13 investigated.
-  - **Batch 3 (`fix/batch-3`)**: Fixed F-04 (GDPR export `/api/account/export`, user anonymization `/api/account/delete`, org deletion `/api/organization/delete`, retention `PHOTO_RETENTION_DAYS`/`AUDIT_LOG_RETENTION_DAYS` in `src/lib/retention.ts` + `/api/internal/cleanup`), F-21 (Privacy/Terms env-configurable & accurate via `src/lib/legal.ts`), F-14 + F-22 (`NEXT_PUBLIC_SHOW_PILOT_CTA` + honest `RequestPilot` when `contactEmail` unset).
-- **Fixed in Batch 3 (verified via Tier 1 Jest + ESLint on touched files)**: F-04, F-14, F-21, F-22.
+  - **Batch 3 (`fix/batch-3`)**: F-04, F-14, F-21, F-22.
+  - **Batch 4 (`fix/batch-4`)**: F-11 (multi-stage non-root `Dockerfile`, `docker-compose.yml` with Postgres/MinIO/cron, CI `docker-smoke`), F-12 (`CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `RELEASING.md`, issue/PR templates, `dependabot.yml`, CI `sbom`, MIT license check), F-16 (`DEPLOY.md` Stripe cleanup), F-17 (`NEXT_PUBLIC_LOCALE` EN/DE catalogs), F-18 (`README.md` self-host, env table, upgrade/backup, fresh-clone plan), and Repo Hygiene scan.
+- **License Compatibility Report (F-12)**: `LICENSE` is MIT (`LICENSE:1`). All direct production dependencies in `package.json` (`next`, `react`, `react-dom`, `@prisma/client`, `@auth/prisma-adapter`, `next-auth`, `@aws-sdk/*`, `bcryptjs`, `lucide-react`, `zod`) use MIT, Apache-2.0, or ISC licenses — compatible with MIT.
+- **Repo Hygiene Scan**: Zero `/home/`, `/Users/`, `@gmail.com`, `@yahoo.com`, or private URLs found. Remaining public references: `README.md:6` (`firstfix-beta.vercel.app` demo link) and `prisma/schema.prisma:232` (`PAUL Tech` domain comment).
 - **Accepted Risk (awaiting confirmation)**: F-13 (CSP `'unsafe-inline'`).
 - **Still Open**:
-  - High (0): None.
-  - Medium (3): **F-08 (full `User.subcontractorId` / `installerId` FK — awaiting user option choice)**, **F-11** (Docker/compose/cron), **F-12** (OSS governance files).
-  - Low (3): **F-16** (`DEPLOY.md` Stripe doc), **F-17** (locale cleanup), **F-18** (`README.md` self-host/upgrade).
-- **Newly Found**: None.
-- **Next**:
-  - User chooses Option 1 vs Option 2 for **F-08** (`User.subcontractorId`), confirms **F-13**, pushes `fix/batch-3`, and approves **Batch 4** (Docker + OSS docs).
+  - Medium (1): **F-08 (long-term `User.subcontractorId` / `installerId` FK)** — awaiting user choice (Option 1 vs Option 2).
+- **NOT VERIFIED (require CI run on `fix/batch-4`)**:
+  - `docker-smoke` (Docker build + `docker compose up` + `/api/readyz` + `/api/register` smoke test)
+  - `sbom`, `secret-scan` (gitleaks), `dependency-audit` (`npm audit --omit=dev`)
+  - `lint-and-typecheck`, `prisma-validate`, `test`, `build`, `e2e-isolated-postgres` (including `20261218154200_add_user_token_version`)
 
 ---
 
 ## 1. Executive Summary
 
-- **Verdict**: **NOT READY** (Docker/self-host packaging F-11, OSS governance F-12, and Batch 2/3 CI verification still open)
-- **Score**: **96 / 100**
-- **Confidence Level**: **Low–Medium** — Touched-file unit tests and ESLint passed locally; Batch 2 migration (`20261218154200_add_user_token_version`) and Batch 2/3 full CI remain `NOT VERIFIED` until pushed.
+- **Verdict**: **NOT READY** (awaiting `fix/batch-4` CI verification of Docker/Compose/Migrations/SBOM/Gitleaks and F-08 decision)
+- **Score**: **99 / 100**
+- **Confidence Level**: **Low–Medium** — All unit tests on touched files and ESLint passed locally; Docker build, Compose smoke test, full Jest suite, `next build`, `npm audit --omit=dev`, `gitleaks`, and `20261218154200_add_user_token_version` migration are `NOT VERIFIED` until `fix/batch-4` CI completes.
 
 ### Score Calculation
 - Base score: **100**
 - Deductions for remaining open issues:
   - Critical (`0 × 15`): `0`
   - High (`0 × 5`): `0`
-  - Medium (`3 × 1`): `-3` (F-08 long-term schema, F-11, F-12)
-  - Low (`3 × 0.5`): `-1.5` (F-16, F-17, F-18)
-- Total: `100 - 3 - 1.5 = 95.5` → **96 / 100**
+  - Medium (`1 × 1`): `-1` (F-08 long-term schema)
+  - Low (`0 × 0.5`): `0`
+- Total: `100 - 1 = 99` → **99 / 100**
 - **Remaining Open Issue Counts**:
   - **Critical**: 0
   - **High**: 0
-  - **Medium**: 3
-  - **Low**: 3
+  - **Medium**: 1 (F-08 schema)
+  - **Low**: 0
   - **Accepted Risk**: 1 (F-13)
-  - **NOT VERIFIED**: Batch 2 & 3 full CI + `20261218154200_add_user_token_version` migration
+  - **NOT VERIFIED**: 9 CI jobs on `fix/batch-4`
 
 ---
 
