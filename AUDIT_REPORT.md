@@ -1,46 +1,46 @@
 # FirstFix Production & Open-Source Readiness Audit Report
 
 ## Progress checkpoint
-- **Current Phase**: Phase 2 — Batch 2 (`fix/batch-2`) Complete — awaiting CI logs, F-13 acceptance, & Batch 3 (GDPR) approval
+- **Current Phase**: Phase 2 — Batch 3 (`fix/batch-3`) Complete — awaiting F-08 schema decision, CI logs, & Batch 4 (Docker/OSS) approval
 - **Completed**:
   - Phase 0 & Phase 1 Audit.
-  - **Batch 0 (`fix/batch-0`)**: Added `secret-scan` (gitleaks full history) and `dependency-audit` (`npm audit --omit=dev`) jobs to `.github/workflows/ci.yml`.
-  - **Batch 1 (`fix/batch-1`)**: Fixed F-03 + F-19, F-20, F-10, F-08 (immediate), F-02, F-06, F-01. (CI green per user.)
-  - **Batch 2 (`fix/batch-2`)**: Fixed F-05 (`User.tokenVersion` + migration `20261218154200_add_user_token_version` + JWT/session check + password-reset increment), F-07 (atomic `failedLoginAttempts`), F-09 (`monitoring.ts` webhook validation + docs), F-15 (`/api/health` details gated behind cron secret; `/api/healthz` minimal). Investigated F-13 (documented as accepted risk pending confirmation).
-- **Fixed in Batch 2 (verified via Tier 1 single-file Jest + ESLint on touched files; DB migration NOT run locally)**: F-05, F-07, F-09, F-15.
-- **Accepted Risk (pending user confirmation)**: F-13 (CSP `'unsafe-inline'` in `next.config.ts:26` — per-request nonces require moving CSP to `src/proxy.ts` and forcing dynamic rendering on static pages `/`, `/privacy`, `/terms`).
+  - **Batch 0 (`fix/batch-0`)**: `secret-scan` + `dependency-audit` CI jobs.
+  - **Batch 1 (`fix/batch-1`)**: F-01, F-02, F-03, F-06, F-08 (immediate), F-10, F-19, F-20. (CI green per user.)
+  - **Batch 2 (`fix/batch-2`)**: F-05, F-07, F-09, F-15, F-13 investigated.
+  - **Batch 3 (`fix/batch-3`)**: Fixed F-04 (GDPR export `/api/account/export`, user anonymization `/api/account/delete`, org deletion `/api/organization/delete`, retention `PHOTO_RETENTION_DAYS`/`AUDIT_LOG_RETENTION_DAYS` in `src/lib/retention.ts` + `/api/internal/cleanup`), F-21 (Privacy/Terms env-configurable & accurate via `src/lib/legal.ts`), F-14 + F-22 (`NEXT_PUBLIC_SHOW_PILOT_CTA` + honest `RequestPilot` when `contactEmail` unset).
+- **Fixed in Batch 3 (verified via Tier 1 Jest + ESLint on touched files)**: F-04, F-14, F-21, F-22.
+- **Accepted Risk (awaiting confirmation)**: F-13 (CSP `'unsafe-inline'`).
 - **Still Open**:
-  - High (1): **F-04** (GDPR export/erasure/retention/policy).
-  - Medium (4): **F-08 (long-term `User.subcontractorId` / `installerId` FK)**, **F-11**, **F-12**, **F-21**.
-  - Low (5): **F-14**, **F-16**, **F-17**, **F-18**, **F-22**.
+  - High (0): None.
+  - Medium (3): **F-08 (full `User.subcontractorId` / `installerId` FK — awaiting user option choice)**, **F-11** (Docker/compose/cron), **F-12** (OSS governance files).
+  - Low (3): **F-16** (`DEPLOY.md` Stripe doc), **F-17** (locale cleanup), **F-18** (`README.md` self-host/upgrade).
 - **Newly Found**: None.
 - **Next**:
-  - User runs `prisma migrate deploy` on a throwaway/CI database and pushes `fix/batch-2`.
-  - Confirm F-13 accepted risk and approve Batch 3 (F-04 GDPR + F-21 + F-08 schema if desired).
+  - User chooses Option 1 vs Option 2 for **F-08** (`User.subcontractorId`), confirms **F-13**, pushes `fix/batch-3`, and approves **Batch 4** (Docker + OSS docs).
 
 ---
 
 ## 1. Executive Summary
 
-- **Verdict**: **NOT READY** (1 High blocker remains: F-04 GDPR; Batch 2 migration/CI not yet run)
-- **Score**: **89 / 100**
-- **Confidence Level**: **Low–Medium** — Touched-file unit tests and ESLint passed locally; Batch 2 schema migration (`20261218154200_add_user_token_version`) and full CI remain `NOT VERIFIED` until pushed.
+- **Verdict**: **NOT READY** (Docker/self-host packaging F-11, OSS governance F-12, and Batch 2/3 CI verification still open)
+- **Score**: **96 / 100**
+- **Confidence Level**: **Low–Medium** — Touched-file unit tests and ESLint passed locally; Batch 2 migration (`20261218154200_add_user_token_version`) and Batch 2/3 full CI remain `NOT VERIFIED` until pushed.
 
 ### Score Calculation
 - Base score: **100**
 - Deductions for remaining open issues:
   - Critical (`0 × 15`): `0`
-  - High (`1 × 5`): `-5` (F-04)
-  - Medium (`4 × 1`): `-4` (F-08 long-term schema, F-11, F-12, F-21)
-  - Low (`5 × 0.5`): `-2.5` (F-14, F-16, F-17, F-18, F-22)
-- Total: `100 - 5 - 4 - 2.5 = 88.5` → **89 / 100**
+  - High (`0 × 5`): `0`
+  - Medium (`3 × 1`): `-3` (F-08 long-term schema, F-11, F-12)
+  - Low (`3 × 0.5`): `-1.5` (F-16, F-17, F-18)
+- Total: `100 - 3 - 1.5 = 95.5` → **96 / 100**
 - **Remaining Open Issue Counts**:
   - **Critical**: 0
-  - **High**: 1
-  - **Medium**: 4
-  - **Low**: 5
+  - **High**: 0
+  - **Medium**: 3
+  - **Low**: 3
   - **Accepted Risk**: 1 (F-13)
-  - **NOT VERIFIED**: Batch 2 full CI + `20261218154200_add_user_token_version` migration
+  - **NOT VERIFIED**: Batch 2 & 3 full CI + `20261218154200_add_user_token_version` migration
 
 ---
 
