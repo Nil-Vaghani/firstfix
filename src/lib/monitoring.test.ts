@@ -33,4 +33,13 @@ describe("reportError", () => {
       expect.objectContaining({ method: "POST" }),
     );
   });
+
+  it("skips non-http(s) or malformed tracking URLs without throwing", () => {
+    const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true } as Response);
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    process.env.NEXT_PUBLIC_ERROR_TRACKING_URL = "not-a-valid-url";
+
+    expect(() => reportError(new Error("test"))).not.toThrow();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });
