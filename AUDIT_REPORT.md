@@ -1,43 +1,46 @@
 # FirstFix Production & Open-Source Readiness Audit Report
 
 ## Progress checkpoint
-- **Current Phase**: Phase 2 — Batch 0 (`fix/batch-0`) & Batch 1 (`fix/batch-1`) Complete — awaiting CI logs & approval for Batch 2
+- **Current Phase**: Phase 2 — Batch 2 (`fix/batch-2`) Complete — awaiting CI logs, F-13 acceptance, & Batch 3 (GDPR) approval
 - **Completed**:
   - Phase 0 & Phase 1 Audit.
   - **Batch 0 (`fix/batch-0`)**: Added `secret-scan` (gitleaks full history) and `dependency-audit` (`npm audit --omit=dev`) jobs to `.github/workflows/ci.yml`.
-  - **Batch 1 (`fix/batch-1`)**: Fixed F-03 + F-19 (`isProduction()` + `ENABLE_DEMO_MODE`), F-20 (`prisma/seed.ts` `DEMO_PASSWORD`), F-10 (`timingSafeEqual` in `/api/internal/cleanup`), F-08 immediate (`SUBCONTRACTOR_MANAGER` scoped like `INSTALLER`), F-02 (generic S3-compatible storage + `R2_*` fallback), F-06 (`ALLOW_PUBLIC_REGISTRATION` + first-org bootstrap), F-01 (email verification via `VerificationToken`).
-- **Fixed in Batch 1 (verified via Tier 1 single-file Jest + ESLint on touched files)**: F-01, F-02, F-03, F-06, F-08 (cross-subcontractor leak), F-10, F-19, F-20.
+  - **Batch 1 (`fix/batch-1`)**: Fixed F-03 + F-19, F-20, F-10, F-08 (immediate), F-02, F-06, F-01. (CI green per user.)
+  - **Batch 2 (`fix/batch-2`)**: Fixed F-05 (`User.tokenVersion` + migration `20261218154200_add_user_token_version` + JWT/session check + password-reset increment), F-07 (atomic `failedLoginAttempts`), F-09 (`monitoring.ts` webhook validation + docs), F-15 (`/api/health` details gated behind cron secret; `/api/healthz` minimal). Investigated F-13 (documented as accepted risk pending confirmation).
+- **Fixed in Batch 2 (verified via Tier 1 single-file Jest + ESLint on touched files; DB migration NOT run locally)**: F-05, F-07, F-09, F-15.
+- **Accepted Risk (pending user confirmation)**: F-13 (CSP `'unsafe-inline'` in `next.config.ts:26` — per-request nonces require moving CSP to `src/proxy.ts` and forcing dynamic rendering on static pages `/`, `/privacy`, `/terms`).
 - **Still Open**:
-  - High (2): **F-04** (GDPR export/erasure/retention/policy), **F-05** (JWT revocation on password reset — needs schema `tokenVersion`).
-  - Medium (6): **F-07**, **F-08 (long-term `User.subcontractorId` / `installerId` FK)**, **F-09**, **F-11**, **F-12**, **F-21**.
-  - Low (7): **F-13**, **F-14**, **F-15**, **F-16**, **F-17**, **F-18**, **F-22**.
+  - High (1): **F-04** (GDPR export/erasure/retention/policy).
+  - Medium (4): **F-08 (long-term `User.subcontractorId` / `installerId` FK)**, **F-11**, **F-12**, **F-21**.
+  - Low (5): **F-14**, **F-16**, **F-17**, **F-18**, **F-22**.
 - **Newly Found**: None.
 - **Next**:
-  - User pushes `fix/batch-0` and `fix/batch-1` and pastes CI results (`lint-and-typecheck`, `test`, `build`, `secret-scan`, `dependency-audit`).
-  - Approve Batch 2 (F-05 schema `tokenVersion` + F-04 GDPR + F-07).
+  - User runs `prisma migrate deploy` on a throwaway/CI database and pushes `fix/batch-2`.
+  - Confirm F-13 accepted risk and approve Batch 3 (F-04 GDPR + F-21 + F-08 schema if desired).
 
 ---
 
 ## 1. Executive Summary
 
-- **Verdict**: **NOT READY** (2 High blockers remain: F-04 GDPR, F-05 JWT revocation on password reset; full CI not yet run)
-- **Score**: **81 / 100**
-- **Confidence Level**: **Low–Medium** — Touched-file unit tests and ESLint passed locally, but full-repo `eslint`, `tsc --noEmit`, full Jest suite, `next build`, `npm audit --omit=dev`, and `gitleaks` remain `NOT VERIFIED` pending CI run.
+- **Verdict**: **NOT READY** (1 High blocker remains: F-04 GDPR; Batch 2 migration/CI not yet run)
+- **Score**: **89 / 100**
+- **Confidence Level**: **Low–Medium** — Touched-file unit tests and ESLint passed locally; Batch 2 schema migration (`20261218154200_add_user_token_version`) and full CI remain `NOT VERIFIED` until pushed.
 
 ### Score Calculation
 - Base score: **100**
 - Deductions for remaining open issues:
   - Critical (`0 × 15`): `0`
-  - High (`2 × 5`): `-10` (F-04, F-05)
-  - Medium (`6 × 1`): `-6` (F-07, F-08 long-term schema, F-09, F-11, F-12, F-21)
-  - Low (`7 × 0.5`): `-3.5` (F-13, F-14, F-15, F-16, F-17, F-18, F-22)
-- Total: `100 - 10 - 6 - 3.5 = 80.5` → **81 / 100**
+  - High (`1 × 5`): `-5` (F-04)
+  - Medium (`4 × 1`): `-4` (F-08 long-term schema, F-11, F-12, F-21)
+  - Low (`5 × 0.5`): `-2.5` (F-14, F-16, F-17, F-18, F-22)
+- Total: `100 - 5 - 4 - 2.5 = 88.5` → **89 / 100**
 - **Remaining Open Issue Counts**:
   - **Critical**: 0
-  - **High**: 2
-  - **Medium**: 6
-  - **Low**: 7
-  - **NOT VERIFIED**: 8 full-repo/CI checks
+  - **High**: 1
+  - **Medium**: 4
+  - **Low**: 5
+  - **Accepted Risk**: 1 (F-13)
+  - **NOT VERIFIED**: Batch 2 full CI + `20261218154200_add_user_token_version` migration
 
 ---
 
