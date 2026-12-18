@@ -360,11 +360,33 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  sbom:
+    name: Generate SBOM (SPDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+
   summary:
     name: CI Summary
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [lint-and-typecheck, prisma-validate, test, build, secret-scan, dependency-audit, docker-smoke]
+    needs: [lint-and-typecheck, prisma-validate, test, build, secret-scan, dependency-audit, docker-smoke, sbom]
 
     steps:
       - name: Publish CI results
