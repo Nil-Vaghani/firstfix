@@ -4,22 +4,56 @@ import { NodeHttpHandler } from "@smithy/node-http-handler";
 import { prisma } from "./db";
 import { logger } from "./logger";
 
-// R2 configuration
-const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
-const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
-const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
-const R2_BUCKET_NAME = process.env.R2_BUCKET_NAME;
+export interface StorageConfig {
+  endpoint: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+  forcePathStyle: boolean;
+  publicHost: string;
+}
 
-if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
-  logger.warn("storage.r2_not_configured");
+export function resolveStorageConfig(
+  env: Record<string, string | undefined> = process.env,
+): StorageConfig {
+  const r2AccountId = env.R2_ACCOUNT_ID?.trim();
+  const s3Endpoint = env.S3_ENDPOINT?.trim();
+  const endpoint = s3Endpoint
+    ? s3Endpoint.replace(/\/+$/, "")
+    : r2AccountId
+      ? `https://${r2AccountId}.r2.cloudflarestorage.com`
+      : "";
+
+  return {
+    endpoint,
+    region: env.S3_REGION?.trim() || "auto",
+    accessKeyId: env.S3_ACCESS_KEY_ID?.trim() || env.R2_ACCESS_KEY_ID?.trim() || "",
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY?.trim() || env.R2_SECRET_ACCESS_KEY?.trim() || "",
+    bucket: env.S3_BUCKET_NAME?.trim() || env.R2_BUCKET_NAME?.trim() || "",
+    forcePathStyle: env.S3_FORCE_PATH_STYLE === "true",
+    publicHost: env.S3_PUBLIC_HOST?.trim() || "",
+  };
+}
+
+export function isStorageConfigComplete(cfg: StorageConfig): boolean {
+  return Boolean(cfg.endpoint && cfg.accessKeyId && cfg.secretAccessKey && cfg.bucket);
+}
+
+const storageCfg = resolveStorageConfig();
+const R2_BUCKET_NAME = storageCfg.bucket;
+
+if (!isStorageConfigComplete(storageCfg)) {
+  logger.warn("storage.not_configured");
 }
 
 const s3Client = new S3Client({
-  region: "auto",
-  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  region: storageCfg.region,
+  ...(storageCfg.endpoint ? { endpoint: storageCfg.endpoint } : {}),
+  forcePathStyle: storageCfg.forcePathStyle,
   credentials: {
-    accessKeyId: R2_ACCESS_KEY_ID || "",
-    secretAccessKey: R2_SECRET_ACCESS_KEY || "",
+    accessKeyId: storageCfg.accessKeyId,
+    secretAccessKey: storageCfg.secretAccessKey,
   },
   maxAttempts: 3,
   requestHandler: new NodeHttpHandler({
@@ -170,7 +204,7 @@ export function validateFileUpload(file: File | { type: string; size: number }):
  * Reads minimal bytes from the object to verify it's a valid image
  */
 export async function validateImageMagicBytes(objectKey: string): Promise<{ valid: boolean; detectedType?: string; error?: string }> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -234,7 +268,7 @@ export async function createPresignedUploadUrl(
   expiresInSeconds = 300, // 5 minutes
   contentLength?: number
 ): Promise<string> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -258,7 +292,7 @@ export async function createPresignedUploadUrl(
  * the asset FAILED.
  */
 export async function verifyUploadedObject(objectKey: string): Promise<PhotoMetadata | null> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -296,7 +330,7 @@ export async function verifyUploadedObject(objectKey: string): Promise<PhotoMeta
  * callers answer 503/retry instead of recording a permanent failure.
  */
 export async function promoteToFinalKey(tempObjectKey: string, finalObjectKey: string): Promise<boolean> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -323,7 +357,7 @@ export async function createPresignedViewUrl(
   objectKey: string,
   expiresInSeconds = 600 // 10 minutes
 ): Promise<string> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -339,7 +373,7 @@ export async function createPresignedViewUrl(
  * Delete an object from R2
  */
 export async function deleteObject(objectKey: string): Promise<boolean> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 
@@ -419,10 +453,11 @@ const defaultR2Ops: R2Ops = {
 };
 
 /**
- * Check if R2 is properly configured
+ * Check if object storage (S3-compatible or R2) is properly configured.
+ * Name kept as `isR2Configured` for backward compatibility.
  */
 export function isR2Configured(): boolean {
-  return !!(R2_ACCOUNT_ID && R2_ACCESS_KEY_ID && R2_SECRET_ACCESS_KEY && R2_BUCKET_NAME);
+  return isStorageConfigComplete(storageCfg);
 }
 
 
@@ -820,7 +855,7 @@ export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
  * successfully-read oversized/empty object is a content failure.
  */
 export async function validateObjectSize(objectKey: string): Promise<{ valid: boolean; error?: string; metadata?: PhotoMetadata; notFound?: boolean }> {
-  if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_BUCKET_NAME) {
+  if (!isR2Configured()) {
     throw new Error("R2 not configured");
   }
 

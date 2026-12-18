@@ -1,8 +1,26 @@
 import type { NextConfig } from "next";
 
-const r2Origin = process.env.R2_ACCOUNT_ID
-  ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
-  : "";
+function toOrigin(raw: string | undefined): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return "";
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return "";
+  }
+}
+
+const storageOrigins = Array.from(
+  new Set(
+    [
+      toOrigin(process.env.S3_ENDPOINT),
+      toOrigin(process.env.S3_PUBLIC_HOST),
+      process.env.R2_ACCOUNT_ID?.trim()
+        ? `https://${process.env.R2_ACCOUNT_ID.trim()}.r2.cloudflarestorage.com`
+        : "",
+    ].filter(Boolean),
+  ),
+).join(" ");
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -25,9 +43,9 @@ const nextConfig: NextConfig = {
               default-src 'self';
               script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""};
               style-src 'self' 'unsafe-inline';
-              img-src 'self' data:${r2Origin ? ` ${r2Origin}` : ""};
+              img-src 'self' data:${storageOrigins ? ` ${storageOrigins}` : ""};
               font-src 'self';
-              connect-src 'self'${r2Origin ? ` ${r2Origin}` : ""}${process.env.NODE_ENV === "development" ? " ws: wss:" : ""};
+              connect-src 'self'${storageOrigins ? ` ${storageOrigins}` : ""}${process.env.NODE_ENV === "development" ? " ws: wss:" : ""};
               frame-ancestors 'none';
               base-uri 'self';
               form-action 'self';
