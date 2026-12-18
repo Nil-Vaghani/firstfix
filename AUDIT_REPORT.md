@@ -1,7 +1,10 @@
 # FirstFix Production & Open-Source Readiness Audit Report
 
 ## Progress checkpoint
-- **Current Phase**: Phase 2 — Batch 5 (`fix/batch-5`) Complete — awaiting CI results (`fix/batch-5`) & F-08 schema decision
+- **Current Phase**: Phase 2 — CI Loop Iteration 1 on `fix/batch-5` (PR #1: https://github.com/Nil-Vaghani/firstfix/pull/1) — **STOPPED on Stop Condition 2 (`npm audit --omit=dev` High/Critical without safe non-major fix)**
+- **CI Run `50278080747` (`fix/batch-5`) Results**:
+  - **PASS**: `Lint & TypeScript Typecheck`, `Prisma Schema Validation`, `Unit Tests`, `Production Build`, `E2E layout (isolated PostgreSQL + seeded app)`, `Secret Scan (Gitleaks Full History)` (0 secrets), `Generate SBOM (SPDX)`.
+  - **FAIL**: `Production Dependency Audit` (12 vulnerabilities: 1 Critical `next`, 9 High including `deepmerge-ts`/`effect` via `prisma@7` major upgrade, `postcss`, `sharp`, `nanoid`, `source-map-js`, `zod`), `Docker Build & Compose Smoke Test` (`minio/mc:RELEASE.2024-11-05T11-29-45Z` pull access denied).
 - **Completed**:
   - Phase 0 & Phase 1 Audit.
   - **Batch 0 (`fix/batch-0`)**: `secret-scan` + `dependency-audit` CI jobs.
