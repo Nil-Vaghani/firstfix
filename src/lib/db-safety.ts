@@ -105,6 +105,7 @@ export function assertSafeDbTarget(
     DATABASE_URL: env.DATABASE_URL,
     ALLOW_DEMO_SEED: env.ALLOW_DEMO_SEED,
     VERCEL_ENV: env.VERCEL_ENV,
+    NODE_ENV: env.NODE_ENV,
   });
   if (!verdict.allowed) {
     throw new Error(`[db-safety] Unsafe "${operation}" target. ${verdict.reason}`);

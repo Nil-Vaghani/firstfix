@@ -86,4 +86,17 @@ describe("assertSafeDbTarget", () => {
       assertSafeDbTarget({ DATABASE_URL: "postgresql://u:p@localhost:5432/firstfix" }, "seed"),
     ).not.toThrow();
   });
+
+  it("throws when NODE_ENV=production even for localhost with ALLOW_DEMO_SEED=true", () => {
+    expect(() =>
+      assertSafeDbTarget(
+        {
+          DATABASE_URL: "postgresql://u:p@localhost:5432/firstfix",
+          ALLOW_DEMO_SEED: "true",
+          NODE_ENV: "production",
+        },
+        "seed",
+      ),
+    ).toThrow(/Unsafe "seed" target/);
+  });
 });
