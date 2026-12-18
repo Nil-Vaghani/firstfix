@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
 
     // Authorization: check if user can access this photo
     // OPS, ORG_ADMIN, SUPER_ADMIN can view all photos in their organization
-    const canViewAll = ["OPS", "ORG_ADMIN", "SUPER_ADMIN", "SUBCONTRACTOR_MANAGER"].includes(session.user.role);
+    const canViewAll = ["OPS", "ORG_ADMIN", "SUPER_ADMIN"].includes(session.user.role);
 
     if (!canViewAll) {
       // Installers can only view photos for jobs they're assigned to

@@ -92,7 +92,7 @@ async function getUserRole(): Promise<string> {
  */
 async function verifyJobAssignment(jobId: string): Promise<void> {
   const role = await getUserRole();
-  if (role === "OPS" || role === "ORG_ADMIN" || role === "SUPER_ADMIN" || role === "SUBCONTRACTOR_MANAGER") {
+  if (role === "OPS" || role === "ORG_ADMIN" || role === "SUPER_ADMIN") {
     return; // Ops and admins can access all jobs in their org
   }
 
