@@ -27,9 +27,8 @@ To host a publicly evaluable or internal demo instance without exposing producti
 1. **Dedicated Database**: Configure an isolated database (`DATABASE_URL`). Never point a demo deployment at a production database.
 2. **Environment Variables**:
    ```bash
-   # Enable demo mode and UI shortcuts
-   DEMO_MODE="true"
-   NEXT_PUBLIC_DEMO_MODE="true"
+   # Enable demo mode and UI shortcuts (legacy DEMO_MODE / NEXT_PUBLIC_DEMO_MODE also work as fallback)
+   ENABLE_DEMO_MODE="true"
    DEMO_PASSWORD="DemoPass123!"
    DEMO_OPS_EMAIL="ops@demo.firstfix.app"
    DEMO_INSTALLER_EMAIL="installer@demo.firstfix.app"
@@ -41,6 +40,8 @@ To host a publicly evaluable or internal demo instance without exposing producti
    ```bash
    ALLOW_DEMO_SEED=true npm run db:reset
    ```
+
+> **Warning:** Demo credentials are for **local demo only — never use in production**.
 
 For immediate evaluation in development or on a configured demo deployment:
 
