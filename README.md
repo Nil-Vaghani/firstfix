@@ -121,6 +121,101 @@ Open [http://localhost:3000](http://localhost:3000) to view the landing page, or
 
 ---
 
+## Self-Hosting (Docker + PostgreSQL + S3/MinIO)
+
+FirstFix runs on any container host using [Dockerfile](Dockerfile) and [docker-compose.yml](docker-compose.yml) with PostgreSQL 16, MinIO (or AWS S3 / Cloudflare R2), and a cron sidecar calling `/api/internal/cleanup`.
+
+1. **Create `.env` from `.env.example`** and set at minimum:
+   - `POSTGRES_PASSWORD`, `NEXTAUTH_SECRET` (`openssl rand -base64 32`), `S3_SECRET_ACCESS_KEY`, `CRON_SECRET` (`openssl rand -hex 32`)
+   - `NEXTAUTH_URL` and `NEXT_PUBLIC_APP_URL` (your public URL)
+2. **Start services**:
+   ```bash
+   docker compose up -d --build
+   ```
+3. **Apply database migrations**:
+   ```bash
+   docker compose run --rm --no-deps app npx prisma migrate deploy
+   ```
+   *(If using the minimal runner image without devDependencies, run `npx prisma@6.19.3 migrate deploy` from your host/CI against `DIRECT_DATABASE_URL`.)*
+4. **Verify health**:
+   - Liveness: `GET /api/healthz` → `200 {"status":"ok"}`
+   - Readiness (DB check): `GET /api/readyz` → `200 {"status":"ready"}`
+   - Detailed diagnostics: `GET /api/health` with `Authorization: Bearer $CRON_SECRET`
+5. **Bootstrap first organization**: Visit `/register` (allowed automatically while 0 organizations exist, even when `ALLOW_PUBLIC_REGISTRATION=false`).
+
+### Reference Deployment (Vercel + Neon)
+See [DEPLOY.md](DEPLOY.md) for the Vercel + Neon PostgreSQL setup (`vercel.json` schedules `/api/internal/cleanup` daily at `02:00 UTC`).
+
+---
+
+## Environment Variable Reference
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `DATABASE_URL` | Yes | — | PostgreSQL connection string (pooled in serverless) |
+| `DIRECT_DATABASE_URL` | Prod | — | Direct PostgreSQL connection string for `prisma migrate` |
+| `NEXTAUTH_SECRET` | Yes | — | Random 32+ char secret (`openssl rand -base64 32`) |
+| `NEXTAUTH_URL` | Prod | `http://localhost:3000` | Canonical app URL |
+| `NEXT_PUBLIC_APP_URL` | Prod | `http://localhost:3000` | Public app URL for metadata & email links |
+| `S3_ENDPOINT` | Photo upload | — | S3-compatible endpoint (e.g. `http://minio:9000`) |
+| `S3_REGION` | Photo upload | `auto` | S3 region (e.g. `us-east-1`, `eu-central-1`) |
+| `S3_ACCESS_KEY_ID` | Photo upload | — | S3 access key (fallback: `R2_ACCESS_KEY_ID`) |
+| `S3_SECRET_ACCESS_KEY` | Photo upload | — | S3 secret key (fallback: `R2_SECRET_ACCESS_KEY`) |
+| `S3_BUCKET_NAME` | Photo upload | — | S3 bucket name (fallback: `R2_BUCKET_NAME`) |
+| `S3_FORCE_PATH_STYLE` | MinIO | `false` | Set `"true"` for MinIO / path-style S3 |
+| `S3_PUBLIC_HOST` | Optional | — | Additional CSP origin for CDN/public photo host |
+| `R2_ACCOUNT_ID` | Optional | — | Legacy Cloudflare R2 account ID fallback |
+| `RESEND_API_KEY` | Optional | — | Resend API key for password reset & verification emails |
+| `FROM_EMAIL` | Optional | `FirstFix <noreply@firstfix.app>` | Sender address for transactional emails |
+| `REQUIRE_EMAIL_VERIFICATION` | Optional | `true` if Resend set, else `false` | Require email verification on `/register` |
+| `ALLOW_PUBLIC_REGISTRATION` | Optional | `false` in prod (0-org bootstrap allowed) | Allow open `/register` sign-ups |
+| `CRON_SECRET` / `VERCEL_CRON_SECRET` | Prod | — | Bearer secret for `/api/internal/cleanup` & `/api/health` details |
+| `ENABLE_DEMO_MODE` | Dev only | `false` | Enable 1-click demo accounts (blocked in prod unless `ALLOW_DEMO_IN_PRODUCTION=true`) |
+| `PHOTO_RETENTION_DAYS` | Optional | unset (keep forever) | Days before confirmed `PhotoAsset` & S3 objects are pruned |
+| `AUDIT_LOG_RETENTION_DAYS` | Optional | unset (keep forever) | Days before `AuditLog` rows are pruned |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | Optional | — | Public contact & pilot email |
+| `NEXT_PUBLIC_SHOW_PILOT_CTA` | Optional | `true` | Set `"false"` to hide landing page Request a Pilot section |
+| `NEXT_PUBLIC_LEGAL_ENTITY_NAME` | Optional | — | Operator company name on `/terms` and `/privacy` |
+| `NEXT_PUBLIC_LEGAL_ADDRESS` | Optional | — | Operator address on `/terms` |
+| `NEXT_PUBLIC_LEGAL_EMAIL` / `NEXT_PUBLIC_PRIVACY_EMAIL` | Optional | `NEXT_PUBLIC_CONTACT_EMAIL` | Legal & GDPR contact emails |
+| `NEXT_PUBLIC_LOCALE` | Optional | `en` | Default UI shell/error locale (`en` or `de`) |
+| `ERROR_TRACKING_URL` / `NEXT_PUBLIC_ERROR_TRACKING_URL` | Optional | — | JSON webhook endpoint for error reporting |
+
+---
+
+## Upgrade, Migration & Backup/Restore Guide
+
+### Upgrading Safely
+1. **Back up the database** before every upgrade:
+   ```bash
+   pg_dump "$DIRECT_DATABASE_URL" -Fc -f "backup-$(date +%F).dump"
+   ```
+2. **Pull new release & apply additive migrations** *before* routing traffic to new containers:
+   ```bash
+   git pull origin main
+   npx prisma migrate deploy
+   docker compose up -d --build
+   ```
+3. **Rollback**: Stop the new container and redeploy the previous image tag. Because FirstFix uses additive migrations, the previous app version remains compatible unless a major release notes otherwise. To restore a database snapshot:
+   ```bash
+   pg_restore --clean --if-exists -d "$DIRECT_DATABASE_URL" backup-YYYY-MM-DD.dump
+   ```
+4. **Object Storage Backups**: Enable bucket versioning or periodic `mc mirror` / `rclone sync` to a secondary S3 bucket.
+
+---
+
+## Fresh-Clone Setup & Verification Plan
+
+Run these steps on a clean machine (automated in CI job `docker-smoke`):
+1. `git clone https://github.com/Nil-Vaghani/firstfix.git && cd firstfix`
+2. `cp .env.example .env` and set `POSTGRES_PASSWORD`, `NEXTAUTH_SECRET`, `S3_SECRET_ACCESS_KEY`, `CRON_SECRET`.
+3. `docker compose up -d --build`
+4. `npx prisma@6.19.3 migrate deploy` against the compose Postgres database.
+5. Verify `curl -fsS http://localhost:3000/api/readyz` returns `200 {"status":"ready"}`.
+6. Open `http://localhost:3000/register`, create the first organization, and sign in at `http://localhost:3000/login`.
+
+---
+
 ## Testing & Quality Assurance
 
 ```bash
