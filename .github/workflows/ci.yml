@@ -173,6 +173,7 @@ jobs:
       NEXTAUTH_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:3000
+      DEMO_PASSWORD: DemoPass123!
       E2E_INSTALLER_EMAIL: installer@demo.firstfix.app
       E2E_INSTALLER_PASSWORD: DemoPass123!
 
