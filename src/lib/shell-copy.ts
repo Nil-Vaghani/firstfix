@@ -10,8 +10,11 @@
 
 export type ShellLang = "en" | "de";
 
-export function shellLangForPath(_pathname: string | null | undefined): ShellLang {
-  return "en";
+export function shellLangForPath(
+  _pathname: string | null | undefined,
+  env: Record<string, string | undefined> = process.env,
+): ShellLang {
+  return env.NEXT_PUBLIC_LOCALE?.trim().toLowerCase() === "de" ? "de" : "en";
 }
 
 interface ShellCopy {
@@ -31,16 +34,19 @@ export const shellCopy: Record<ShellLang, ShellCopy> = {
     footer: "FirstFix · Quality Gate & Commissioning for Clean-Energy Heating",
   },
   de: {
-    navLabel: "Primary",
-    opsLink: "Ops dashboard",
-    installLink: "Installer app",
-    logout: "Logout",
-    footer: "FirstFix · Quality Gate & Commissioning for Clean-Energy Heating",
+    navLabel: "Hauptnavigation",
+    opsLink: "Operations",
+    installLink: "Montage-App",
+    logout: "Abmelden",
+    footer: "FirstFix · Qualitätsprüfung & Inbetriebnahme für Wärmepumpen",
   },
 };
 
-export function shellCopyForPath(pathname: string | null | undefined): ShellCopy {
-  return shellCopy[shellLangForPath(pathname)];
+export function shellCopyForPath(
+  pathname: string | null | undefined,
+  env: Record<string, string | undefined> = process.env,
+): ShellCopy {
+  return shellCopy[shellLangForPath(pathname, env)];
 }
 
 /** Which shell nav entry matches the current route (for aria-current). */

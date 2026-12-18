@@ -9,8 +9,11 @@
 
 export type ErrorLang = "en" | "de";
 
-export function errorLangForPath(_pathname: string | null | undefined): ErrorLang {
-  return "en";
+export function errorLangForPath(
+  _pathname: string | null | undefined,
+  env: Record<string, string | undefined> = process.env,
+): ErrorLang {
+  return env.NEXT_PUBLIC_LOCALE?.trim().toLowerCase() === "de" ? "de" : "en";
 }
 
 interface ErrorCopy {
@@ -30,14 +33,17 @@ export const errorCopy: Record<ErrorLang, ErrorCopy> = {
     details: "Details (dev only)",
   },
   de: {
-    title: "Something went wrong",
-    fallbackMessage: "An unexpected error occurred",
-    reload: "Reload page",
-    back: "Go back",
-    details: "Details (dev only)",
+    title: "Ein Fehler ist aufgetreten",
+    fallbackMessage: "Ein unerwarteter Fehler ist aufgetreten",
+    reload: "Seite neu laden",
+    back: "Zurück",
+    details: "Details (nur Entwicklung)",
   },
 };
 
-export function errorCopyForPath(pathname: string | null | undefined): ErrorCopy {
-  return errorCopy[errorLangForPath(pathname)];
+export function errorCopyForPath(
+  pathname: string | null | undefined,
+  env: Record<string, string | undefined> = process.env,
+): ErrorCopy {
+  return errorCopy[errorLangForPath(pathname, env)];
 }

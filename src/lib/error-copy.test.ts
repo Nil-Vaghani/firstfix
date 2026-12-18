@@ -44,4 +44,11 @@ describe("errorCopyForPath", () => {
     expect(copy.reload).toBe("Reload page");
     expect(copy.back).toBe("Go back");
   });
+
+  it("renders German error copy when NEXT_PUBLIC_LOCALE=de", () => {
+    const copy = errorCopyForPath("/install/job-1", { NEXT_PUBLIC_LOCALE: "de" });
+    expect(copy.title).toBe("Ein Fehler ist aufgetreten");
+    expect(copy.reload).toBe("Seite neu laden");
+    expect(copy.back).toBe("Zurück");
+  });
 });

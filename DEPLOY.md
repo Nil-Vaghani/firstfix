@@ -406,7 +406,7 @@ npm run db:migrate:deploy                    # Apply pending migrations
 ### Content Security Policy
 - Configured in `next.config.ts` with a narrow allowlist:
 - `default-src 'self'`
-- `script-src 'self' 'unsafe-inline' https://js.stripe.com`
+- `script-src 'self' 'unsafe-inline'`
 - `style-src 'self' 'unsafe-inline'`
 - `img-src 'self' data: https://<R2_ACCOUNT>.r2.cloudflarestorage.com`
 - `frame-ancestors 'none'` (via `X-Frame-Options: DENY`)
