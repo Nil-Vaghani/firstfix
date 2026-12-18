@@ -1,5 +1,6 @@
 "use strict";
 
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { reconcilePhotoOrphans } from "@/lib/storage";
 import { pruneRateLimitCounters } from "@/lib/rate-limit";
@@ -9,26 +10,32 @@ import { logger } from "@/lib/logger";
 // automatically when CRON_SECRET / VERCEL_CRON_SECRET is configured.
 // The route refuses to run when no secret is configured instead of
 // silently serving unauthenticated requests.
-const CRON_SECRET = process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+function getCronSecret(): string | undefined {
+  return process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+}
 
-function isAuthorized(request: NextRequest): boolean {
-  if (!CRON_SECRET) return false;
+function isAuthorized(request: NextRequest, secret: string): boolean {
   const authHeader = request.headers.get("authorization");
   const bearer =
     authHeader && authHeader.startsWith("Bearer ") ? authHeader.slice("Bearer ".length) : null;
   const headerSecret = request.headers.get("x-vercel-cron-secret");
   const provided = bearer ?? headerSecret;
+  if (!provided) return false;
   // NOTE: secrets must never be accepted via URL query parameters —
   // they end up in access logs and history.
-  return provided === CRON_SECRET;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(secret, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 export async function GET(request: NextRequest) {
-  if (!CRON_SECRET) {
+  const secret = getCronSecret();
+  if (!secret) {
     return NextResponse.json({ error: "Cleanup not configured" }, { status: 503 });
   }
 
-  if (!isAuthorized(request)) {
+  if (!isAuthorized(request, secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
