@@ -230,7 +230,7 @@ model CheckItem {
 }
 
 // Every time someone is dispatched to the building for this job. More than one
-// visit = a Mehrfachanfahrt (the costly thing PAUL Tech named in its FY2024 report).
+// visit = a repeat site dispatch (Mehrfachanfahrt).
 model Visit {
   id     String   @id @default(cuid())
   jobId  String
