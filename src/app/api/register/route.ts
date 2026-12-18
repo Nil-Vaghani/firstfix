@@ -8,6 +8,7 @@ import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { isPublicRegistrationAllowed, isPublicRegistrationUnconditionallyOpen } from "@/lib/env";
 
 const registerSchema = z.object({
   email: z
@@ -43,6 +44,17 @@ export async function POST(request: NextRequest) {
   // limiting (10/min).
   return withRateLimit("register", async (innerRequest: NextRequest) => {
     try {
+      const unconditionallyOpen = isPublicRegistrationUnconditionallyOpen();
+      if (!unconditionallyOpen) {
+        const orgCount = await prisma.organization.count();
+        if (!isPublicRegistrationAllowed(orgCount)) {
+          return NextResponse.json(
+            { message: "Public registration is disabled" },
+            { status: 403 },
+          );
+        }
+      }
+
       let body: unknown;
       try {
         body = await innerRequest.json();
@@ -90,6 +102,13 @@ export async function POST(request: NextRequest) {
 
       try {
         const { organization, user } = await prisma.$transaction(async (tx) => {
+          if (!unconditionallyOpen) {
+            const currentOrgCount = await tx.organization.count();
+            if (!isPublicRegistrationAllowed(currentOrgCount)) {
+              throw new Error("REGISTRATION_DISABLED");
+            }
+          }
+
           const org = await tx.organization.create({
             data: {
               name: organizationName,
@@ -128,6 +147,9 @@ export async function POST(request: NextRequest) {
           { status: 201 }
         );
       } catch (createError: unknown) {
+        if (createError instanceof Error && createError.message === "REGISTRATION_DISABLED") {
+          return NextResponse.json({ message: "Public registration is disabled" }, { status: 403 });
+        }
         // Handle database-level unique constraint violation (race condition)
         if (
           typeof createError === "object" &&

@@ -33,6 +33,7 @@ This guide covers the production-ready deployment workflow using Neon PostgreSQL
 | `RESEND_API_KEY` | Production | For password reset emails (optional) |
 | `FROM_EMAIL` | Production | Sender email for auth emails (optional) |
 | `NEXT_PUBLIC_ERROR_TRACKING_URL` | All | Sentry/other error tracking endpoint (optional) |
+| `ALLOW_PUBLIC_REGISTRATION` | All | Set `"true"` for public org sign-up; defaults to `"false"` in production (first-org bootstrap still allowed when 0 orgs exist) |
 
 **Never commit `.env` files.** Use Vercel's encrypted environment variable storage.
 

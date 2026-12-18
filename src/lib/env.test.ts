@@ -1,4 +1,4 @@
-import { isProduction, validateEnv } from "./env";
+import { isProduction, isPublicRegistrationAllowed, validateEnv } from "./env";
 
 describe("validateEnv", () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
@@ -77,5 +77,13 @@ describe("validateEnv", () => {
     expect(isProduction({ NODE_ENV: "production" })).toBe(true);
     expect(isProduction({ VERCEL_ENV: "production" })).toBe(true);
     expect(isProduction({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("enforces ALLOW_PUBLIC_REGISTRATION default-closed in production except first-org bootstrap", () => {
+    expect(isPublicRegistrationAllowed(0, { NODE_ENV: "production" })).toBe(true);
+    expect(isPublicRegistrationAllowed(1, { NODE_ENV: "production" })).toBe(false);
+    expect(isPublicRegistrationAllowed(5, { NODE_ENV: "production", ALLOW_PUBLIC_REGISTRATION: "true" })).toBe(true);
+    expect(isPublicRegistrationAllowed(1, { NODE_ENV: "development", ALLOW_PUBLIC_REGISTRATION: "false" })).toBe(false);
+    expect(isPublicRegistrationAllowed(0, { NODE_ENV: "development", ALLOW_PUBLIC_REGISTRATION: "false" })).toBe(true);
   });
 });
