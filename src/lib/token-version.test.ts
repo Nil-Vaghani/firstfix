@@ -69,16 +69,25 @@ describe("JWT tokenVersion revocation (F-05)", () => {
       } as never,
       account: null,
     });
+    expect(token).not.toBeNull();
+    if (!token) {
+      throw new Error("Expected JWT callback to return a token");
+    }
     expect(token.tokenVersion).toBe(3);
 
     const session = await sessionCb({
-      session: { user: {} as never, expires: "2030-01-01" },
+      session: {
+        user: {} as never,
+        expires: new Date("2030-01-01") as Date & string,
+        sessionToken: "t1",
+        userId: "u1",
+      },
       token,
       user: {} as never,
       newSession: undefined,
       trigger: "update",
     });
-    expect(session.user.tokenVersion).toBe(3);
+    expect(session.user?.tokenVersion).toBe(3);
   });
 
   it("rejects stale JWT when tokenVersion mismatches DB user.tokenVersion", async () => {
