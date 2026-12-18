@@ -201,19 +201,18 @@ export async function validateCredentials(rawEmail: string, password: string): P
 }
 
 async function handleFailedLogin(userId: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) return;
-
-  const attempts = user.failedLoginAttempts + 1;
-  const lockedUntil = attempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null; // 15 min lockout
-
-  await prisma.user.update({
+  const updated = await prisma.user.update({
     where: { id: userId },
-    data: {
-      failedLoginAttempts: attempts,
-      lockedUntil,
-    },
+    data: { failedLoginAttempts: { increment: 1 } },
+    select: { failedLoginAttempts: true },
   });
+
+  if (updated.failedLoginAttempts >= 5) {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { lockedUntil: new Date(Date.now() + 15 * 60 * 1000) },
+    });
+  }
 }
 
 async function resetFailedLoginAttempts(userId: string): Promise<void> {
