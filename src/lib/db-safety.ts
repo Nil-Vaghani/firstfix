@@ -22,10 +22,13 @@
  * (reasons describe the decision, never connection strings).
  */
 
+import { isProduction } from "./env";
+
 export interface DbTargetEnv {
   DATABASE_URL?: string;
   ALLOW_DEMO_SEED?: string;
   VERCEL_ENV?: string;
+  NODE_ENV?: string;
 }
 
 export interface DbSafetyVerdict {
@@ -41,15 +44,15 @@ export function isLocalDatabaseUrl(url: string): boolean {
 }
 
 export function seedTargetVerdict(env: DbTargetEnv): DbSafetyVerdict {
-  // Hard production block first: on Vercel, a production deployment can
-  // never be a seed/reset/push target, regardless of any other flag. This
-  // stays effective even if ALLOW_DEMO_SEED leaks into the wrong env.
-  if (env.VERCEL_ENV === "production") {
+  // Hard production block first: any production deployment (Vercel or
+  // self-hosted NODE_ENV=production) can never be a seed/reset/push target,
+  // regardless of any other flag.
+  if (isProduction(env as Record<string, string | undefined>)) {
     return {
       allowed: false,
       reason:
-        "Refusing: VERCEL_ENV=production. Demo seeding, migrate reset and db push " +
-        "are never allowed against the production deployment.",
+        "Refusing: production environment detected. Demo seeding, migrate reset and db push " +
+        "are never allowed against a production deployment.",
     };
   }
 

@@ -26,7 +26,7 @@ function hasValidSeedBearer(request: NextRequest): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  if (process.env.VERCEL_ENV === "production" || !isDemoMode()) {
+  if (!isDemoMode()) {
     return NextResponse.json(
       { success: false, error: "Demo mode is disabled" },
       { status: 403 },

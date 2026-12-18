@@ -1,3 +1,5 @@
+import { isDemoMode } from "./demo-seed";
+
 /**
  * Non-secret runtime capability flags for /api/health readiness diagnostics.
  * Exposes booleans only so deployment misconfigurations (missing R2, Resend,
@@ -24,8 +26,6 @@ export function getSystemCapabilities(
     emailConfigured: Boolean(env.RESEND_API_KEY?.trim()),
     contactConfigured: Boolean(env.NEXT_PUBLIC_CONTACT_EMAIL?.trim()),
     cronConfigured: Boolean((env.VERCEL_CRON_SECRET || env.CRON_SECRET)?.trim()),
-    demoMode:
-      env.VERCEL_ENV !== "production" &&
-      (env.DEMO_MODE === "true" || env.NEXT_PUBLIC_DEMO_MODE === "true"),
+    demoMode: isDemoMode(env),
   };
 }

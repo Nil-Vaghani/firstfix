@@ -2,6 +2,7 @@ import { prisma } from "./db";
 import { JobStatus, JobType, CheckType } from "./enums";
 import { hashPassword } from "./password";
 import { logger } from "./logger";
+import { isProduction } from "./env";
 
 type Tpl = [string, string, CheckType, boolean, string?, number?, number?];
 
@@ -65,14 +66,13 @@ function checksFor(type: string, fill: "none" | "partial" | "full", badReading =
 
 let seedingPromise: Promise<void> | null = null;
 
-export function isDemoMode(): boolean {
-  if (process.env.VERCEL_ENV === "production") {
+export function isDemoMode(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (isProduction(env) && env.ALLOW_DEMO_IN_PRODUCTION !== "true") {
     return false;
   }
-  return (
-    process.env.DEMO_MODE === "true" ||
-    process.env.NEXT_PUBLIC_DEMO_MODE === "true"
-  );
+  return env.ENABLE_DEMO_MODE === "true";
 }
 
 export async function ensureDemoSeed(): Promise<void> {

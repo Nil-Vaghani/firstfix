@@ -36,7 +36,7 @@ describe("getSystemCapabilities", () => {
         RESEND_API_KEY: "re_123",
         NEXT_PUBLIC_CONTACT_EMAIL: "pilot@example.com",
         CRON_SECRET: "secret",
-        NEXT_PUBLIC_DEMO_MODE: "true",
+        ENABLE_DEMO_MODE: "true",
       }),
     ).toEqual({
       storageConfigured: false,
@@ -49,9 +49,23 @@ describe("getSystemCapabilities", () => {
     expect(
       getSystemCapabilities({
         VERCEL_ENV: "production",
-        DEMO_MODE: "true",
-        NEXT_PUBLIC_DEMO_MODE: "true",
+        ENABLE_DEMO_MODE: "true",
       }).demoMode,
     ).toBe(false);
+
+    expect(
+      getSystemCapabilities({
+        NODE_ENV: "production",
+        ENABLE_DEMO_MODE: "true",
+      }).demoMode,
+    ).toBe(false);
+
+    expect(
+      getSystemCapabilities({
+        NODE_ENV: "production",
+        ENABLE_DEMO_MODE: "true",
+        ALLOW_DEMO_IN_PRODUCTION: "true",
+      }).demoMode,
+    ).toBe(true);
   });
 });

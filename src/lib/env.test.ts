@@ -1,4 +1,4 @@
-import { validateEnv } from "./env";
+import { isProduction, validateEnv } from "./env";
 
 describe("validateEnv", () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
@@ -70,5 +70,12 @@ describe("validateEnv", () => {
     process.env.DIRECT_DATABASE_URL = "postgresql://user:pass@host:5432/firstfix";
     process.env.NEXT_PUBLIC_APP_URL = "https://firstfix.app";
     expect(() => validateEnv()).not.toThrow();
+  });
+
+  it("treats NODE_ENV=production as production even without VERCEL_ENV", () => {
+    delete process.env.VERCEL_ENV;
+    expect(isProduction({ NODE_ENV: "production" })).toBe(true);
+    expect(isProduction({ VERCEL_ENV: "production" })).toBe(true);
+    expect(isProduction({ NODE_ENV: "development" })).toBe(false);
   });
 });

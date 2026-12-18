@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { prisma } from "./db";
 import { verifyPassword, hashPassword, MAX_PASSWORD_LENGTH } from "./password";
 import { ForbiddenError, UnauthorizedError } from "./errors";
+import { isDemoMode } from "./demo-seed";
 
 export type UserRole = "SUPER_ADMIN" | "ORG_ADMIN" | "OPS" | "INSTALLER" | "SUBCONTRACTOR_MANAGER" | "VIEWER";
 
@@ -140,12 +141,8 @@ export async function validateCredentials(rawEmail: string, password: string): P
   });
 
   // Auto-seed demo accounts if unseeded in live database and demo mode is enabled
-  const isDemoMode =
-    process.env.VERCEL_ENV !== "production" &&
-    (process.env.DEMO_MODE === "true" ||
-      process.env.NEXT_PUBLIC_DEMO_MODE === "true");
   if (
-    isDemoMode &&
+    isDemoMode() &&
     !user &&
     Boolean(process.env.DEMO_DOMAIN && email.endsWith(`@${process.env.DEMO_DOMAIN}`))
   ) {

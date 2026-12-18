@@ -53,13 +53,20 @@ describe("seedTargetVerdict (fail-closed production guard)", () => {
     expect(verdict.allowed).toBe(true);
   });
 
-  it("never allows Vercel production, even with the opt-in flag set", () => {
-    const verdict = seedTargetVerdict({
+  it("never allows production (Vercel or NODE_ENV=production), even with the opt-in flag set", () => {
+    const vercelProd = seedTargetVerdict({
       DATABASE_URL: "postgresql://owner@ep-prod-xyz.neon.tech/neondb?sslmode=require",
       ALLOW_DEMO_SEED: "true",
       VERCEL_ENV: "production",
     });
-    expect(verdict.allowed).toBe(false);
+    expect(vercelProd.allowed).toBe(false);
+
+    const nodeProd = seedTargetVerdict({
+      DATABASE_URL: "postgresql://owner@ep-prod-xyz.neon.tech/neondb?sslmode=require",
+      ALLOW_DEMO_SEED: "true",
+      NODE_ENV: "production",
+    });
+    expect(nodeProd.allowed).toBe(false);
   });
 
   it("never leaks connection details in reasons", () => {

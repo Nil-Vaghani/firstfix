@@ -6,6 +6,7 @@ import { validateCredentials } from "@/lib/auth";
 import { checkLoginAllowed } from "@/lib/login-throttle";
 import { getClientIpFromHeaders } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { isDemoMode } from "@/lib/demo-seed";
 
 declare module "next-auth" {
   interface Session {
@@ -66,13 +67,10 @@ export const authConfig: NextAuthConfig = {
         demoRole: { label: "Demo Role", type: "text" },
       },
       async authorize(credentials, req) {
-        const isDemoMode =
-          process.env.VERCEL_ENV !== "production" &&
-          (process.env.DEMO_MODE === "true" ||
-            process.env.NEXT_PUBLIC_DEMO_MODE === "true");
+        const demoEnabled = isDemoMode();
 
         if (credentials?.demoRole) {
-          if (!isDemoMode) {
+          if (!demoEnabled) {
             return null;
           }
           const role = credentials.demoRole as string;
@@ -121,7 +119,7 @@ export const authConfig: NextAuthConfig = {
 
         const email = credentials.email as string;
         const isDemo =
-          isDemoMode &&
+          demoEnabled &&
           Boolean(process.env.DEMO_DOMAIN && email.endsWith(`@${process.env.DEMO_DOMAIN}`));
 
         // Shared IP + account throttling backed by PostgreSQL. Denied
