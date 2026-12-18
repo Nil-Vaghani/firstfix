@@ -72,7 +72,11 @@ export function isDemoMode(
   if (isProduction(env) && env.ALLOW_DEMO_IN_PRODUCTION !== "true") {
     return false;
   }
-  return env.ENABLE_DEMO_MODE === "true";
+  if (env.ENABLE_DEMO_MODE !== undefined) {
+    return env.ENABLE_DEMO_MODE === "true";
+  }
+  // Backward-compatible fallback for legacy DEMO_MODE / NEXT_PUBLIC_DEMO_MODE.
+  return env.DEMO_MODE === "true" || env.NEXT_PUBLIC_DEMO_MODE === "true";
 }
 
 export async function ensureDemoSeed(): Promise<void> {

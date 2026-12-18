@@ -184,10 +184,17 @@ describe("Demo-mode security enforcement", () => {
       expect(isDemoMode()).toBe(true);
     });
 
-    it("isDemoMode() evaluates to false with only legacy DEMO_MODE/NEXT_PUBLIC_DEMO_MODE", () => {
+    it("falls back to legacy DEMO_MODE/NEXT_PUBLIC_DEMO_MODE when ENABLE_DEMO_MODE is unset, with ENABLE_DEMO_MODE preferred", () => {
       delete process.env.ENABLE_DEMO_MODE;
       process.env.DEMO_MODE = "true";
+      expect(isDemoMode()).toBe(true);
+
+      delete process.env.DEMO_MODE;
       process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+      expect(isDemoMode()).toBe(true);
+
+      // Explicit ENABLE_DEMO_MODE="false" overrides legacy flags
+      process.env.ENABLE_DEMO_MODE = "false";
       expect(isDemoMode()).toBe(false);
     });
 
