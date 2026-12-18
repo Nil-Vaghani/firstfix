@@ -30,7 +30,7 @@ const FAQS = [
   },
 ] as const;
 
-export function FaqSection() {
+export function FaqSection({ showPilotCta = true }: { showPilotCta?: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
@@ -42,16 +42,18 @@ export function FaqSection() {
         <p className="mt-3 text-base leading-relaxed text-body">
           Technical and operational details on the verification gate, photo validation, and A4 handover protocols.
         </p>
-        <p className="mt-4 text-sm text-body">
-          Planning a regional rollout?{" "}
-          <a
-            href="#pilot"
-            className="font-semibold text-ink underline decoration-border-hairline underline-offset-4 transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          >
-            Request a pilot
-          </a>
-          .
-        </p>
+        {showPilotCta && (
+          <p className="mt-4 text-sm text-body">
+            Planning a regional rollout?{" "}
+            <a
+              href="#pilot"
+              className="font-semibold text-ink underline decoration-border-hairline underline-offset-4 transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              Request a pilot
+            </a>
+            .
+          </p>
+        )}
       </div>
 
       <div className="lg:col-span-8">

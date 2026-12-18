@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 
-export function LandingFooter({ contactEmail }: { contactEmail: string | null }) {
+export function LandingFooter({
+  contactEmail,
+  showPilotCta = true,
+}: {
+  contactEmail: string | null;
+  showPilotCta?: boolean;
+}) {
   return (
     <footer className="border-t border-border-hairline bg-surface-subtle text-body">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -88,14 +94,16 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                     FAQ
                   </a>
                 </li>
-                <li>
-                  <a
-                    href="#pilot"
-                    className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    Request a Pilot
-                  </a>
-                </li>
+                {showPilotCta && (
+                  <li>
+                    <a
+                      href="#pilot"
+                      className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    >
+                      Request a Pilot
+                    </a>
+                  </li>
+                )}
               </ul>
             </div>
           </div>

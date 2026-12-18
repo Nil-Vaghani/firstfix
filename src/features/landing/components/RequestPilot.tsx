@@ -51,6 +51,9 @@ export function RequestPilot({
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!contactEmail) {
+      return;
+    }
 
     const parsed = pilotSchema.safeParse({
       fullName,
@@ -101,6 +104,27 @@ export function RequestPilot({
       mailtoHref,
     });
   };
+
+  if (!contactEmail) {
+    return (
+      <div className="rounded-xl border border-border-hairline bg-surface-subtle p-6 sm:p-8 space-y-3">
+        <h3 className="font-heading text-lg font-semibold text-ink">
+          Pilot email not configured
+        </h3>
+        <p className="text-sm leading-relaxed text-body">
+          No contact email is configured on this instance (<code className="rounded bg-slate-100 px-1 py-0.5 text-xs">NEXT_PUBLIC_CONTACT_EMAIL</code> is unset). Nothing can be submitted from this form—contact your instance administrator directly or sign in to explore the workspace.
+        </p>
+        <div className="pt-2">
+          <Link
+            href="/login?callbackUrl=%2Fops"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-navy px-5 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            Sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (submitted) {
     return (

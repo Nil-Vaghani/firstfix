@@ -62,6 +62,7 @@ const PILOT_NEXT_STEPS = [
 
 export default function Home() {
   const contactEmail = getContactEmail();
+  const showPilotCta = process.env.NEXT_PUBLIC_SHOW_PILOT_CTA !== "false";
 
   return (
     <div className="min-h-full bg-surface-subtle text-ink">
@@ -265,45 +266,47 @@ export default function Home() {
         className="bg-surface-subtle py-14 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <FaqSection />
+          <FaqSection showPilotCta={showPilotCta} />
         </div>
       </section>
 
       {/* Section 7: Request a Pilot Split */}
-      <section
-        id="pilot"
-        aria-label="Request a pilot"
-        className="border-t border-border-hairline bg-surface py-14 sm:py-20"
-      >
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
-          <div className="lg:col-span-5">
-            <h2 className="font-heading text-[32px] leading-[40px] font-bold tracking-tight text-ink sm:text-[40px] sm:leading-[48px]">
-              Request a pilot
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-body">
-              Test FirstFix on a subset of active heat-pump installs and baseline your First-Time-Fix rate against existing sign-offs.
-            </p>
+      {showPilotCta && (
+        <section
+          id="pilot"
+          aria-label="Request a pilot"
+          className="border-t border-border-hairline bg-surface py-14 sm:py-20"
+        >
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
+            <div className="lg:col-span-5">
+              <h2 className="font-heading text-[32px] leading-[40px] font-bold tracking-tight text-ink sm:text-[40px] sm:leading-[48px]">
+                Request a pilot
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-body">
+                Test FirstFix on a subset of active heat-pump installs and baseline your First-Time-Fix rate against existing sign-offs.
+              </p>
 
-            <ul className="mt-7 divide-y divide-border-hairline border-y border-border-hairline">
-              {PILOT_NEXT_STEPS.map((step) => (
-                <li key={step.title} className="py-4">
-                  <p className="text-sm font-semibold text-ink">{step.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-body">
-                    {step.detail}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
+              <ul className="mt-7 divide-y divide-border-hairline border-y border-border-hairline">
+                {PILOT_NEXT_STEPS.map((step) => (
+                  <li key={step.title} className="py-4">
+                    <p className="text-sm font-semibold text-ink">{step.title}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-body">
+                      {step.detail}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-          <div className="lg:col-span-7">
-            <RequestPilot contactEmail={contactEmail} />
+            <div className="lg:col-span-7">
+              <RequestPilot contactEmail={contactEmail} />
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* Section 8: Landing Footer */}
-      <LandingFooter contactEmail={contactEmail} />
+      <LandingFooter contactEmail={contactEmail} showPilotCta={showPilotCta} />
     </div>
   );
 }
