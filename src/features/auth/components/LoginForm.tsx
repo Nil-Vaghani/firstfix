@@ -13,6 +13,7 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
   const rawCallbackUrl = searchParams.get("callbackUrl");
   const error = searchParams.get("error");
   const registered = searchParams.get("registered");
+  const verified = searchParams.get("verified");
   const reason = searchParams.get("reason");
   const reset = searchParams.get("reset");
 
@@ -136,6 +137,21 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
         {registered === "success" && (
           <div role="status" className="mb-4 rounded-xl border border-success-border bg-success-bg p-3 text-xs font-semibold text-pass-green">
             Organization created successfully! Sign in below with your credentials.
+          </div>
+        )}
+
+        {registered === "verify" && (
+          <div role="status" className="mb-4 rounded-xl border border-info-border bg-info-bg p-3 text-xs font-semibold text-info-text">
+            Organization created! Check your email for a verification link before signing in.{" "}
+            <Link href="/verify-email" className="underline">
+              Resend link
+            </Link>
+          </div>
+        )}
+
+        {verified === "success" && (
+          <div role="status" className="mb-4 rounded-xl border border-success-border bg-success-bg p-3 text-xs font-semibold text-pass-green">
+            Email verified! You can now sign in below.
           </div>
         )}
 

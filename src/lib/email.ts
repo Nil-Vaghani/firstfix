@@ -160,3 +160,39 @@ export async function sendPasswordResetEmail(email: string, token: string, name?
     text,
   });
 }
+
+export async function sendVerificationEmail(email: string, token: string, name?: string): Promise<void> {
+  const appUrl = getAppUrl();
+  const verifyUrl = `${appUrl}/verify-email?token=${encodeURIComponent(token)}`;
+  const safeName = name ? escapeHtml(name) : null;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8fafc; border-radius: 12px; padding: 32px;">
+        <h1 style="margin: 0 0 16px; color: #111827; font-size: 22px;">Verify your FirstFix email</h1>
+        <p style="font-size: 16px; color: #374151;">${safeName ? `Hello ${safeName},` : "Hello,"}</p>
+        <p style="font-size: 16px; color: #374151;">Please verify your email address to activate your FirstFix account:</p>
+        <div style="text-align: center; margin: 28px 0;">
+          <a href="${verifyUrl}" style="display: inline-block; background: #0f172a; color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">Verify Email</a>
+        </div>
+        <p style="font-size: 14px; color: #6b7280;">This link will expire in 24 hours. If you didn't create an account, you can safely ignore this email.</p>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const text = `Hello${name ? ` ${name}` : ","}\n\nVerify your FirstFix email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`;
+
+  await sendEmail({
+    to: email,
+    subject: "Verify your FirstFix email",
+    html,
+    text,
+  });
+}

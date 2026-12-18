@@ -32,6 +32,20 @@ export function isPublicRegistrationAllowed(
   return organizationCount === 0;
 }
 
+/**
+ * Whether new sign-ups must verify their email address before signing in.
+ * Defaults to `true` when an email provider (RESEND_API_KEY) is configured,
+ * and `false` otherwise so self-hosters without email are not locked out.
+ */
+export function isEmailVerificationRequired(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const flag = env.REQUIRE_EMAIL_VERIFICATION?.trim().toLowerCase();
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return Boolean(env.RESEND_API_KEY?.trim());
+}
+
 export function validateEnv(): void {
   if (typeof window !== "undefined") {
     return;

@@ -1,5 +1,6 @@
 "use strict";
 
+import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -8,7 +9,12 @@ import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
-import { isPublicRegistrationAllowed, isPublicRegistrationUnconditionallyOpen } from "@/lib/env";
+import { sendVerificationEmail } from "@/lib/email";
+import {
+  isEmailVerificationRequired,
+  isPublicRegistrationAllowed,
+  isPublicRegistrationUnconditionallyOpen,
+} from "@/lib/env";
 
 const registerSchema = z.object({
   email: z
@@ -99,6 +105,11 @@ export async function POST(request: NextRequest) {
       }
 
       const passwordHash = await hashPassword(password);
+      const requireVerification = isEmailVerificationRequired();
+      const rawVerifyToken = requireVerification ? crypto.randomUUID() : null;
+      const verifyTokenHash = rawVerifyToken
+        ? createHash("sha256").update(rawVerifyToken).digest("hex")
+        : null;
 
       try {
         const { organization, user } = await prisma.$transaction(async (tx) => {
@@ -123,13 +134,34 @@ export async function POST(request: NextRequest) {
               name,
               role: "ORG_ADMIN",
               organizationId: org.id,
-              status: "ACTIVE",
-              emailVerified: new Date(),
+              status: requireVerification ? "PENDING_VERIFICATION" : "ACTIVE",
+              emailVerified: requireVerification ? null : new Date(),
             },
           });
 
+          if (verifyTokenHash) {
+            await tx.verificationToken.deleteMany({
+              where: { identifier: `verify:${email}` },
+            });
+            await tx.verificationToken.create({
+              data: {
+                identifier: `verify:${email}`,
+                token: verifyTokenHash,
+                expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+              },
+            });
+          }
+
           return { organization: org, user: usr };
         });
+
+        if (rawVerifyToken) {
+          try {
+            await sendVerificationEmail(user.email, rawVerifyToken, name);
+          } catch (emailError) {
+            logger.error("register.verification_email_failed", { error: emailError });
+          }
+        }
 
         // Security-event audit (best-effort, never fails signup; ids only —
         // no emails, passwords or secrets). Scoped to the created org/user.
@@ -143,7 +175,13 @@ export async function POST(request: NextRequest) {
         });
 
         return NextResponse.json(
-          { message: "Account created successfully", user: { id: user.id, email: user.email } },
+          {
+            message: requireVerification
+              ? "Account created. Please check your email to verify your address."
+              : "Account created successfully",
+            requiresVerification: requireVerification,
+            user: { id: user.id, email: user.email },
+          },
           { status: 201 }
         );
       } catch (createError: unknown) {

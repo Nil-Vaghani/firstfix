@@ -91,7 +91,7 @@ export function RegisterForm() {
         return;
       }
 
-      router.push("/login?registered=success");
+      router.push(data.requiresVerification ? "/login?registered=verify" : "/login?registered=success");
       router.refresh();
     } catch {
       setFormError("An error occurred. Please try again.");
