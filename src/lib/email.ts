@@ -1,4 +1,5 @@
 import { logger } from "./logger";
+import { isProduction } from "./env";
 
 interface EmailOptions {
   to: string;
@@ -29,7 +30,7 @@ function getAppUrl(): string {
   if (configured) {
     return configured.replace(/\/+$/, "");
   }
-  if (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "production") {
+  if (isProduction()) {
     throw new Error("NEXT_PUBLIC_APP_URL is required in production to build email links");
   }
   return "http://localhost:3000";
