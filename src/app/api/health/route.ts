@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getBuildInfo } from "@/lib/build-info";
@@ -8,16 +9,34 @@ import { withRateLimit } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function isDiagnosticsAuthorized(request: NextRequest): boolean {
+  const secret = process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+  if (!secret) return false;
+  const authHeader = request.headers.get("authorization");
+  const bearer =
+    authHeader && authHeader.startsWith("Bearer ") ? authHeader.slice("Bearer ".length) : null;
+  const provided = bearer ?? request.headers.get("x-vercel-cron-secret");
+  if (!provided) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(secret, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export const GET = withRateLimit(
   "health",
-  async (_request: NextRequest) => {
+  async (request: NextRequest) => {
     const start = Date.now();
-    const build = getBuildInfo();
-    const capabilities = getSystemCapabilities();
-    const buildFields = {
-      version: build.version,
-      ...(build.commitSha ? { commitSha: build.commitSha } : {}),
-    };
+    const includeDetails = isDiagnosticsAuthorized(request);
+    const build = includeDetails ? getBuildInfo() : null;
+    const capabilities = includeDetails ? getSystemCapabilities() : null;
+    const detailFields = includeDetails && build && capabilities
+      ? {
+          capabilities,
+          version: build.version,
+          ...(build.commitSha ? { commitSha: build.commitSha } : {}),
+        }
+      : {};
 
     try {
       // Strictly read-only database connectivity probe (never mutates state)
@@ -35,8 +54,7 @@ export const GET = withRateLimit(
         // Shared PostgreSQL backend also backs throttling: a healthy probe
         // means rate limiting is enforced (active), not unverified.
         rateLimitBackend: "active",
-        capabilities,
-        ...buildFields,
+        ...detailFields,
       });
     } catch (error) {
       const latency = Date.now() - start;
@@ -57,8 +75,7 @@ export const GET = withRateLimit(
             latencyMs: latency,
           },
           rateLimitBackend: "unverified",
-          capabilities,
-          ...buildFields,
+          ...detailFields,
         },
         { status: 503 },
       );
