@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { getLegalConfig } from "@/lib/legal";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Terms of Service & Legal Notice | FirstFix",
-  description: "Terms of service, usage guidelines, and legal disclosures for FirstFix international quality management SaaS.",
+  description: "Terms of service, usage guidelines, and legal disclosures for FirstFix quality management.",
 };
 
 export default function TermsPage() {
+  const legal = getLegalConfig();
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 py-4">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-500">
@@ -27,13 +32,27 @@ export default function TermsPage() {
         </div>
 
         <section className="space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700 leading-relaxed">
-          <h2 className="text-base font-bold text-slate-900">Company Information & Legal Disclosures</h2>
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs space-y-1.5 text-slate-600">
-            <p><strong className="text-slate-800">FirstFix Technologies Inc.</strong></p>
-            <p>Global Headquarters · Operations, Compliance & Quality Standards</p>
-            <p>Registration: International Enterprise Registry</p>
-            <p>Corporate Contact: <code className="text-slate-800">legal@firstfix.app</code></p>
-          </div>
+          <h2 className="text-base font-bold text-slate-900">Operator &amp; Legal Disclosures</h2>
+          {legal.entityName || legal.address || legal.legalEmail ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs space-y-1.5 text-slate-600">
+              {legal.entityName && (
+                <p><strong className="text-slate-800">{legal.entityName}</strong></p>
+              )}
+              {legal.address && <p>{legal.address}</p>}
+              {legal.legalEmail && (
+                <p>
+                  Legal Contact:{" "}
+                  <a href={`mailto:${legal.legalEmail}`} className="font-semibold text-slate-800 underline">
+                    {legal.legalEmail}
+                  </a>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+              Operator legal entity and contact details are not configured on this instance. Set <code className="font-mono">NEXT_PUBLIC_LEGAL_ENTITY_NAME</code>, <code className="font-mono">NEXT_PUBLIC_LEGAL_ADDRESS</code>, and <code className="font-mono">NEXT_PUBLIC_LEGAL_EMAIL</code> in your environment.
+            </div>
+          )}
         </section>
 
         <section className="space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700 leading-relaxed">
