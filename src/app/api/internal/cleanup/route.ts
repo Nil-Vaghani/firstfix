@@ -4,6 +4,7 @@ import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { reconcilePhotoOrphans } from "@/lib/storage";
 import { pruneRateLimitCounters } from "@/lib/rate-limit";
+import { enforceDataRetention } from "@/lib/retention";
 import { logger } from "@/lib/logger";
 
 // Server-only secret. Vercel Cron sends `Authorization: Bearer <secret>`
@@ -43,11 +44,15 @@ export async function GET(request: NextRequest) {
     // Full reconciliation: leftover-temp removal for confirmed records plus
     // expired-PENDING cleanup with final-object recovery. Idempotent, bounded,
     // and safe to retry; CONFIRMED finals are never deleted.
-    const [result, prunedCounters] = await Promise.all([
+    const [result, prunedCounters, retention] = await Promise.all([
       reconcilePhotoOrphans(),
       pruneRateLimitCounters().catch((err) => {
         logger.error("cleanup.prune_rate_limit_failed", { error: err });
         return 0;
+      }),
+      enforceDataRetention().catch((err) => {
+        logger.error("cleanup.retention_failed", { error: err });
+        return { prunedPhotos: 0, failedPhotos: 0, prunedAuditLogs: 0 };
       }),
     ]);
     return NextResponse.json({
@@ -57,6 +62,8 @@ export async function GET(request: NextRequest) {
       failedCount: result.failedCount,
       reportedCount: result.reportedCount,
       prunedCounters,
+      prunedPhotos: retention.prunedPhotos,
+      prunedAuditLogs: retention.prunedAuditLogs,
       message: `Cleaned up ${result.cleanedCount} abandoned uploads, recovered ${result.recoveredCount}, pruned ${prunedCounters} rate-limit counters`,
     });
   } catch (error) {
