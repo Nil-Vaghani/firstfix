@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logAnonymousAudit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
@@ -44,7 +45,11 @@ export async function POST(request: NextRequest) {
         !record.identifier.startsWith("verify:") ||
         record.expires < new Date()
       ) {
-        return NextResponse.json({ message: "Invalid or expired verification token" }, { status: 400 });
+        return problemResponse({
+          status: 400,
+          detail: "Invalid or expired verification token",
+          instance: "/api/verify-email",
+        });
       }
 
       const email = record.identifier.slice("verify:".length);

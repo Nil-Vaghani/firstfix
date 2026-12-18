@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { getServerSession } from "@/lib/server-auth";
 import { requireCsrf } from "@/lib/csrf";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -48,21 +49,22 @@ export const POST = withRateLimit(
 
       const session = await getServerSession();
       if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/account/delete" });
       }
 
       let body: unknown;
       try {
         body = await request.json();
       } catch {
-        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid JSON payload", instance: "/api/account/delete" });
       }
       const parsed = deleteUserSchema.safeParse(body);
       if (!parsed.success) {
-        return NextResponse.json(
-          { error: 'Confirmation required: send { "confirm": "DELETE" }' },
-          { status: 400 },
-        );
+        return problemResponse({
+          status: 400,
+          detail: 'Confirmation required: send { "confirm": "DELETE" }',
+          instance: "/api/account/delete",
+        });
       }
 
       const actor = session.user;
@@ -71,7 +73,7 @@ export const POST = withRateLimit(
       const isAdmin = actor.role === "ORG_ADMIN" || actor.role === "SUPER_ADMIN";
 
       if (!isSelfService && !isAdmin) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/account/delete" });
       }
 
       const targetUser = await prisma.user.findFirst({
@@ -80,11 +82,11 @@ export const POST = withRateLimit(
       });
 
       if (!targetUser) {
-        return NextResponse.json({ error: "User not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "User not found", instance: "/api/account/delete" });
       }
 
       if (targetUser.role === "SUPER_ADMIN" && actor.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/account/delete" });
       }
 
       // Prevent leaving an organization without any active ORG_ADMIN.
@@ -98,13 +100,12 @@ export const POST = withRateLimit(
           },
         });
         if (otherActiveAdmins === 0) {
-          return NextResponse.json(
-            {
-              error:
-                "Cannot erase the only active organization admin. Assign another admin or delete the organization instead.",
-            },
-            { status: 409 },
-          );
+          return problemResponse({
+            status: 409,
+            detail:
+              "Cannot erase the only active organization admin. Assign another admin or delete the organization instead.",
+            instance: "/api/account/delete",
+          });
         }
       }
 
@@ -158,7 +159,7 @@ export const POST = withRateLimit(
       return response;
     } catch (error) {
       logger.error("account.delete_failed", { error });
-      return NextResponse.json({ error: "Failed to erase user account" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to erase user account", instance: "/api/account/delete" });
     }
   },
   { limit: 5, failClosed: true },

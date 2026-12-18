@@ -1,0 +1,13 @@
+pre-commit:
+  parallel: true
+  commands:
+    eslint:
+      glob: "*.{ts,tsx,js,jsx,mjs}"
+      run: npx eslint {staged_files}
+    secrets-reminder:
+      run: echo "Reminder: ensure no .env or real secrets are staged (CI runs Gitleaks)."
+
+pre-push:
+  commands:
+    typecheck:
+      run: npx tsc --noEmit

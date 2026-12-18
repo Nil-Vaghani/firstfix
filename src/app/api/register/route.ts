@@ -5,10 +5,11 @@ import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { hashPassword, validatePasswordStrength, MAX_PASSWORD_LENGTH } from "@/lib/password";
+import { hashPassword, validatePasswordStrength, isPasswordBreached, MAX_PASSWORD_LENGTH } from "@/lib/password";
 import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { sendVerificationEmail } from "@/lib/email";
 import {
@@ -55,10 +56,11 @@ export async function POST(request: NextRequest) {
       if (!unconditionallyOpen) {
         const orgCount = await prisma.organization.count();
         if (!isPublicRegistrationAllowed(orgCount)) {
-          return NextResponse.json(
-            { message: "Public registration is disabled" },
-            { status: 403 },
-          );
+          return problemResponse({
+            status: 403,
+            detail: "Public registration is disabled",
+            instance: "/api/register",
+          });
         }
       }
 
@@ -85,7 +87,15 @@ export async function POST(request: NextRequest) {
       const parsed = registerSchema.safeParse(raw);
       if (!parsed.success) {
         const message = parsed.error.issues[0]?.message || "Invalid request payload";
-        return NextResponse.json({ message }, { status: 400 });
+        return problemResponse({
+          status: 422,
+          detail: message,
+          instance: "/api/register",
+          errors: parsed.error.issues.map((i) => ({
+            field: i.path.join(".") || undefined,
+            message: i.message,
+          })),
+        });
       }
 
       const { email, password, name, organizationName, organizationSlug } = parsed.data;
@@ -93,6 +103,13 @@ export async function POST(request: NextRequest) {
       const passwordValidation = validatePasswordStrength(password);
       if (!passwordValidation.valid) {
         return NextResponse.json({ message: passwordValidation.errors.join(". ") }, { status: 400 });
+      }
+
+      if (await isPasswordBreached(password)) {
+        return NextResponse.json(
+          { message: "This password has appeared in a known data breach. Please choose a different password." },
+          { status: 400 },
+        );
       }
 
       const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -213,7 +230,11 @@ export async function POST(request: NextRequest) {
       }
     } catch (error) {
       logger.error("register.failed", { error });
-      return NextResponse.json({ message: "Registration failed" }, { status: 500 });
+      return problemResponse({
+        status: 500,
+        detail: "Registration failed",
+        instance: "/api/register",
+      });
     }
   }, { limit: 10, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }

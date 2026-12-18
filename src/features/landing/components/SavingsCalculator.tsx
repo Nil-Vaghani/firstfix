@@ -57,7 +57,7 @@ export function SavingsCalculator() {
         <div className="p-6 sm:p-8 lg:col-span-7 lg:border-r lg:border-border-hairline">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-lg">
-              <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+              <h2 className="font-heading text-h2-landing font-semibold tracking-tight text-ink">
                 Estimate avoided callback costs
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-body">
@@ -189,7 +189,7 @@ export function SavingsCalculator() {
               <p className="text-xs font-semibold text-muted">
                 Estimated Annual Margin Recovered (illustrative)
               </p>
-              <p className="mt-1.5 font-heading text-[40px] leading-[48px] font-bold tracking-tight text-pass-green tabular-nums">
+              <p className="mt-1.5 font-heading text-display-md font-bold tracking-tight text-pass-green tabular-nums">
                 {usdFmt.format(estimatedMarginRecovered)}
               </p>
             </div>

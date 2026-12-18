@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { brand } from "@/lib/brand";
 
 export function LandingFooter({
   contactEmail,
@@ -24,7 +25,7 @@ export function LandingFooter({
                 <Check className="h-4 w-4" strokeWidth={3} />
               </span>
               <span className="font-heading text-base font-bold tracking-tight text-ink">
-                FirstFix
+                {brand.name}
               </span>
             </Link>
             <p className="mt-2 text-sm leading-relaxed text-body">
@@ -110,7 +111,7 @@ export function LandingFooter({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-hairline py-5 text-xs text-muted">
-          <p className="tabular-nums">© 2026 FirstFix. All rights reserved.</p>
+          <p className="tabular-nums">© 2026 {brand.name}. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/privacy"

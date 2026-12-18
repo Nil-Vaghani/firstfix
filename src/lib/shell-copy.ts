@@ -8,6 +8,8 @@
  * product routes, and all statically prerendered routes are English).
  */
 
+import { brand } from "./brand";
+
 export type ShellLang = "en" | "de";
 
 export function shellLangForPath(
@@ -31,14 +33,14 @@ export const shellCopy: Record<ShellLang, ShellCopy> = {
     opsLink: "Ops dashboard",
     installLink: "Installer app",
     logout: "Logout",
-    footer: "FirstFix · Quality Gate & Commissioning for Clean-Energy Heating",
+    footer: `${brand.name} · Quality Gate & Commissioning for Clean-Energy Heating`,
   },
   de: {
     navLabel: "Hauptnavigation",
     opsLink: "Operations",
     installLink: "Montage-App",
     logout: "Abmelden",
-    footer: "FirstFix · Qualitätsprüfung & Inbetriebnahme für Wärmepumpen",
+    footer: `${brand.name} · Qualitätsprüfung & Inbetriebnahme für Wärmepumpen`,
   },
 };
 

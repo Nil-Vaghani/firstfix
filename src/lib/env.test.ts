@@ -98,4 +98,35 @@ describe("validateEnv", () => {
     expect(isEmailVerificationRequired({ RESEND_API_KEY: "re_123", REQUIRE_EMAIL_VERIFICATION: "false" })).toBe(false);
     expect(isEmailVerificationRequired({ REQUIRE_EMAIL_VERIFICATION: "true" })).toBe(true);
   });
+
+  it("rejects malformed URLs and short production secrets without echoing values", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        DIRECT_DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        NEXT_PUBLIC_APP_URL: "not-a-valid-url",
+        NEXTAUTH_SECRET: "short-secret",
+      }),
+    ).toThrow(/Invalid environment configuration/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        DIRECT_DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        NEXT_PUBLIC_APP_URL: "https://firstfix.app",
+        NEXTAUTH_SECRET: "super-secret-value-less-than-32",
+      }),
+    ).toThrow(/at least 32 characters/);
+  });
+
+  it("skips strict validation during next build phase", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        NEXT_PHASE: "phase-production-build",
+      }),
+    ).not.toThrow();
+  });
 });

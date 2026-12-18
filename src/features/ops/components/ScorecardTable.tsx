@@ -61,7 +61,7 @@ export function ScorecardTable({ rows }: { rows: ScorecardRow[] }) {
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border-hairline bg-surface">
-      <table className="w-full min-w-[680px] xl:min-w-0 text-sm">
+      <table className="w-full min-w-table-scorecard xl:min-w-0 text-sm">
         <thead className="border-b border-border-hairline bg-surface-subtle text-left text-xs font-semibold uppercase tracking-wider text-body">
           <tr>
             <th scope="col" className="px-4 py-3">
@@ -79,7 +79,7 @@ export function ScorecardTable({ rows }: { rows: ScorecardRow[] }) {
             <th scope="col" className="px-3 py-3 text-right whitespace-nowrap">
               {sortBtn("reworkVisits", "Repeat Visits", true)}
             </th>
-            <th scope="col" className="px-4 py-3 text-right whitespace-nowrap min-w-[180px]">
+            <th scope="col" className="px-4 py-3 text-right whitespace-nowrap min-w-col-driver">
               {sortBtn("reworkCostUsd", "Callback Cost", true)}
             </th>
             <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">

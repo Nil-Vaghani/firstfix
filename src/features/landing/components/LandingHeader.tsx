@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Menu, X } from "lucide-react";
+import { brand } from "@/lib/brand";
 
 const NAV_ANCHORS = [
   { href: "#how-it-works", label: "How it works" },
@@ -56,7 +57,7 @@ export function LandingHeader() {
             <Check className="h-4.5 w-4.5" strokeWidth={3} />
           </span>
           <span className="font-heading text-lg font-bold tracking-tight text-ink">
-            FirstFix
+            {brand.name}
           </span>
         </Link>
 

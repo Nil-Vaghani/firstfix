@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: FirstFix REST API
+  version: 0.1.0
+  description: >
+    Contractor quality management and field verification gate API.
+    Error responses conform to RFC 9457 Problem Details (`application/problem+json`).
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:3000
+    description: Local development
+paths:
+  /api/healthz:
+    get:
+      summary: In-process liveness probe
+      responses:
+        "200":
+          description: Process is alive
+  /api/readyz:
+    get:
+      summary: Database readiness probe
+      responses:
+        "200":
+          description: PostgreSQL connection healthy
+        "503":
+          description: Database unreachable
+  /api/health:
+    get:
+      summary: Diagnostics health endpoint (detailed when CRON_SECRET Bearer is supplied)
+      responses:
+        "200":
+          description: Healthy
+        "503":
+          description: Unhealthy
+  /api/csrf:
+    get:
+      summary: Issue double-submit CSRF cookie and token
+      responses:
+        "200":
+          description: Fresh CSRF token issued
+  /api/register:
+    post:
+      summary: Register a new organization and ORG_ADMIN user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, organizationName, organizationSlug]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10, maxLength: 128 }
+                name: { type: string }
+                organizationName: { type: string }
+                organizationSlug: { type: string, pattern: "^[a-z0-9-]+$" }
+      responses:
+        "201":
+          description: Account and organization created
+        "403":
+          description: Public registration disabled
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+        "422":
+          description: Validation error
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+  /api/password-reset:
+    post:
+      summary: Request password reset email (enumeration-safe)
+      responses:
+        "200":
+          description: Normalized acknowledgement
+    put:
+      summary: Confirm password reset with emailed token
+      responses:
+        "200":
+          description: Password reset succeeded
+        "400":
+          description: Invalid or expired reset token
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+  /api/verify-email:
+    post:
+      summary: Verify email address using emailed token
+      responses:
+        "200":
+          description: Email verified
+        "400":
+          description: Invalid or expired verification token
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetails" }
+  /api/verify-email/resend:
+    post:
+      summary: Resend email verification link (enumeration-safe)
+      responses:
+        "200":
+          description: Normalized acknowledgement
+  /api/photos/upload-authorize:
+    post:
+      summary: Authorize direct S3/R2 upload to quarantine /temp/ key
+      security: [{ cookieAuth: [], csrfHeader: [] }]
+      responses:
+        "200":
+          description: Presigned PUT URL and photoId
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden
+        "422":
+          description: Job locked
+  /api/photos/confirm:
+    post:
+      summary: Validate magic bytes/size and promote temp photo to immutable final key
+      security: [{ cookieAuth: [], csrfHeader: [] }]
+      responses:
+        "200":
+          description: Photo confirmed
+        "409":
+          description: Upload expired or invalid state
+  /api/photos/view:
+    get:
+      summary: Mint short-lived presigned GET URL for confirmed photo
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: photoId
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Presigned view URL
+        "404":
+          description: Photo not found
+  /api/photos/{id}:
+    delete:
+      summary: Delete photo from storage and unlink from check item
+      security: [{ cookieAuth: [], csrfHeader: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Photo deleted
+  /api/account/export:
+    get:
+      summary: GDPR Art. 15/20 user data export (JSON)
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200":
+          description: JSON data export
+  /api/account/delete:
+    post:
+      summary: GDPR Art. 17 user erasure via anonymization
+      security: [{ cookieAuth: [], csrfHeader: [] }]
+      responses:
+        "200":
+          description: User anonymized and deactivated
+  /api/organization/delete:
+    post:
+      summary: GDPR Art. 17 full organization deletion
+      security: [{ cookieAuth: [], csrfHeader: [] }]
+      responses:
+        "200":
+          description: Organization and all associated data deleted
+  /api/internal/cleanup:
+    get:
+      summary: Reconcile orphan uploads, prune rate-limit counters, and enforce retention
+      security: [{ cronBearer: [] }]
+      responses:
+        "200":
+          description: Cleanup summary
+        "401":
+          description: Unauthorized
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: authjs.session-token
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: x-csrf-token
+    cronBearer:
+      type: http
+      scheme: bearer
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          example: about:blank
+        title:
+          type: string
+          example: Unprocessable Content
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Invalid organization slug
+        instance:
+          type: string
+          example: /api/register
+        errors:
+          type: array
+          items:
+            type: object
+            required: [message]
+            properties:
+              field: { type: string }
+              message: { type: string }

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getBuildInfo } from "@/lib/build-info";
 import { getSystemCapabilities } from "@/lib/capabilities";
+import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { withRateLimit } from "@/lib/rate-limit";
 
@@ -10,7 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function isDiagnosticsAuthorized(request: NextRequest): boolean {
-  const secret = process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+  const env = getServerEnv();
+  const secret = env.VERCEL_CRON_SECRET || env.CRON_SECRET;
   if (!secret) return false;
   const authHeader = request.headers.get("authorization");
   const bearer =

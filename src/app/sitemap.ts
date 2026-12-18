@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { brand } from "@/lib/brand";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://firstfix.app").replace(/\/+$/, "");
+  const baseUrl = brand.appUrl;
   const lastModified = new Date("2026-12-01");
 
   return [

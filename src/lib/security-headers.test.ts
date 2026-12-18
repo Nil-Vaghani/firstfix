@@ -1,10 +1,10 @@
 /**
  * Security-headers regression test: the Content-Security-Policy value must be
- * a valid single-line HTTP header. A multiline template literal whose interior
- * newlines survive `.trim()` makes Node reject EVERY response with
- * `ERR_INVALID_CHAR` (HTTP 500 on all routes in dev).
+ * a valid single-line HTTP header with a per-request nonce and no 'unsafe-inline'
+ * in script-src.
  */
 import nextConfig from "../../next.config";
+import { buildCspHeader } from "../proxy";
 
 async function getHeaderValue(key: string): Promise<string> {
   const routes = await nextConfig.headers!();
@@ -13,21 +13,18 @@ async function getHeaderValue(key: string): Promise<string> {
   return header.value;
 }
 
-async function getCspValue(): Promise<string> {
-  return getHeaderValue("Content-Security-Policy");
-}
-
-describe("Content-Security-Policy header", () => {
-  it("contains no CR or LF characters (valid single-line header)", async () => {
-    const value = await getCspValue();
+describe("Content-Security-Policy header (proxy nonce)", () => {
+  it("contains no CR or LF characters (valid single-line header)", () => {
+    const value = buildCspHeader("dGVzdC1ub25jZQ==");
     expect(value).not.toMatch(/[\r\n]/);
   });
 
-  it("preserves every directive of the narrow allowlist", async () => {
-    const value = await getCspValue();
+  it("enforces nonce-based script-src without 'unsafe-inline'", () => {
+    const value = buildCspHeader("dGVzdC1ub25jZQ==", { NODE_ENV: "production" });
+    expect(value).toContain("script-src 'self' 'nonce-dGVzdC1ub25jZQ==' 'strict-dynamic'");
+    expect(value).not.toContain("script-src 'self' 'unsafe-inline'");
     for (const directive of [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data:",
       "font-src 'self'",
@@ -40,18 +37,14 @@ describe("Content-Security-Policy header", () => {
     }
   });
 
-  it("never injects undefined R2 origin or unused Stripe script", async () => {
-    const value = await getCspValue();
+  it("never injects undefined R2 origin or unused Stripe script", () => {
+    const value = buildCspHeader("dGVzdC1ub25jZQ==");
     expect(value).not.toContain("undefined.r2.cloudflarestorage.com");
     expect(value).not.toContain("https://js.stripe.com");
   });
 });
 
-describe("Permissions-Policy header", () => {
-  // Deliberate policy: the installer photo-capture UI (getUserMedia) is a
-  // core first-party feature, so the same origin keeps camera access while
-  // every other origin is denied. A blanket camera=() would silently break
-  // photo capture; opening camera beyond self would leak the sensor.
+describe("Permissions-Policy & static security headers", () => {
   it("allows camera for self only and disables the other sensors", async () => {
     const value = await getHeaderValue("Permissions-Policy");
     expect(value).toContain("camera=(self)");

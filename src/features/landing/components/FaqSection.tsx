@@ -36,7 +36,7 @@ export function FaqSection({ showPilotCta = true }: { showPilotCta?: boolean }) 
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
       <div className="lg:col-span-4">
-        <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+        <h2 className="font-heading text-h2-landing font-semibold tracking-tight text-ink">
           Frequently asked questions
         </h2>
         <p className="mt-3 text-base leading-relaxed text-body">

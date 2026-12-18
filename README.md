@@ -3,7 +3,27 @@
 > **Zero avoidable return visits:** FirstFix enforces a strict, server-side transactional verification gate that blocks installers from submitting jobs until every required photo, meter reading, and sign-off is verified on-site — eliminating repeat callback visits and turning subcontractor quality into transparent, actionable metrics.
 
 [![CI Checks](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml/badge.svg)](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Nil-Vaghani/firstfix/badge)](https://scorecard.dev/viewer/?uri=github.com/Nil-Vaghani/firstfix)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/0/badge)](https://www.bestpractices.dev/) *(activate Best Practices ID once repo is public)*
 **Live Demo:** [https://firstfix-beta.vercel.app](https://firstfix-beta.vercel.app) *(or use 1-click demo logins locally)*
+
+---
+
+## Quick Start (Local Development)
+
+```bash
+git clone https://github.com/Nil-Vaghani/firstfix.git
+cd firstfix
+cp .env.example .env
+# Set DATABASE_URL and NEXTAUTH_SECRET in .env (or start Postgres + S3 + Mailpit via Docker):
+docker compose up -d postgres s3 mailpit
+npm install
+npm run db:migrate:dev
+npm run db:seed
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) to view the landing page, or sign in at [http://localhost:3000/login](http://localhost:3000/login). Mailpit UI (if using Docker Compose) is available at [http://localhost:8025](http://localhost:8025).
 
 ---
 
@@ -86,39 +106,6 @@ FirstFix enforces a single, non-negotiable rule across all surfaces:
 - **Authentication**: Auth.js (NextAuth v5) with JWT strategy and secure cookie sessions
 - **Testing**: Jest · ts-jest (40+ unit and integration test suites)
 - **Deployment**: Vercel
-
----
-
-## Quick Start (Local Development)
-
-### 1. Clone & Install Dependencies
-```bash
-git clone https://github.com/Nil-Vaghani/firstfix.git
-cd firstfix
-npm install
-```
-
-### 2. Environment Configuration
-Create a `.env` file from the template:
-```bash
-cp .env.example .env
-```
-Ensure `DATABASE_URL` and `NEXTAUTH_SECRET` are defined. R2 variables are optional for local development (storage degrades gracefully to placeholder mode when unconfigured).
-
-### 3. Initialize Database & Seed
-```bash
-# Generate Prisma Client and apply migrations
-npm run db:migrate:dev
-
-# Seed realistic demo data (subcontractors, buildings, active jobs)
-npm run db:seed
-```
-
-### 4. Start Development Server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) to view the landing page, or click one of the instant 1-click demo logins at [http://localhost:3000/login](http://localhost:3000/login).
 
 ---
 
@@ -244,6 +231,25 @@ npm run build
 # Optional Lighthouse audit (against running server)
 npx lighthouse http://localhost:3000 --only-categories=performance,accessibility,best-practices
 ```
+
+---
+
+## Customizing & White-Labeling
+
+All brand strings, domains, and transactional email colors are centralized in `src/lib/brand.ts` and can be overridden via environment variables without forking (see [docs/how-to/white-labeling.md](docs/how-to/white-labeling.md)):
+
+- `NEXT_PUBLIC_BRAND_NAME` (default: `FirstFix`)
+- `NEXT_PUBLIC_BRAND_TAGLINE` (default: `Contractor Quality for Heat-Pump Rollouts`)
+- `NEXT_PUBLIC_APP_URL` (derives workspace domain and email links)
+- `NEXT_PUBLIC_CONTACT_EMAIL` & `FROM_EMAIL`
+- `NEXT_PUBLIC_BRAND_PRIMARY_COLOR` & `NEXT_PUBLIC_BRAND_ACCENT_COLOR`
+
+## Documentation & Architecture
+
+- **API Reference (OpenAPI 3.1 + RFC 9457 Problem Details):** [docs/reference/openapi.yaml](docs/reference/openapi.yaml)
+- **Self-Hosting How-To:** [docs/how-to/self-hosting.md](docs/how-to/self-hosting.md)
+- **Architecture Decision Records (MADR):** [docs/decisions/README.md](docs/decisions/README.md)
+- **Privacy & Data Lifecycle:** [docs/privacy-data-lifecycle.md](docs/privacy-data-lifecycle.md)
 
 ---
 

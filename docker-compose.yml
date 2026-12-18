@@ -55,6 +55,7 @@ services:
       S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
       CRON_SECRET: ${CRON_SECRET:?CRON_SECRET is required}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      MAILPIT_SMTP_URL: ${MAILPIT_SMTP_URL:-http://mailpit:8025}
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 15s
@@ -77,6 +78,13 @@ services:
         curl -fsS -H \"Authorization: Bearer $${CRON_SECRET}\" http://app:3000/api/internal/cleanup || true;
       done
       "
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
 
 volumes:
   pgdata:

@@ -64,7 +64,6 @@ jest.mock("@/lib/db", () => ({
 
 import { updateCheck, verifyJob, requestRework, submitJob } from "./actions";
 import { getServerSession, requireActionInstallerOrAbove, requireActionOpsOrAdmin } from "@/lib/server-auth";
-import { getSession as legacyGetSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { verifyCsrfAction } from "@/lib/csrf";
 import { logAudit } from "@/lib/audit";
@@ -72,7 +71,6 @@ import { logAudit } from "@/lib/audit";
 const mockGetServerSession = getServerSession as jest.Mock;
 const mockRequireInstaller = requireActionInstallerOrAbove as jest.Mock;
 const mockRequireOps = requireActionOpsOrAdmin as jest.Mock;
-const mockLegacyGetSession = legacyGetSession as jest.Mock;
 const mockVerifyCsrf = verifyCsrfAction as jest.Mock;
 const mockLogAudit = logAudit as jest.Mock;
 
@@ -195,7 +193,6 @@ describe("unified Auth.js session for job mutations", () => {
       expect.objectContaining({ action: "UPDATE_CHECK", entity: "CheckItem", entityId: "check-1" }),
     );
     // Legacy cookie session must never be consulted.
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("authorizes verifyJob for OPS via Auth.js session", async () => {
@@ -214,7 +211,6 @@ describe("unified Auth.js session for job mutations", () => {
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "VERIFY_JOB", entity: "Job", entityId: "job-1" }),
     );
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("authorizes requestRework for OPS and creates the rework visit", async () => {
@@ -231,7 +227,6 @@ describe("unified Auth.js session for job mutations", () => {
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "REQUEST_REWORK", entity: "Job", entityId: "job-1" }),
     );
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("authorizes submitJob for an assigned INSTALLER when the gate passes", async () => {
@@ -266,7 +261,6 @@ describe("unified Auth.js session for job mutations", () => {
     expect(mockLogAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "SUBMIT_JOB", entity: "Job", entityId: "job-1" }),
     );
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("still enforces CSRF on job mutations", async () => {

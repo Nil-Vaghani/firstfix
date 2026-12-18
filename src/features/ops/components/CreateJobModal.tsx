@@ -33,6 +33,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
     return {
       type: "INSTALL",
       scheduledDate: tomorrowDate.toISOString().split("T")[0],
+      installerId: installers[0]?.id || "",
       installerName: installers[0]?.name || "",
       subcontractorId: subcontractors[0]?.id || "",
       buildingStreet: "",
@@ -70,6 +71,7 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
       const res = await createJob(
         {
           ...formData,
+          installerId: formData.installerId || undefined,
           buildingUnits: parseInt(formData.buildingUnits) || 1,
         },
         csrfToken
@@ -185,13 +187,20 @@ export function CreateJobModal({ subcontractors, installers = [] }: CreateJobMod
                   {installers.length > 0 ? (
                     <select
                       id="job-installer"
-                      value={formData.installerName}
-                      onChange={(e) => setFormData((p) => ({ ...p, installerName: e.target.value }))}
+                      value={formData.installerId}
+                      onChange={(e) => {
+                        const selected = installers.find((inst) => inst.id === e.target.value);
+                        setFormData((p) => ({
+                          ...p,
+                          installerId: selected?.id || "",
+                          installerName: selected?.name || "",
+                        }));
+                      }}
                       className="w-full rounded-lg border border-border-hairline bg-surface px-3 py-2 text-sm text-ink focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-focus-ring/20"
                       required
                     >
                       {installers.map((inst) => (
-                        <option key={inst.id} value={inst.name}>
+                        <option key={inst.id} value={inst.id}>
                           {inst.name}
                         </option>
                       ))}

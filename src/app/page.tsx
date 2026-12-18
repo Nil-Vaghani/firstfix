@@ -73,7 +73,7 @@ export default function Home() {
       <section className="bg-surface-subtle py-12 sm:py-16 lg:py-20">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
           <div className="lg:col-span-5">
-            <h1 className="font-heading text-[40px] leading-[48px] font-bold tracking-tight text-ink sm:text-[56px] sm:leading-[64px]">
+            <h1 className="font-heading text-display-md font-bold tracking-tight text-ink sm:text-display-lg">
               Stop paying for the second visit.
             </h1>
             <p className="mt-5 text-base leading-relaxed text-body sm:text-lg">
@@ -133,7 +133,7 @@ export default function Home() {
         className="border-y border-border-hairline bg-surface py-14 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+          <h2 className="font-heading text-h2-landing font-semibold tracking-tight text-ink">
             Built for rollout teams and field crews
           </h2>
 
@@ -197,7 +197,7 @@ export default function Home() {
       >
         <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
           <div className="lg:sticky lg:top-24 lg:col-span-4 lg:self-start">
-            <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+            <h2 className="font-heading text-h2-landing font-semibold tracking-tight text-ink">
               How FirstFix stops repeat visits
             </h2>
             <p className="mt-3 text-base leading-relaxed text-body">
@@ -279,7 +279,7 @@ export default function Home() {
         >
           <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:gap-12">
             <div className="lg:col-span-5">
-              <h2 className="font-heading text-[32px] leading-[40px] font-bold tracking-tight text-ink sm:text-[40px] sm:leading-[48px]">
+              <h2 className="font-heading text-h1-mobile font-bold tracking-tight text-ink sm:text-display-md">
                 Request a pilot
               </h2>
               <p className="mt-3 text-base leading-relaxed text-body">

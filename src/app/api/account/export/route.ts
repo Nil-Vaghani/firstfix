@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getServerSession } from "@/lib/server-auth";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logAudit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 
@@ -21,7 +22,7 @@ export const GET = withRateLimit(
     try {
       const session = await getServerSession();
       if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/account/export" });
       }
 
       const { id: userId, organizationId } = session.user;
@@ -46,7 +47,7 @@ export const GET = withRateLimit(
       });
 
       if (!user) {
-        return NextResponse.json({ error: "User not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "User not found", instance: "/api/account/export" });
       }
 
       const [photoAssets, auditLogs, assignedJobs] = await Promise.all([
@@ -78,21 +79,19 @@ export const GET = withRateLimit(
           orderBy: { createdAt: "desc" },
           take: 1000,
         }),
-        user.name
-          ? prisma.job.findMany({
-              where: { organizationId, installerName: user.name },
-              select: {
-                id: true,
-                jobNumber: true,
-                type: true,
-                status: true,
-                scheduledDate: true,
-                createdAt: true,
-              },
-              orderBy: { scheduledDate: "desc" },
-              take: 500,
-            })
-          : Promise.resolve([]),
+        prisma.job.findMany({
+          where: { organizationId, installerId: userId },
+          select: {
+            id: true,
+            jobNumber: true,
+            type: true,
+            status: true,
+            scheduledDate: true,
+            createdAt: true,
+          },
+          orderBy: { scheduledDate: "desc" },
+          take: 500,
+        }),
       ]);
 
       await logAudit(
@@ -122,7 +121,7 @@ export const GET = withRateLimit(
       });
     } catch (error) {
       logger.error("account.export_failed", { error });
-      return NextResponse.json({ error: "Failed to export account data" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to export account data", instance: "/api/account/export" });
     }
   },
   { limit: 10, failClosed: true },
