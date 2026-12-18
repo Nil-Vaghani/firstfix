@@ -303,11 +303,68 @@ jobs:
         run: npm audit --omit=dev
         working-directory: .
 
+  docker-smoke:
+    name: Docker Build & Compose Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [lint-and-typecheck, prisma-validate]
+    env:
+      POSTGRES_USER: firstfix
+      POSTGRES_PASSWORD: ci-smoke-postgres-password
+      POSTGRES_DB: firstfix
+      NEXTAUTH_SECRET: ci-smoke-nextauth-secret-at-least-32-chars
+      NEXTAUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      S3_ACCESS_KEY_ID: firstfixminio
+      S3_SECRET_ACCESS_KEY: ci-smoke-minio-secret-key
+      S3_BUCKET_NAME: firstfix-photos
+      CRON_SECRET: ci-smoke-cron-secret-value
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Start Postgres & MinIO and build app image
+        run: docker compose up -d --build
+
+      - name: Apply Prisma migrations to compose Postgres
+        run: |
+          NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' $(docker compose ps -q postgres))
+          docker run --rm --network "$NETWORK" \
+            -v "$(pwd)/prisma:/app/prisma" -w /app \
+            -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
+            -e DIRECT_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
+            node:20.18.1-alpine npx --yes prisma@6.19.3 migrate deploy
+
+      - name: Wait for /api/readyz
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/readyz > /dev/null; then
+              echo "Compose app ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Smoke test first-org registration
+        run: |
+          STATUS=$(curl -s -o /tmp/reg.json -w "%{http_code}" -X POST http://localhost:3000/api/register \
+            -H "Content-Type: application/json" \
+            -d '{"email":"admin@smoke.example","password":"SmokePassword123!","name":"Smoke Admin","organizationName":"Smoke Org","organizationSlug":"smoke-org"}')
+          echo "Register status: $STATUS"
+          test "$STATUS" -eq 201
+
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose down -v
+
   summary:
     name: CI Summary
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [lint-and-typecheck, prisma-validate, test, build, secret-scan, dependency-audit]
+    needs: [lint-and-typecheck, prisma-validate, test, build, secret-scan, dependency-audit, docker-smoke]
 
     steps:
       - name: Publish CI results

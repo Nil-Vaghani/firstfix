@@ -23,6 +23,7 @@ const storageOrigins = Array.from(
 ).join(" ");
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     return [
