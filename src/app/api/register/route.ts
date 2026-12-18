@@ -1,5 +1,6 @@
 "use strict";
 
+import { Prisma } from "@prisma/client";
 import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -153,7 +154,11 @@ export async function POST(request: NextRequest) {
           }
 
           return { organization: org, user: usr };
-        });
+        },
+        !unconditionallyOpen
+          ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+          : undefined,
+        );
 
         if (rawVerifyToken) {
           try {
@@ -188,16 +193,20 @@ export async function POST(request: NextRequest) {
         if (createError instanceof Error && createError.message === "REGISTRATION_DISABLED") {
           return NextResponse.json({ message: "Public registration is disabled" }, { status: 403 });
         }
-        // Handle database-level unique constraint violation (race condition)
+        // Handle database-level unique constraint / serialization conflict (race condition)
         if (
           typeof createError === "object" &&
           createError !== null &&
-          "code" in createError &&
-          ((createError as { code?: unknown }).code === "P2003" ||
-            (createError as { code?: unknown }).code === "P2002")
+          "code" in createError
         ) {
-          // P2002 = Unique constraint failed (email or organization slug already registered)
-          return NextResponse.json({ message: "Email or organization slug already registered" }, { status: 409 });
+          const code = (createError as { code?: unknown }).code;
+          if (code === "P2034" && !unconditionallyOpen) {
+            return NextResponse.json({ message: "Public registration is disabled" }, { status: 403 });
+          }
+          if (code === "P2003" || code === "P2002" || code === "P2034") {
+            // P2002 = Unique constraint failed (email or organization slug already registered)
+            return NextResponse.json({ message: "Email or organization slug already registered" }, { status: 409 });
+          }
         }
         // Re-throw unexpected errors
         throw createError;
