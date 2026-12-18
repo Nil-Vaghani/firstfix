@@ -13,6 +13,7 @@ export interface SessionUser {
   role: UserRole;
   organizationId: string;
   organizationSlug: string;
+  tokenVersion?: number;
 }
 
 export interface AuthSession {
@@ -195,6 +196,7 @@ export async function validateCredentials(rawEmail: string, password: string): P
     role: user.role as UserRole,
     organizationId: user.organizationId,
     organizationSlug: user.organization.slug,
+    tokenVersion: user.tokenVersion,
   };
 }
 
@@ -275,6 +277,7 @@ export async function registerUser(data: {
     role: user.role as UserRole,
     organizationId: user.organizationId,
     organizationSlug: user.organization.slug,
+    tokenVersion: user.tokenVersion,
   };
 }
 

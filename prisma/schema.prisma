@@ -70,6 +70,7 @@ model User {
   lastLoginAt    DateTime?
   failedLoginAttempts Int   @default(0)
   lockedUntil    DateTime?
+  tokenVersion   Int       @default(0)
 
   accounts       Account[]
   sessions       Session[]

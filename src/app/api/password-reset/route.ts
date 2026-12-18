@@ -157,6 +157,7 @@ export async function PUT(request: NextRequest) {
             passwordHash,
             failedLoginAttempts: 0,
             lockedUntil: null,
+            tokenVersion: { increment: 1 },
           },
         }),
         prisma.verificationToken.delete({ where: { token: tokenHash } }),
