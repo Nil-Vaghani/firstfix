@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { sendVerificationEmail } from "@/lib/email";
 import { withRateLimit } from "@/lib/rate-limit";
 import { logAnonymousAudit } from "@/lib/audit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 const resendSchema = z.object({
@@ -24,15 +25,15 @@ export async function POST(request: NextRequest) {
       try {
         body = await innerRequest.json();
       } catch {
-        return NextResponse.json({ message: "Invalid JSON payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid JSON payload", instance: "/api/verify-email/resend" });
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return NextResponse.json({ message: "Invalid request payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid request payload", instance: "/api/verify-email/resend" });
       }
 
       const parsed = resendSchema.safeParse(body);
       if (!parsed.success) {
-        return NextResponse.json({ message: "Email is required" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Email is required", instance: "/api/verify-email/resend" });
       }
 
       const { email } = parsed.data;
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(NORMALIZED_OK, { status: 200 });
     } catch (error) {
       logger.error("verify_email.resend_failed", { error });
-      return NextResponse.json({ message: "Failed to process request" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to process request", instance: "/api/verify-email/resend" });
     }
   }, { limit: 5, failClosed: true })(request);
 }

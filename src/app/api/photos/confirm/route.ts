@@ -6,6 +6,7 @@ import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
@@ -16,17 +17,17 @@ export async function POST(request: NextRequest) {
       if (csrfError) return csrfError;
       // Check R2 configuration
       if (!isR2Configured()) {
-        return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
+        return problemResponse({ status: 503, detail: "Photo storage not configured", instance: "/api/photos/confirm" });
       }
 
       // Authentication & authorization
       const session = await getServerSession();
       if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/photos/confirm" });
       }
 
       if (!hasInstallerOrAboveRole(session.user.role)) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/photos/confirm" });
       }
 
       const orgId = session.user.organizationId;
@@ -37,15 +38,15 @@ export async function POST(request: NextRequest) {
       try {
         body = await innerRequest.json();
       } catch {
-        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid JSON payload", instance: "/api/photos/confirm" });
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid request payload", instance: "/api/photos/confirm" });
       }
       const { photoId } = body as Record<string, unknown>;
 
       if (typeof photoId !== "string" || !photoId) {
-        return NextResponse.json({ error: "Missing required field: photoId" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Missing required field: photoId", instance: "/api/photos/confirm" });
       }
 
       // Find the photo asset
@@ -60,12 +61,12 @@ export async function POST(request: NextRequest) {
       });
 
       if (!photoAsset) {
-        return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Photo not found", instance: "/api/photos/confirm" });
       }
 
       // Verify the photo belongs to the user's organization
       if (photoAsset.organizationId !== orgId) {
-        return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Photo not found", instance: "/api/photos/confirm" });
       }
 
       // Verify the photo is in PENDING state (not already confirmed or failed).
@@ -79,29 +80,30 @@ export async function POST(request: NextRequest) {
         });
       }
       if (photoAsset.status !== PhotoStatus.PENDING) {
-        return NextResponse.json(
-          { error: "Photo cannot be confirmed in its current state. Re-authorize the upload to retry." },
-          { status: 409 },
-        );
+        return problemResponse({
+          status: 409,
+          detail: "Photo cannot be confirmed in its current state. Re-authorize the upload to retry.",
+          instance: "/api/photos/confirm",
+        });
       }
 
       // Verify job is still editable (authoritative rule — agrees with server actions)
       if (!(EDITABLE_STATUSES as readonly string[]).includes(photoAsset.checkItem?.job.status || "")) {
-        return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
+        return problemResponse({ status: 422, detail: "Job is locked and cannot be edited", instance: "/api/photos/confirm" });
       }
 
       // Verify installer is assigned to this job (immutable installerId check)
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
         if (!photoAsset.checkItem?.job.installerId || photoAsset.checkItem.job.installerId !== userId) {
-          return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
+          return problemResponse({ status: 403, detail: "You are not assigned to this job", instance: "/api/photos/confirm" });
         }
       }
 
       // The temp object key is stored in photoAsset.objectKey
       const tempObjectKey = photoAsset.objectKey;
       if (!tempObjectKey || !tempObjectKey.includes("/temp/")) {
-        return NextResponse.json({ error: "Invalid photo state" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid photo state", instance: "/api/photos/confirm" });
       }
 
       // Verify the object exists in R2 and get its metadata (includes magic bytes validation).
@@ -112,12 +114,12 @@ export async function POST(request: NextRequest) {
         metadata = await verifyUploadedObject(tempObjectKey);
       } catch (error) {
         if (error instanceof StorageUnavailableError) {
-          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+          return problemResponse({ status: 503, detail: "Photo storage temporarily unavailable, please retry", instance: "/api/photos/confirm" });
         }
         throw error;
       }
       if (!metadata) {
-        return NextResponse.json({ error: "Uploaded object not found in storage or invalid image format" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Uploaded object not found in storage or invalid image format", instance: "/api/photos/confirm" });
       }
 
       // Validate object size is within allowed limit. Only a successfully-read
@@ -128,19 +130,19 @@ export async function POST(request: NextRequest) {
         sizeValidation = await validateObjectSize(tempObjectKey);
       } catch (error) {
         if (error instanceof StorageUnavailableError) {
-          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+          return problemResponse({ status: 503, detail: "Photo storage temporarily unavailable, please retry", instance: "/api/photos/confirm" });
         }
         throw error;
       }
       if (sizeValidation.notFound) {
-        return NextResponse.json({ error: sizeValidation.error }, { status: 404 });
+        return problemResponse({ status: 404, detail: sizeValidation.error ?? "Uploaded object not found", instance: "/api/photos/confirm" });
       }
       if (!sizeValidation.valid) {
         await prisma.photoAsset.update({
           where: { id: photoId },
           data: { status: PhotoStatus.FAILED },
         });
-        return NextResponse.json({ error: sizeValidation.error }, { status: 400 });
+        return problemResponse({ status: 400, detail: sizeValidation.error ?? "Invalid file size", instance: "/api/photos/confirm" });
       }
 
       // Use the validated metadata size (already confirmed within limit)
@@ -152,7 +154,7 @@ export async function POST(request: NextRequest) {
           where: { id: photoId },
           data: { status: PhotoStatus.FAILED },
         });
-        return NextResponse.json({ error: "Uploaded file is empty" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Uploaded file is empty", instance: "/api/photos/confirm" });
       }
 
       // Validate content type matches expected image types (preferring magic-byte inspection)
@@ -167,7 +169,7 @@ export async function POST(request: NextRequest) {
           where: { id: photoId },
           data: { status: PhotoStatus.FAILED },
         });
-        return NextResponse.json({ error: "Invalid file type after upload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid file type after upload", instance: "/api/photos/confirm" });
       }
 
       // Generate final immutable object key (deterministic: the reconciler
@@ -188,12 +190,12 @@ export async function POST(request: NextRequest) {
         promoted = await promoteToFinalKey(tempObjectKey, finalObjectKey);
       } catch (error) {
         if (error instanceof StorageUnavailableError) {
-          return NextResponse.json({ error: "Photo storage temporarily unavailable, please retry" }, { status: 503 });
+          return problemResponse({ status: 503, detail: "Photo storage temporarily unavailable, please retry", instance: "/api/photos/confirm" });
         }
         throw error;
       }
       if (!promoted) {
-        return NextResponse.json({ error: "Uploaded object no longer available, please retry the upload" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Uploaded object no longer available, please retry the upload", instance: "/api/photos/confirm" });
       }
 
       // Delete temp object after successful promotion. The result is tracked:
@@ -275,10 +277,10 @@ export async function POST(request: NextRequest) {
       // Lost a race with abandoned-upload cleanup (record claimed first).
       // The temp object is gone; the client must authorize a fresh upload.
       if (error instanceof Error && error.message === "PHOTO_CONFIRM_CONFLICT") {
-        return NextResponse.json({ error: "Photo upload expired, please retry" }, { status: 409 });
+        return problemResponse({ status: 409, detail: "Photo upload expired, please retry", instance: "/api/photos/confirm" });
       }
       logger.error("photos.confirm_failed", { error });
-      return NextResponse.json({ error: "Failed to confirm upload" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to confirm upload", instance: "/api/photos/confirm" });
     }
   }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }

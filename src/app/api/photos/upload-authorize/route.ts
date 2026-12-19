@@ -6,6 +6,7 @@ import { EDITABLE_STATUSES } from "@/lib/domain";
 import { requireCsrf, setCsrfCookie } from "@/lib/csrf";
 import { PhotoStatus } from "@prisma/client";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 /** True for Prisma unique-constraint violations (e.g. concurrent creates). */
@@ -25,17 +26,17 @@ export async function POST(request: NextRequest) {
       if (csrfError) return csrfError;
       // Check R2 configuration
       if (!isR2Configured()) {
-        return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
+        return problemResponse({ status: 503, detail: "Photo storage not configured", instance: "/api/photos/upload-authorize" });
       }
 
       // Authentication & authorization
       const session = await getServerSession();
       if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/photos/upload-authorize" });
       }
 
       if (!hasInstallerOrAboveRole(session.user.role)) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/photos/upload-authorize" });
       }
 
       const orgId = session.user.organizationId;
@@ -46,10 +47,10 @@ export async function POST(request: NextRequest) {
       try {
         body = await innerRequest.json();
       } catch {
-        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid JSON payload", instance: "/api/photos/upload-authorize" });
       }
       if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid request payload", instance: "/api/photos/upload-authorize" });
       }
 
       const { checkId, contentType, fileSize, filename: rawFilename } = body as Record<string, unknown>;
@@ -63,18 +64,18 @@ export async function POST(request: NextRequest) {
         typeof rawFilename !== "string" ||
         !rawFilename
       ) {
-        return NextResponse.json({ error: "Missing required fields: checkId, contentType, fileSize, filename" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Missing required fields: checkId, contentType, fileSize, filename", instance: "/api/photos/upload-authorize" });
       }
 
       const filename = rawFilename.replace(/[\r\n\0/\\]+/g, "_").trim().slice(0, 120);
       if (!filename) {
-        return NextResponse.json({ error: "Invalid filename" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid filename", instance: "/api/photos/upload-authorize" });
       }
 
       // Validate file type and size
       const validation = validateFileUpload({ type: contentType, size: fileSize });
       if (!validation.valid) {
-        return NextResponse.json({ error: validation.error }, { status: 400 });
+        return problemResponse({ status: 400, detail: validation.error ?? "Invalid file upload", instance: "/api/photos/upload-authorize" });
       }
 
       // Verify check exists and belongs to user's organization
@@ -87,17 +88,17 @@ export async function POST(request: NextRequest) {
       });
 
       if (!check) {
-        return NextResponse.json({ error: "Check not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Check not found", instance: "/api/photos/upload-authorize" });
       }
 
       // Verify job is editable (authoritative rule — agrees with server actions)
       if (!(EDITABLE_STATUSES as readonly string[]).includes(check.job.status)) {
-        return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
+        return problemResponse({ status: 422, detail: "Job is locked and cannot be edited", instance: "/api/photos/upload-authorize" });
       }
 
       // Verify check is a PHOTO type
       if (check.type !== "PHOTO") {
-        return NextResponse.json({ error: "Check is not a photo type" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Check is not a photo type", instance: "/api/photos/upload-authorize" });
       }
 
       // Check if check already has a confirmed photo
@@ -106,7 +107,7 @@ export async function POST(request: NextRequest) {
           where: { id: check.photoId },
         });
         if (existingPhoto?.status === "CONFIRMED") {
-          return NextResponse.json({ error: "Check already has a confirmed photo" }, { status: 409 });
+          return problemResponse({ status: 409, detail: "Check already has a confirmed photo", instance: "/api/photos/upload-authorize" });
         }
       }
 
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
         if (!check.job.installerId || check.job.installerId !== userId) {
-          return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
+          return problemResponse({ status: 403, detail: "You are not assigned to this job", instance: "/api/photos/upload-authorize" });
         }
       }
 
@@ -201,7 +202,7 @@ export async function POST(request: NextRequest) {
       });
     } catch (error) {
       logger.error("photos.upload_authorize_failed", { error });
-      return NextResponse.json({ error: "Failed to create upload authorization" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to create upload authorization", instance: "/api/photos/upload-authorize" });
     }
   }, { limit: 20, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }
