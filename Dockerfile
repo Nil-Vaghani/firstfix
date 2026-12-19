@@ -1,5 +1,5 @@
 # Multi-stage production Dockerfile (pinned base image digest, non-root runtime)
-FROM node:20.18.1-alpine@sha256:24fb6aa7020d9a20b00d6da6d1714187c45ed00d1eb4adb01395843c338b9372 AS base
+FROM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS base
 RUN apk add --no-cache libc6-compat openssl
 
 FROM base AS deps
