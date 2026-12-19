@@ -414,11 +414,11 @@ describe("photo route RBAC enforcement", () => {
       postBody({ checkId: "check-1", contentType: "image/jpeg", fileSize: 1000, filename: "a.jpg" }),
     );
     expect(authRes.status).toBe(403);
-    expect(await authRes.json()).toEqual({ error: "Forbidden" });
+    expect(await authRes.json()).toMatchObject({ status: 403, detail: "Forbidden", error: "Forbidden" });
 
     const confirmRes = await confirm(postBody({ photoId: "photo-1" }));
     expect(confirmRes.status).toBe(403);
-    expect(await confirmRes.json()).toEqual({ error: "Forbidden" });
+    expect(await confirmRes.json()).toMatchObject({ status: 403, detail: "Forbidden", error: "Forbidden" });
 
     const deleteRes = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
     expect(deleteRes.status).toBe(403);

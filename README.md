@@ -4,7 +4,6 @@
 
 [![CI Checks](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml/badge.svg)](https://github.com/Nil-Vaghani/firstfix/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Nil-Vaghani/firstfix/badge)](https://scorecard.dev/viewer/?uri=github.com/Nil-Vaghani/firstfix)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/0/badge)](https://www.bestpractices.dev/) *(activate Best Practices ID once repo is public)*
 **Live Demo:** [https://firstfix-beta.vercel.app](https://firstfix-beta.vercel.app) *(or use 1-click demo logins locally)*
 
 ---
