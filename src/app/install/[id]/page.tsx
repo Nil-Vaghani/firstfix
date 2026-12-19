@@ -30,21 +30,11 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
   const orgId = await getServerOrgId();
   const userId = await getServerUserId();
 
-  // Get current user's name for assignment check
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true },
-  });
-
-  if (!user?.name) {
-    notFound();
-  }
-
   const job = await prisma.job.findFirst({
     where: {
       id,
       organizationId: orgId,
-      installerName: user.name,
+      installerId: userId,
     },
     // Photo relation carries only id/status for gate + preview state —
     // storage object keys never leave the server (view URLs are minted
@@ -81,7 +71,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
     checks: initialChecks,
     status: job.status,
     recordedDate: job.submittedAt ?? job.scheduledDate,
-    installerName: user.name,
+    installerName: job.installerName,
     verifierName,
     verifiedAt,
   });
@@ -109,7 +99,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
           <div className="col-span-2">
             <span className="font-bold">Address:</span> {job.building.street}, {formatCityStateZip(job.building.city, job.building.postalCode)} ({job.building.units} units)
           </div>
-          <div><span className="font-bold">Installer:</span> {user.name}</div>
+          <div><span className="font-bold">Installer:</span> {job.installerName}</div>
         </div>
       </div>
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-body">
@@ -189,7 +179,7 @@ export default async function InstallerJobPage({ params }: { params: Promise<{ i
         )}
         <div className="mt-12 grid grid-cols-2 gap-16">
           <div className="border-t border-slate-700 pt-2 text-xs">
-            <div className="font-bold text-slate-900">{user.name}</div>
+            <div className="font-bold text-slate-900">{job.installerName}</div>
             <div className="text-slate-500">Lead Technician / Authorized Installer Signature &amp; Date</div>
           </div>
           <div className="border-t border-slate-700 pt-2 text-xs">

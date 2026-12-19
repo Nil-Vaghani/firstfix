@@ -129,7 +129,7 @@ describe("SUBCONTRACTOR_MANAGER job & photo scoping (F-08)", () => {
       contentType: "image/jpeg",
       sizeBytes: 1024,
       checkItem: {
-        job: { id: "job-a", organizationId: "org-1", installerName: "Manager A" },
+        job: { id: "job-a", organizationId: "org-1", installerId: "mgr-a", installerName: "Manager A" },
       },
     });
 

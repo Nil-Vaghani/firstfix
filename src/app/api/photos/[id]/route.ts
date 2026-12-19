@@ -6,6 +6,7 @@ import { deleteObject, isR2Configured } from "@/lib/storage";
 import { requireCsrf } from "@/lib/csrf";
 import { EDITABLE_STATUSES } from "@/lib/domain";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 const photoIdSchema = z
@@ -27,24 +28,24 @@ export const DELETE = withRateLimit(
     if (csrfError) return csrfError;
     // Check R2 configuration
     if (!isR2Configured()) {
-      return NextResponse.json({ error: "Photo storage not configured" }, { status: 503 });
+      return problemResponse({ status: 503, detail: "Photo storage not configured" });
     }
 
     const { id: rawPhotoId } = await params;
     const parsedId = photoIdSchema.safeParse(rawPhotoId);
     if (!parsedId.success) {
-      return NextResponse.json({ error: "Invalid photo ID" }, { status: 400 });
+      return problemResponse({ status: 400, detail: "Invalid photo ID" });
     }
     const photoId = parsedId.data;
 
     // Authentication & authorization
     const session = await getServerSession();
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return problemResponse({ status: 401, detail: "Unauthorized" });
     }
 
     if (!hasInstallerOrAboveRole(session.user.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return problemResponse({ status: 403, detail: "Forbidden" });
     }
 
     const orgId = session.user.organizationId;
@@ -63,7 +64,7 @@ export const DELETE = withRateLimit(
     });
 
     if (!photoAsset) {
-      return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+      return problemResponse({ status: 404, detail: "Photo not found" });
     }
 
     // Authorization: check if user can delete this photo
@@ -73,26 +74,17 @@ export const DELETE = withRateLimit(
     // Can only delete if linked job is still editable (authoritative rule for all roles;
     // submitted/verified/closed evidence cannot be altered without a rework request).
     if (job && !(EDITABLE_STATUSES as readonly string[]).includes(job.status)) {
-      return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
+      return problemResponse({ status: 422, detail: "Job is locked and cannot be edited" });
     }
 
     if (!canManageAll) {
       // Installers can only delete their own uploads on assigned jobs
       if (photoAsset.uploadedById !== userId) {
-        return NextResponse.json({ error: "You can only delete your own photos" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "You can only delete your own photos" });
       }
 
-      let userName = session.user.name;
-      if (!userName) {
-        const user = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { name: true },
-        });
-        userName = user?.name ?? null;
-      }
-
-      if (!job || !userName || job.installerName !== userName) {
-        return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
+      if (!job || !job.installerId || job.installerId !== userId) {
+        return problemResponse({ status: 403, detail: "You are not assigned to this job" });
       }
     }
 
@@ -103,7 +95,7 @@ export const DELETE = withRateLimit(
     const deleted = await deleteObject(photoAsset.objectKey);
     if (!deleted) {
       logger.error("photos.r2_delete_failed", { photoId });
-      return NextResponse.json({ error: "Failed to delete photo, please retry" }, { status: 502 });
+      return problemResponse({ status: 502, detail: "Failed to delete photo, please retry" });
     }
 
     // Update check item to remove photo reference and unlock replacement upload
@@ -143,7 +135,7 @@ export const DELETE = withRateLimit(
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error("photos.delete_failed", { error });
-    return NextResponse.json({ error: "Failed to delete photo" }, { status: 500 });
+    return problemResponse({ status: 500, detail: "Failed to delete photo" });
   }
   },
   { limit: 20, failClosed: true }

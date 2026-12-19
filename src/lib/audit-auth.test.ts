@@ -21,11 +21,9 @@ jest.mock("@/lib/auth", () => ({
 
 import { logAudit } from "./audit";
 import { getServerSession } from "./server-auth";
-import { getSession as legacyGetSession } from "./auth";
 import { prisma } from "./db";
 
 const mockGetServerSession = getServerSession as jest.Mock;
-const mockLegacyGetSession = legacyGetSession as jest.Mock;
 const mockCreate = prisma.auditLog.create as unknown as jest.Mock;
 
 beforeEach(() => {
@@ -58,7 +56,6 @@ describe("logAudit Auth.js attribution", () => {
         entityId: "job-1",
       }),
     });
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("skips silently when there is no authenticated session (no throw, no write)", async () => {
@@ -68,7 +65,6 @@ describe("logAudit Auth.js attribution", () => {
       logAudit({ action: "UPDATE_CHECK", entity: "CheckItem", entityId: "check-1" }),
     ).resolves.toBeUndefined();
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(mockLegacyGetSession).not.toHaveBeenCalled();
   });
 
   it("never trusts client-supplied actor fields — session is the only source", async () => {

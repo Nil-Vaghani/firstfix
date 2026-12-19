@@ -27,6 +27,7 @@ Existing status colors in `globals.css` (pass-green `#047857`, review-amber `#92
 
 Radius scale: 4 (sm), 8 (md), 12 (lg), 16 (xl).
 Spacing scale — 4px base: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80.
+`@theme` layout/type tokens (`src/app/globals.css`): `text-display-lg` (56/64), `text-display-md` (40/48), `text-h1-ops` (36/44), `text-h1-mobile` (32/40), `text-h2-landing` (30/38), `min-w-table-ops`, `min-w-table-scorecard`, `min-w-col-driver`, `min-w-search-box`.
 Elevation — hairline borders only by default. ONE soft shadow token allowed for modals/popovers. No glow, no shadow stacking, no blur chroma.
 
 ## Fonts (self-hosted)

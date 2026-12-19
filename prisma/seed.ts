@@ -192,6 +192,7 @@ async function main() {
         type: opts.type,
         status: opts.status,
         scheduledDate: opts.scheduled,
+        installerId: opts.installer === DEMO_INSTALLER_NAME ? installerUser.id : null,
         installerName: opts.installer,
         organizationId: org.id,
         buildingId: b.id,

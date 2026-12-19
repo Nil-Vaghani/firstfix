@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { isDemoMode } from "@/lib/demo-seed";
 import { requireCsrf } from "@/lib/csrf";
 import { getServerSession } from "@/lib/server-auth";
+import { getServerEnv } from "@/lib/env";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -12,8 +14,8 @@ export const dynamic = "force-dynamic";
 const ADMIN_ROLES = new Set(["ORG_ADMIN", "SUPER_ADMIN"]);
 
 function hasValidSeedBearer(request: NextRequest): boolean {
-  const secret =
-    process.env.SEED_SECRET || process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+  const env = getServerEnv();
+  const secret = env.SEED_SECRET || env.VERCEL_CRON_SECRET || env.CRON_SECRET;
   if (!secret) return false;
 
   const authHeader = request.headers.get("authorization");
@@ -27,10 +29,12 @@ function hasValidSeedBearer(request: NextRequest): boolean {
 
 export async function POST(request: NextRequest) {
   if (!isDemoMode()) {
-    return NextResponse.json(
-      { success: false, error: "Demo mode is disabled" },
-      { status: 403 },
-    );
+    return problemResponse({
+      status: 403,
+      detail: "Demo mode is disabled",
+      instance: "/api/seed",
+      extensions: { success: false },
+    });
   }
 
   const csrfError = requireCsrf(request);
@@ -40,10 +44,10 @@ export async function POST(request: NextRequest) {
   if (!authorizedBySecret) {
     const session = await getServerSession();
     if (!session) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/seed", extensions: { success: false } });
     }
     if (!ADMIN_ROLES.has(session.user.role)) {
-      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/seed", extensions: { success: false } });
     }
   }
 
@@ -65,6 +69,6 @@ export async function POST(request: NextRequest) {
     logger.error("seed.failed", {
       message: err instanceof Error ? err.message : "unknown",
     });
-    return NextResponse.json({ success: false, error: "Seed failed" }, { status: 500 });
+    return problemResponse({ status: 500, detail: "Seed failed", instance: "/api/seed", extensions: { success: false } });
   }
 }

@@ -44,8 +44,8 @@ describe("Health endpoints detail gating (F-15)", () => {
     expect(body.version).toBeDefined();
   });
 
-  it("keeps /api/healthz minimal without version or commitSha", async () => {
-    const res = await healthzGet(new NextRequest("http://localhost:3000/api/healthz"));
+  it("keeps /api/healthz strictly in-process without version, commitSha, or DB calls", async () => {
+    const res = await healthzGet();
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.status).toBe("ok");

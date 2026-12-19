@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { shellCopyForPath, shellActiveForPath } from "@/lib/shell-copy";
+import { brand } from "@/lib/brand";
 import { getContactEmail } from "@/lib/contact";
 import { ensureCsrfToken } from "@/lib/csrf-client";
 import { logoutAction } from "@/app/auth-actions";
@@ -65,7 +66,7 @@ export function ShellHeader({ userRole = null }: { userRole?: string | null }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-navy text-white" aria-hidden="true">
             <Check className="h-4.5 w-4.5" strokeWidth={3} />
           </span>
-          <span className="text-base font-bold tracking-tight text-ink">FirstFix</span>
+          <span className="text-base font-bold tracking-tight text-ink">{brand.name}</span>
         </Link>
         <nav aria-label={copy.navLabel} className="flex flex-wrap items-center justify-end gap-1.5 text-sm">
           {showOpsLink && (
@@ -160,18 +161,18 @@ export function ShellFooter() {
     <footer className="mt-auto border-t border-border-hairline bg-surface py-5 text-sm text-body">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4">
         <span>{copy.footer}</span>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/privacy" className="hover:text-ink transition-colors">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+          <Link href="/privacy" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:text-ink transition-colors">
             Privacy
           </Link>
           <span className="text-muted" aria-hidden="true">·</span>
-          <Link href="/terms" className="hover:text-ink transition-colors">
+          <Link href="/terms" className="inline-flex min-h-11 items-center rounded-lg px-2 hover:text-ink transition-colors">
             Terms &amp; Legal Notice
           </Link>
           {contactEmail && (
             <>
               <span className="text-muted" aria-hidden="true">·</span>
-              <a href={`mailto:${contactEmail}`} className="hover:text-ink transition-colors">
+              <a href={`mailto:${contactEmail}`} className="inline-flex min-h-11 items-center rounded-lg px-2 hover:text-ink transition-colors">
                 Contact
               </a>
             </>

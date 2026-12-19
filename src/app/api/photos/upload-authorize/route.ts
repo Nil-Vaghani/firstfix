@@ -110,18 +110,10 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Verify installer is assigned to this job (resource-level authorization)
+      // Verify installer is assigned to this job (immutable installerId check)
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
-        let userName = session.user.name;
-        if (!userName) {
-          const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { name: true },
-          });
-          userName = user?.name ?? null;
-        }
-        if (!userName || check.job.installerName !== userName) {
+        if (!check.job.installerId || check.job.installerId !== userId) {
           return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
         }
       }

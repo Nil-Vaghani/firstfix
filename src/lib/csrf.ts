@@ -29,6 +29,7 @@
 
 import { timingSafeEqual } from "crypto";
 import { NextResponse } from "next/server";
+import { problemResponse } from "./errors";
 
 export const CSRF_COOKIE_NAME = "firstfix_csrf";
 export const CSRF_HEADER_NAME = "x-csrf-token";
@@ -115,7 +116,7 @@ export function verifyCsrfRequest(request: Request): boolean {
  */
 export function requireCsrf(request: Request): NextResponse | null {
   if (!verifyCsrfRequest(request)) {
-    return NextResponse.json({ error: "Invalid CSRF token" }, { status: 403 });
+    return problemResponse({ status: 403, detail: "Invalid CSRF token" });
   }
   return null;
 }

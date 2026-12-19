@@ -28,4 +28,14 @@ describe("proxy request-id propagation and route protection", () => {
     expect(res.headers.get("x-request-id")).toBe("trace-42");
     expect(res.headers.get("location")).toContain("/login?callbackUrl=%2Fops");
   });
+
+  it("attaches a unique nonce-based Content-Security-Policy header on every response", () => {
+    const r1 = proxy(new NextRequest("http://localhost:3000/"));
+    const r2 = proxy(new NextRequest("http://localhost:3000/"));
+    const csp1 = r1.headers.get("Content-Security-Policy") ?? "";
+    const csp2 = r2.headers.get("Content-Security-Policy") ?? "";
+    expect(csp1).toContain("'nonce-");
+    expect(csp1).toContain("'strict-dynamic'");
+    expect(csp1).not.toEqual(csp2);
+  });
 });

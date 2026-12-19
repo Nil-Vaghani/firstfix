@@ -143,7 +143,9 @@ describe("Demo-mode security enforcement", () => {
       );
       expect(response.status).toBe(403);
       const data = await response.json();
-      expect(data).toEqual({
+      expect(data).toMatchObject({
+        status: 403,
+        detail: "Demo mode is disabled",
         success: false,
         error: "Demo mode is disabled",
       });

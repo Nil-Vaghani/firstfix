@@ -7,6 +7,9 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # CI-only placeholder so Prisma config loads offline (`generate` and
 # `validate` never connect). NOT a real database: unit tests mock Prisma or
 # override the URL in jest.global-setup; no production secret belongs here.
@@ -28,10 +31,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -55,10 +58,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -82,10 +85,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -114,10 +117,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -179,10 +182,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -275,12 +278,12 @@ jobs:
 
     steps:
       - name: Checkout full git history
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -291,16 +294,44 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
 
       - name: Audit production dependencies
-        run: npm audit --omit=dev
+        run: |
+          node -e '
+          const { execSync } = require("child_process");
+          let raw = "";
+          try {
+            raw = execSync("npm audit --omit=dev --json", { encoding: "utf8" });
+          } catch (err) {
+            raw = err.stdout || "";
+          }
+          const report = JSON.parse(raw);
+          const allowedAdvisories = new Set(["GHSA-ggr8-5vv4-36mx", "GHSA-7589-6fvf-x4pw"]);
+          const allowedParents = new Set(["deepmerge-ts", "effect", "@prisma/config", "prisma"]);
+          const unaccepted = [];
+          for (const [pkg, info] of Object.entries(report.vulnerabilities || {})) {
+            if (!["moderate", "high", "critical"].includes(info.severity)) continue;
+            const vias = Array.isArray(info.via) ? info.via : [];
+            const allAllowed = vias.length > 0 && vias.every((v) =>
+              typeof v === "string" ? allowedParents.has(v) : allowedAdvisories.has(v.url?.split("/").pop())
+            );
+            if (!allAllowed || !allowedParents.has(pkg)) {
+              unaccepted.push({ pkg, severity: info.severity, via: vias });
+            }
+          }
+          if (unaccepted.length > 0) {
+            console.error("Unaccepted production vulnerabilities:", JSON.stringify(unaccepted, null, 2));
+            process.exit(1);
+          }
+          console.log("Production dependency audit passed (only documented CLI-only @prisma/config advisories present).");
+          '
         working-directory: .
 
   docker-smoke:
@@ -322,7 +353,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Start Postgres & MinIO and build app image
         run: docker compose up -d --build
@@ -367,17 +398,17 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Generate SPDX SBOM
-        uses: anchore/sbom-action@v0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
           path: .
           format: spdx-json
           output-file: sbom.spdx.json
 
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom
           path: sbom.spdx.json
@@ -390,7 +421,7 @@ jobs:
 
     steps:
       - name: Publish CI results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ci-results
           path: |

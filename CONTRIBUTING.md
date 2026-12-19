@@ -27,6 +27,12 @@ Thank you for your interest in contributing to FirstFix!
 
 ## Pull Request Requirements
 
+Install Git hooks locally (optional, matches CI checks):
+
+```bash
+npx lefthook install
+```
+
 Before opening a pull request, ensure all checks pass locally:
 
 ```bash

@@ -3,6 +3,7 @@ import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { ShellHeader, ShellMain, ShellFooter } from "@/components/ui/Shell";
 import { getServerSession } from "@/lib/server-auth";
 import { validateEnv } from "@/lib/env";
+import { brand } from "@/lib/brand";
 import "./globals.css";
 
 if (typeof window === "undefined") {
@@ -10,40 +11,38 @@ if (typeof window === "undefined") {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: brand.primaryColor,
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
-const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://firstfix.app").replace(/\/+$/, "");
-
 export const metadata: Metadata = {
-  metadataBase: new URL(appUrl),
+  metadataBase: new URL(brand.appUrl),
   title: {
-    default: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
-    template: "%s | FirstFix",
+    default: `${brand.name} — ${brand.tagline}`,
+    template: `%s | ${brand.name}`,
   },
   description:
     "Make repeat site visits and rework impossible to hide. A verification gate for field installs, plus first-time-fix analytics and subcontractor scorecards.",
   openGraph: {
     type: "website",
-    siteName: "FirstFix",
-    title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+    siteName: brand.name,
+    title: `${brand.name} — ${brand.tagline}`,
     description:
       "Server-enforced verification gates for field installs, first-time-fix analytics, and subcontractor scorecards.",
-    url: appUrl,
+    url: brand.appUrl,
   },
   twitter: {
     card: "summary",
-    title: "FirstFix — Contractor Quality for Heat-Pump Rollouts",
+    title: `${brand.name} — ${brand.tagline}`,
     description:
       "Server-enforced verification gates for field installs, first-time-fix analytics, and subcontractor scorecards.",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "FirstFix",
+    title: brand.name,
   },
 };
 

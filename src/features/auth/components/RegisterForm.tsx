@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { brand } from "@/lib/brand";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -268,7 +269,7 @@ export function RegisterForm() {
                 </label>
                 <div className="flex">
                   <span className="inline-flex items-center rounded-l-xl border border-r-0 border-border-hairline bg-surface-subtle px-3.5 py-2.5 text-xs font-mono font-medium text-body">
-                    firstfix.app/
+                    {brand.domain}/
                   </span>
                   <input
                     id="organizationSlug"
@@ -290,7 +291,7 @@ export function RegisterForm() {
                   />
                 </div>
                 {fieldErrors.organizationSlug && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.organizationSlug}</p>}
-                <p className="mt-1 text-xs text-body">Workspace URL: firstfix.app/{formData.organizationSlug || "slug"}</p>
+                <p className="mt-1 text-xs text-body">Workspace URL: {brand.domain}/{formData.organizationSlug || "slug"}</p>
               </div>
             </div>
           </div>

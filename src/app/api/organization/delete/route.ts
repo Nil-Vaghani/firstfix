@@ -7,6 +7,7 @@ import { getServerSession } from "@/lib/server-auth";
 import { requireCsrf } from "@/lib/csrf";
 import { withRateLimit } from "@/lib/rate-limit";
 import { deleteObject, isR2Configured } from "@/lib/storage";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -49,22 +50,22 @@ export const POST = withRateLimit(
 
       const session = await getServerSession();
       if (!session) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/organization/delete" });
       }
 
       if (session.user.role !== "ORG_ADMIN" && session.user.role !== "SUPER_ADMIN") {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        return problemResponse({ status: 403, detail: "Forbidden", instance: "/api/organization/delete" });
       }
 
       let body: unknown;
       try {
         body = await request.json();
       } catch {
-        return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "Invalid JSON payload", instance: "/api/organization/delete" });
       }
       const parsed = deleteOrgSchema.safeParse(body);
       if (!parsed.success) {
-        return NextResponse.json({ error: "confirmSlug is required" }, { status: 400 });
+        return problemResponse({ status: 400, detail: "confirmSlug is required", instance: "/api/organization/delete" });
       }
 
       const org = await prisma.organization.findUnique({
@@ -73,14 +74,15 @@ export const POST = withRateLimit(
       });
 
       if (!org) {
-        return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+        return problemResponse({ status: 404, detail: "Organization not found", instance: "/api/organization/delete" });
       }
 
       if (parsed.data.confirmSlug !== org.slug) {
-        return NextResponse.json(
-          { error: "Typed confirmation does not match organization slug" },
-          { status: 400 },
-        );
+        return problemResponse({
+          status: 400,
+          detail: "Typed confirmation does not match organization slug",
+          instance: "/api/organization/delete",
+        });
       }
 
       // 1. Delete all S3/R2 objects belonging to this organization first.
@@ -100,10 +102,11 @@ export const POST = withRateLimit(
           const ok = await deleteObject(key);
           if (!ok) {
             logger.error("organization.delete_storage_failed", { organizationId: org.id });
-            return NextResponse.json(
-              { error: "Failed to remove organization media from storage, please retry" },
-              { status: 502 },
-            );
+            return problemResponse({
+              status: 502,
+              detail: "Failed to remove organization media from storage, please retry",
+              instance: "/api/organization/delete",
+            });
           }
         }
       }
@@ -125,7 +128,7 @@ export const POST = withRateLimit(
       return response;
     } catch (error) {
       logger.error("organization.delete_failed", { error });
-      return NextResponse.json({ error: "Failed to delete organization" }, { status: 500 });
+      return problemResponse({ status: 500, detail: "Failed to delete organization", instance: "/api/organization/delete" });
     }
   },
   { limit: 3, failClosed: true },

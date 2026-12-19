@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { reconcilePhotoOrphans } from "@/lib/storage";
 import { pruneRateLimitCounters } from "@/lib/rate-limit";
 import { enforceDataRetention } from "@/lib/retention";
+import { getServerEnv } from "@/lib/env";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 // Server-only secret. Vercel Cron sends `Authorization: Bearer <secret>`
@@ -12,7 +14,8 @@ import { logger } from "@/lib/logger";
 // The route refuses to run when no secret is configured instead of
 // silently serving unauthenticated requests.
 function getCronSecret(): string | undefined {
-  return process.env.VERCEL_CRON_SECRET || process.env.CRON_SECRET;
+  const env = getServerEnv();
+  return env.VERCEL_CRON_SECRET || env.CRON_SECRET;
 }
 
 function isAuthorized(request: NextRequest, secret: string): boolean {
@@ -33,11 +36,11 @@ function isAuthorized(request: NextRequest, secret: string): boolean {
 export async function GET(request: NextRequest) {
   const secret = getCronSecret();
   if (!secret) {
-    return NextResponse.json({ error: "Cleanup not configured" }, { status: 503 });
+    return problemResponse({ status: 503, detail: "Cleanup not configured", instance: "/api/internal/cleanup" });
   }
 
   if (!isAuthorized(request, secret)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return problemResponse({ status: 401, detail: "Unauthorized", instance: "/api/internal/cleanup" });
   }
 
   try {
@@ -68,10 +71,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     logger.error("cleanup.route_failed", { error });
-    return NextResponse.json(
-      { error: "Failed to run cleanup" },
-      { status: 500 }
-    );
+    return problemResponse({ status: 500, detail: "Failed to run cleanup", instance: "/api/internal/cleanup" });
   }
 }
 

@@ -7,7 +7,6 @@
  * session, and a consistent legacy SameSite policy.
  */
 import { authConfig } from "./auth-config";
-import { getSessionCookieOptions } from "./auth";
 
 jest.mock("next-auth", () => ({
   __esModule: true,
@@ -68,19 +67,5 @@ describe("Auth.js deployment configuration", () => {
   it("keeps the 30-day JWT session required by the Credentials provider", () => {
     expect(authConfig.session?.strategy).toBe("jwt");
     expect(authConfig.session?.maxAge).toBe(60 * 60 * 24 * 30);
-  });
-});
-
-describe("legacy session cookie policy (consistent SameSite)", () => {
-  it("marks the session cookie HttpOnly + Strict + path-scoped", () => {
-    const opts = getSessionCookieOptions(false);
-    expect(opts).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
-    expect(opts.maxAge).toBe(60 * 60 * 24 * 30);
-  });
-
-  it("extends expiry for remember-me without weakening flags", () => {
-    const opts = getSessionCookieOptions(true);
-    expect(opts).toMatchObject({ httpOnly: true, sameSite: "strict", path: "/" });
-    expect(opts.maxAge).toBe(60 * 60 * 24 * 365);
   });
 });

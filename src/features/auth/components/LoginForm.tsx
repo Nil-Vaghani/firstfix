@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Check } from "lucide-react";
 import { DemoAccounts } from "@/features/auth/components/DemoAccounts";
+import { brand } from "@/lib/brand";
 
 export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
   const router = useRouter();
@@ -114,7 +115,7 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
           <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Sign in to <span className="text-brand-navy">FirstFix</span>
+          Sign in to <span className="text-brand-navy">{brand.name}</span>
         </h1>
         <p className="mt-1.5 text-xs text-body max-w-xs mx-auto font-medium">
           Quality verification for clean-energy heating rollouts

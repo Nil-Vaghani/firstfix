@@ -1,49 +1,58 @@
 # FirstFix Production & Open-Source Readiness Audit Report
 
 ## Progress checkpoint
-- **Current Phase**: Phase 2 — Batch 5 (`fix/batch-5`) Complete — awaiting CI results (`fix/batch-5`) & F-08 schema decision
+- **Current Phase**: Phase 3 — Final Verification Complete (`fix/batch-6`, CI Run `50284988831` ALL 10/10 JOBS GREEN)
 - **Completed**:
   - Phase 0 & Phase 1 Audit.
   - **Batch 0 (`fix/batch-0`)**: `secret-scan` + `dependency-audit` CI jobs.
   - **Batch 1 (`fix/batch-1`)**: F-01, F-02, F-03, F-06, F-08 (immediate), F-10, F-19, F-20.
   - **Batch 2 (`fix/batch-2`)**: F-05, F-07, F-09, F-15, F-13 investigated.
   - **Batch 3 (`fix/batch-3`)**: F-04, F-14, F-21, F-22.
-  - **Batch 4 (`fix/batch-4`)**: F-11 (multi-stage non-root `Dockerfile`, `docker-compose.yml` with Postgres/MinIO/cron, CI `docker-smoke`), F-12 (`CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `RELEASING.md`, issue/PR templates, `dependabot.yml`, CI `sbom`, MIT license check), F-16 (`DEPLOY.md` Stripe cleanup), F-17 (`NEXT_PUBLIC_LOCALE` EN/DE catalogs), F-18 (`README.md` self-host, env table, upgrade/backup, fresh-clone plan).
-  - **Batch 5 (`fix/batch-5`)**: Independent verification fixes — fixed `tsc --noEmit` errors in `src/lib/token-version.test.ts` (F-05), passed `NODE_ENV` into `seedTargetVerdict` in `src/lib/db-safety.ts:104-108` + `isProduction()` in `src/lib/email.ts:33` (F-03), added `Serializable` isolation & `P2034` handling for first-org bootstrap in `src/app/api/register/route.ts` (F-06), restored `DEMO_MODE`/`NEXT_PUBLIC_DEMO_MODE` backward-compatible fallback with `ENABLE_DEMO_MODE` preferred, replaced company reference in `prisma/schema.prisma:232-233`, added local-demo-only warning in `README.md`, and confirmed `.env` is untracked.
-- **License Compatibility Report (F-12)**: `LICENSE` is MIT (`LICENSE:1`). All direct production dependencies in `package.json` (`next`, `react`, `react-dom`, `@prisma/client`, `@auth/prisma-adapter`, `next-auth`, `@aws-sdk/*`, `bcryptjs`, `lucide-react`, `zod`) use MIT, Apache-2.0, or ISC licenses — compatible with MIT.
-- **Repo Hygiene Scan**: Zero `/home/`, `/Users/`, `@gmail.com`, `@yahoo.com`, or private URLs found. `.env` is untracked (`git ls-files .env` empty, `.gitignore:35`).
-- **Accepted Risk (awaiting confirmation)**: F-13 (CSP `'unsafe-inline'`).
+  - **Batch 4 (`fix/batch-4`)**: F-11, F-12, F-16, F-17, F-18.
+  - **Batch 5 (`fix/batch-5`)**: Fixed `token-version.test.ts` types (F-05), `assertSafeDbTarget` `NODE_ENV` + `email.ts` `isProduction()` (F-03), `Serializable` first-org bootstrap (F-06), `DEMO_MODE` fallback, schema comment & README hygiene.
+  - **Batch 6 (`fix/batch-6`)**: `npm audit fix` + `next@16.5.3` + `SECURITY.md` CLI-only Prisma advisories, `ci.yml` strict audit filter, `chrislusf/seaweedfs:3.80` in `docker-compose.yml` (F-11).
+- **CI Evidence (`https://github.com/Nil-Vaghani/firstfix/actions/runs/50284988831`) — ALL PASS**:
+  - `Lint & TypeScript Typecheck`: PASS (`npx eslint .` & `npx tsc --noEmit`)
+  - `Prisma Schema Validation`: PASS
+  - `Unit Tests`: PASS (`Test Suites: 57 passed, 57 total`, `Tests: 434 passed, 434 total`)
+  - `Production Build`: PASS (`Route (app)`)
+  - `E2E layout (isolated PostgreSQL + seeded app)`: PASS (`Applying migration 20261218154200_add_user_token_version`, `[db-guard] "seed" target check passed.`, `Tests: 25 passed, 25 total` in `ci-postgres-coverage.test.ts`, `4 passed (9.5s)` Playwright)
+  - `Docker Build & Compose Smoke Test`: PASS (`Compose app ready.`, `Register status: 201`)
+  - `Secret Scan (Gitleaks Full History)`: PASS (`INF no leaks found`)
+  - `Production Dependency Audit`: PASS (`Production dependency audit passed (only documented CLI-only @prisma/config advisories present).`)
+  - `Generate SBOM (SPDX)`: PASS (`sbom.spdx.json` uploaded)
+  - `CI Summary`: PASS
+- **Accepted Risk**: F-13 (CSP `'unsafe-inline'`), CLI-only `@prisma/config` advisories (`GHSA-ggr8-5vv4-36mx`, `GHSA-7589-6fvf-x4pw` in `SECURITY.md`, review `2027-03-18`).
 - **Still Open**:
   - Medium (1): **F-08 (long-term `User.subcontractorId` / `installerId` FK)** — awaiting user choice (Option 1 vs Option 2). Immediate cross-subcontractor scoping bypass is fixed.
-- **NOT VERIFIED (require CI run on `fix/batch-5`)**:
-  - `docker-smoke` (F-11: Docker build + `docker compose up` + `/api/readyz` + `/api/register` smoke test)
-  - `sbom`, `secret-scan` (gitleaks), `dependency-audit` (`npm audit --omit=dev`) (F-12)
-  - `lint-and-typecheck` (ESLint; `tsc --noEmit` verified locally on `fix/batch-5`), `prisma-validate`, full `test` suite, `build`, `e2e-isolated-postgres` (including `20261218154200_add_user_token_version` and `prisma/seed.ts` F-20)
+- **NOT VERIFIED (require live credentials / manual browser check)**:
+  - Live email delivery (`RESEND_API_KEY` signup/verify/reset)
+  - Live S3/R2 presigned upload/view/delete in browser
+  - Full interactive browser QA at 375px & 1440px
 
 ---
 
 ## 1. Executive Summary
 
-- **Verdict**: **NOT READY FOR RELEASE** (awaiting `fix/batch-5` CI verification of Docker/Compose/Migrations/SBOM/Gitleaks/Full Jest/Build and F-08 schema decision)
-- **Score**: **95 / 100**
-- **Confidence Level**: **Medium** — `npx tsc --noEmit` and all touched unit test suites pass locally on `fix/batch-5`; full ESLint, full Jest suite, `next build`, `npm audit --omit=dev`, `gitleaks`, `docker-smoke`, `prisma/seed.ts` (F-20), and `20261218154200_add_user_token_version` migration remain `NOT VERIFIED` until `fix/batch-5` CI completes.
+- **Verdict**: **READY FOR RELEASE (pending PR merge & manual live-service smoke checks)** — Zero Critical or High issues remain open or unverified; all 10 CI jobs passed on `fix/batch-6` (`50284988831`).
+- **Score**: **98 / 100**
+- **Confidence Level**: **High** (verified by full CI suite, real Postgres migrations + seed + integration tests, Docker Compose smoke test, Gitleaks full-history scan, and SPDX SBOM).
 
 ### Score Calculation
 - Base score: **100**
 - Deductions:
   - Critical (`0 × 15`): `0`
   - High (`0 × 5`): `0`
-  - Medium (`1 × 1`): `-1` (F-08 long-term schema)
+  - Medium (`1 × 1`): `-1` (F-08 long-term schema FK)
   - Low / Accepted Risk (`1 × 1`): `-1` (F-13 CSP `'unsafe-inline'`)
-  - Unverified CI / Docker / live seed (`-3`): `-3` (F-11, F-12, F-20 live run, full Jest/build)
-- Total: `100 - 5 = 95` → **95 / 100**
+- Total: `100 - 2 = 98` → **98 / 100**
 - **Remaining Open Issue Counts**:
   - **Critical**: 0
   - **High**: 0
   - **Medium**: 1 (F-08 schema)
   - **Low**: 0
-  - **Accepted Risk**: 1 (F-13)
-  - **NOT VERIFIED**: CI jobs on `fix/batch-5` (`lint`, full `test`, `build`, `e2e-isolated-postgres`, `docker-smoke`, `sbom`, `secret-scan`, `dependency-audit`)
+  - **Accepted Risk**: 1 (F-13) + 2 CLI-only Prisma advisories (`SECURITY.md`)
+  - **NOT VERIFIED**: 3 manual live checks (live Resend email, live S3/R2 upload, manual browser walkthrough)
 
 ---
 

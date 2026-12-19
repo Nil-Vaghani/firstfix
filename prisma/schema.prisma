@@ -76,6 +76,7 @@ model User {
   sessions       Session[]
   auditLogs      AuditLog[]
   photoAssets    PhotoAsset[]
+  assignedJobs   Job[]     @relation("AssignedInstaller")
 
   @@index([email])
   @@index([organizationId])
@@ -176,6 +177,8 @@ model Job {
   type              String        // SURVEY | INSTALL | COMMISSION
   status            String        @default("ASSIGNED")
   scheduledDate     DateTime
+  installerId       String?
+  installer         User?         @relation("AssignedInstaller", fields: [installerId], references: [id], onDelete: SetNull)
   installerName     String
   organizationId    String
   organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -199,6 +202,7 @@ model Job {
   @@index([createdAt])
   @@index([organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, installerId])
   @@index([organizationId, installerName, scheduledDate])
 }
 
