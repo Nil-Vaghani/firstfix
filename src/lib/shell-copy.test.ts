@@ -42,6 +42,13 @@ describe("shellCopyForPath", () => {
     expect(copy.footer).toContain("Quality Gate");
     expect(copy.navLabel).toBe("Primary");
   });
+
+  it("renders German shell when NEXT_PUBLIC_LOCALE=de", () => {
+    const copy = shellCopyForPath("/ops", { NEXT_PUBLIC_LOCALE: "de" });
+    expect(copy.opsLink).toBe("Operations");
+    expect(copy.installLink).toBe("Montage-App");
+    expect(copy.logout).toBe("Abmelden");
+  });
 });
 
 describe("shellActiveForPath", () => {

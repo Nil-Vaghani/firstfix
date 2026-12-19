@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["scripts/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "e2e/**/*.ts"],
+  "ignore": [
+    "src/lib/test-utils.ts",
+    "src/components/ui/MotionReveal.tsx",
+    "src/features/landing/components/SmoothScroll.tsx",
+    "src/lib/i18n.ts"
+  ],
+  "ignoreDependencies": ["tailwindcss", "dotenv", "@smithy/node-http-handler", "@types/bcryptjs"],
+  "ignoreExportsUsedInFile": true,
+  "exclude": ["exports", "types", "duplicates"]
+}

@@ -32,6 +32,14 @@ export const getServerSession = cache(async (): Promise<ServerSession | null> =>
 
   if (!user || user.status !== "ACTIVE") return null;
 
+  const sessionTokenVersion =
+    typeof (session.user as { tokenVersion?: unknown }).tokenVersion === "number"
+      ? (session.user as { tokenVersion: number }).tokenVersion
+      : null;
+  if (sessionTokenVersion !== null && sessionTokenVersion !== user.tokenVersion) {
+    return null;
+  }
+
   return {
     user: {
       id: user.id,

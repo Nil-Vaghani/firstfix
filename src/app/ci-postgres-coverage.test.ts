@@ -190,6 +190,7 @@ describeReal("ci postgres coverage (disposable service, synthetic fixtures)", ()
 
   async function makeJob(opts: {
     orgId: string;
+    installerId?: string | null;
     installerName: string;
     buildingId: string;
     subId: string;
@@ -205,12 +206,21 @@ describeReal("ci postgres coverage (disposable service, synthetic fixtures)", ()
       expectedMax?: number | null;
     }>;
   }) {
+    const resolvedInstallerId =
+      opts.installerId !== undefined
+        ? opts.installerId
+        : opts.installerName === installerDisplayName
+          ? opts.orgId === orgA
+            ? installerAId
+            : installerBId
+          : null;
     return prisma.job.create({
       data: {
         jobNumber: jobNumber(),
         type: "COMMISSION",
         status: opts.status,
         scheduledDate: new Date("2026-06-03"),
+        installerId: resolvedInstallerId,
         installerName: opts.installerName,
         organizationId: opts.orgId,
         buildingId: opts.buildingId,

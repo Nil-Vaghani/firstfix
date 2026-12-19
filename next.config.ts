@@ -1,40 +1,14 @@
 import type { NextConfig } from "next";
 
-const r2Origin = process.env.R2_ACCOUNT_ID
-  ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
-  : "";
-
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     return [
       {
         source: "/(.*)",
         headers: [
-          // Content Security Policy - narrow allowlist based on app requirements
-          // - 'self' for scripts/styles
-          // - data: for inline images (avatars, etc.)
-          // - R2 bucket for photo uploads (connect-src) and views (img-src)
-          // - 'unsafe-inline' only for Tailwind CSS
-          {
-            key: "Content-Security-Policy",
-            // Collapse interior whitespace: HTTP header values must be a
-            // single line (a bare `.trim()` leaves newlines, which makes Node
-            // reject every response with ERR_INVALID_CHAR).
-            value: `
-              default-src 'self';
-              script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""};
-              style-src 'self' 'unsafe-inline';
-              img-src 'self' data:${r2Origin ? ` ${r2Origin}` : ""};
-              font-src 'self';
-              connect-src 'self'${r2Origin ? ` ${r2Origin}` : ""}${process.env.NODE_ENV === "development" ? " ws: wss:" : ""};
-              frame-ancestors 'none';
-              base-uri 'self';
-              form-action 'self';
-            `
-              .replace(/\s+/g, " ")
-              .trim(),
-          },
+          // Content-Security-Policy is issued per-request with a fresh nonce in src/proxy.ts.
           // HTTP Strict Transport Security
           {
             key: "Strict-Transport-Security",

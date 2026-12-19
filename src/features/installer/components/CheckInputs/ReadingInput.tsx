@@ -129,7 +129,7 @@ export function ReadingInput({
             aria-label={deReading.inputLabel}
             aria-invalid={!isValid || undefined}
             aria-describedby={hintId}
-            className={`min-h-11 w-32 border-0 bg-transparent px-2 text-center text-lg font-bold tabular-nums text-ink transition-colors focus:outline-none focus:ring-0 ${
+            className={`min-h-11 w-32 border-0 bg-transparent px-2 text-center text-lg font-bold tabular-nums text-ink transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring rounded-lg ${
               !isValid && localValue ? "text-rework-rose" : ""
             } ${disabled ? "text-body cursor-not-allowed" : ""}`}
           />

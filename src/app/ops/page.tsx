@@ -165,7 +165,7 @@ export default async function OpsDashboard(props: {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border-hairline pb-4">
         <div>
-          <h1 className="text-2xl leading-tight sm:text-[36px] sm:leading-[44px] font-heading font-bold tracking-tight text-ink">
+          <h1 className="text-2xl leading-tight sm:text-h1-ops font-heading font-bold tracking-tight text-ink">
             Operations Dashboard
           </h1>
           <p className="mt-1 text-sm text-body">

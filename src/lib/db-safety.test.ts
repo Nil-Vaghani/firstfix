@@ -53,13 +53,20 @@ describe("seedTargetVerdict (fail-closed production guard)", () => {
     expect(verdict.allowed).toBe(true);
   });
 
-  it("never allows Vercel production, even with the opt-in flag set", () => {
-    const verdict = seedTargetVerdict({
+  it("never allows production (Vercel or NODE_ENV=production), even with the opt-in flag set", () => {
+    const vercelProd = seedTargetVerdict({
       DATABASE_URL: "postgresql://owner@ep-prod-xyz.neon.tech/neondb?sslmode=require",
       ALLOW_DEMO_SEED: "true",
       VERCEL_ENV: "production",
     });
-    expect(verdict.allowed).toBe(false);
+    expect(vercelProd.allowed).toBe(false);
+
+    const nodeProd = seedTargetVerdict({
+      DATABASE_URL: "postgresql://owner@ep-prod-xyz.neon.tech/neondb?sslmode=require",
+      ALLOW_DEMO_SEED: "true",
+      NODE_ENV: "production",
+    });
+    expect(nodeProd.allowed).toBe(false);
   });
 
   it("never leaks connection details in reasons", () => {
@@ -78,5 +85,18 @@ describe("assertSafeDbTarget", () => {
     expect(() =>
       assertSafeDbTarget({ DATABASE_URL: "postgresql://u:p@localhost:5432/firstfix" }, "seed"),
     ).not.toThrow();
+  });
+
+  it("throws when NODE_ENV=production even for localhost with ALLOW_DEMO_SEED=true", () => {
+    expect(() =>
+      assertSafeDbTarget(
+        {
+          DATABASE_URL: "postgresql://u:p@localhost:5432/firstfix",
+          ALLOW_DEMO_SEED: "true",
+          NODE_ENV: "production",
+        },
+        "seed",
+      ),
+    ).toThrow(/Unsafe "seed" target/);
   });
 });

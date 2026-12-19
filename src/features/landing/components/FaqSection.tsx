@@ -30,28 +30,30 @@ const FAQS = [
   },
 ] as const;
 
-export function FaqSection() {
+export function FaqSection({ showPilotCta = true }: { showPilotCta?: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
     <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
       <div className="lg:col-span-4">
-        <h2 className="font-heading text-[30px] leading-[38px] font-semibold tracking-tight text-ink">
+        <h2 className="font-heading text-h2-landing font-semibold tracking-tight text-ink">
           Frequently asked questions
         </h2>
         <p className="mt-3 text-base leading-relaxed text-body">
           Technical and operational details on the verification gate, photo validation, and A4 handover protocols.
         </p>
-        <p className="mt-4 text-sm text-body">
-          Planning a regional rollout?{" "}
-          <a
-            href="#pilot"
-            className="font-semibold text-ink underline decoration-border-hairline underline-offset-4 transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
-          >
-            Request a pilot
-          </a>
-          .
-        </p>
+        {showPilotCta && (
+          <p className="mt-4 text-sm text-body">
+            Planning a regional rollout?{" "}
+            <a
+              href="#pilot"
+              className="font-semibold text-ink underline decoration-border-hairline underline-offset-4 transition-opacity duration-150 hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              Request a pilot
+            </a>
+            .
+          </p>
+        )}
       </div>
 
       <div className="lg:col-span-8">

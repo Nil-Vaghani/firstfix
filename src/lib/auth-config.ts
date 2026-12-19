@@ -6,6 +6,7 @@ import { validateCredentials } from "@/lib/auth";
 import { checkLoginAllowed } from "@/lib/login-throttle";
 import { getClientIpFromHeaders } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
+import { isDemoMode } from "@/lib/demo-seed";
 
 declare module "next-auth" {
   interface Session {
@@ -14,6 +15,7 @@ declare module "next-auth" {
       role: string;
       organizationId: string;
       organizationSlug: string;
+      tokenVersion?: number;
     };
   }
 
@@ -21,6 +23,7 @@ declare module "next-auth" {
     role: string;
     organizationId: string;
     organizationSlug: string;
+    tokenVersion?: number;
   }
 }
 
@@ -66,13 +69,10 @@ export const authConfig: NextAuthConfig = {
         demoRole: { label: "Demo Role", type: "text" },
       },
       async authorize(credentials, req) {
-        const isDemoMode =
-          process.env.VERCEL_ENV !== "production" &&
-          (process.env.DEMO_MODE === "true" ||
-            process.env.NEXT_PUBLIC_DEMO_MODE === "true");
+        const demoEnabled = isDemoMode();
 
         if (credentials?.demoRole) {
-          if (!isDemoMode) {
+          if (!demoEnabled) {
             return null;
           }
           const role = credentials.demoRole as string;
@@ -112,6 +112,7 @@ export const authConfig: NextAuthConfig = {
             role: user.role,
             organizationId: user.organizationId,
             organizationSlug: user.organization?.slug ?? null,
+            tokenVersion: user.tokenVersion ?? 0,
           };
         }
 
@@ -121,7 +122,7 @@ export const authConfig: NextAuthConfig = {
 
         const email = credentials.email as string;
         const isDemo =
-          isDemoMode &&
+          demoEnabled &&
           Boolean(process.env.DEMO_DOMAIN && email.endsWith(`@${process.env.DEMO_DOMAIN}`));
 
         // Shared IP + account throttling backed by PostgreSQL. Denied
@@ -155,6 +156,7 @@ export const authConfig: NextAuthConfig = {
           role: user.role,
           organizationId: user.organizationId,
           organizationSlug: user.organizationSlug,
+          tokenVersion: user.tokenVersion ?? 0,
         };
       },
     }),
@@ -169,6 +171,7 @@ export const authConfig: NextAuthConfig = {
         token.role = user.role;
         token.organizationId = user.organizationId;
         token.organizationSlug = user.organizationSlug;
+        token.tokenVersion = user.tokenVersion ?? 0;
       }
       return token;
     },
@@ -178,6 +181,8 @@ export const authConfig: NextAuthConfig = {
         session.user.role = token.role as string;
         session.user.organizationId = token.organizationId as string;
         session.user.organizationSlug = token.organizationSlug as string;
+        session.user.tokenVersion =
+          typeof token.tokenVersion === "number" ? token.tokenVersion : 0;
       }
       return session;
     },

@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+.next
+test-results
+coverage
+review-shots*
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+AUDIT_REPORT.md

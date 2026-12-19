@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Check } from "lucide-react";
 import { DemoAccounts } from "@/features/auth/components/DemoAccounts";
+import { brand } from "@/lib/brand";
 
 export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
   const router = useRouter();
@@ -13,6 +14,7 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
   const rawCallbackUrl = searchParams.get("callbackUrl");
   const error = searchParams.get("error");
   const registered = searchParams.get("registered");
+  const verified = searchParams.get("verified");
   const reason = searchParams.get("reason");
   const reset = searchParams.get("reset");
 
@@ -113,7 +115,7 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
           <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Sign in to <span className="text-brand-navy">FirstFix</span>
+          Sign in to <span className="text-brand-navy">{brand.name}</span>
         </h1>
         <p className="mt-1.5 text-xs text-body max-w-xs mx-auto font-medium">
           Quality verification for clean-energy heating rollouts
@@ -136,6 +138,21 @@ export function LoginForm({ showDemoAccounts }: { showDemoAccounts: boolean }) {
         {registered === "success" && (
           <div role="status" className="mb-4 rounded-xl border border-success-border bg-success-bg p-3 text-xs font-semibold text-pass-green">
             Organization created successfully! Sign in below with your credentials.
+          </div>
+        )}
+
+        {registered === "verify" && (
+          <div role="status" className="mb-4 rounded-xl border border-info-border bg-info-bg p-3 text-xs font-semibold text-info-text">
+            Organization created! Check your email for a verification link before signing in.{" "}
+            <Link href="/verify-email" className="underline">
+              Resend link
+            </Link>
+          </div>
+        )}
+
+        {verified === "success" && (
+          <div role="status" className="mb-4 rounded-xl border border-success-border bg-success-bg p-3 text-xs font-semibold text-pass-green">
+            Email verified! You can now sign in below.
           </div>
         )}
 

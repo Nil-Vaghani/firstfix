@@ -35,9 +35,19 @@ function record(name: string, verdict: Verdict, detail: string) {
 }
 
 const accountId = process.env.R2_ACCOUNT_ID;
-const accessKeyId = process.env.R2_TEST_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID;
-const secretAccessKey = process.env.R2_TEST_SECRET_ACCESS_KEY || process.env.R2_SECRET_ACCESS_KEY;
-const bucket = process.env.R2_TEST_BUCKET_NAME || process.env.R2_BUCKET_NAME;
+const endpoint =
+  process.env.S3_ENDPOINT?.trim().replace(/\/+$/, "") ||
+  (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : undefined);
+const region = process.env.S3_REGION?.trim() || "auto";
+const forcePathStyle = process.env.S3_FORCE_PATH_STYLE === "true";
+const accessKeyId =
+  process.env.R2_TEST_ACCESS_KEY_ID || process.env.S3_ACCESS_KEY_ID || process.env.R2_ACCESS_KEY_ID;
+const secretAccessKey =
+  process.env.R2_TEST_SECRET_ACCESS_KEY ||
+  process.env.S3_SECRET_ACCESS_KEY ||
+  process.env.R2_SECRET_ACCESS_KEY;
+const bucket =
+  process.env.R2_TEST_BUCKET_NAME || process.env.S3_BUCKET_NAME || process.env.R2_BUCKET_NAME;
 const prefixBase = process.env.R2_TEST_PREFIX || "r2-live";
 const allowBucket = process.env.R2_LIVE_ALLOW_BUCKET;
 
@@ -47,8 +57,8 @@ function looksProduction(name: string): boolean {
 }
 
 async function main() {
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
-    record("setup", "blocked", "R2 test credentials not configured. Export R2_ACCOUNT_ID, R2_TEST_ACCESS_KEY_ID, R2_TEST_SECRET_ACCESS_KEY, R2_TEST_BUCKET_NAME (dedicated non-production bucket). No live test run.");
+  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) {
+    record("setup", "blocked", "S3/R2 test credentials not configured. Export S3_ENDPOINT (or R2_ACCOUNT_ID), R2_TEST_ACCESS_KEY_ID, R2_TEST_SECRET_ACCESS_KEY, R2_TEST_BUCKET_NAME (dedicated non-production bucket). No live test run.");
     printSummary();
     process.exit(2);
   }
@@ -61,8 +71,9 @@ async function main() {
   const runId = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   const prefix = `${prefixBase}/${runId}`;
   const client = new S3Client({
-    region: "auto",
-    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    region,
+    endpoint,
+    forcePathStyle,
     credentials: { accessKeyId, secretAccessKey },
   });
   const createdKeys: string[] = [];

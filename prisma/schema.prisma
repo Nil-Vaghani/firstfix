@@ -70,11 +70,13 @@ model User {
   lastLoginAt    DateTime?
   failedLoginAttempts Int   @default(0)
   lockedUntil    DateTime?
+  tokenVersion   Int       @default(0)
 
   accounts       Account[]
   sessions       Session[]
   auditLogs      AuditLog[]
   photoAssets    PhotoAsset[]
+  assignedJobs   Job[]     @relation("AssignedInstaller")
 
   @@index([email])
   @@index([organizationId])
@@ -175,6 +177,8 @@ model Job {
   type              String        // SURVEY | INSTALL | COMMISSION
   status            String        @default("ASSIGNED")
   scheduledDate     DateTime
+  installerId       String?
+  installer         User?         @relation("AssignedInstaller", fields: [installerId], references: [id], onDelete: SetNull)
   installerName     String
   organizationId    String
   organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -198,6 +202,7 @@ model Job {
   @@index([createdAt])
   @@index([organizationId])
   @@index([organizationId, status])
+  @@index([organizationId, installerId])
   @@index([organizationId, installerName, scheduledDate])
 }
 
@@ -229,7 +234,7 @@ model CheckItem {
 }
 
 // Every time someone is dispatched to the building for this job. More than one
-// visit = a Mehrfachanfahrt (the costly thing PAUL Tech named in its FY2024 report).
+// visit = a repeat site dispatch (Mehrfachanfahrt).
 model Visit {
   id     String   @id @default(cuid())
   jobId  String

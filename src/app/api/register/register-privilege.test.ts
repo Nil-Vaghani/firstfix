@@ -10,7 +10,7 @@
 jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(), create: jest.fn() },
-    organization: { findUnique: jest.fn(), create: jest.fn() },
+    organization: { findUnique: jest.fn(), create: jest.fn(), count: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -172,5 +172,53 @@ describe("public registration privilege", () => {
         }),
       }),
     );
+  });
+
+  it("rejects public registration with 403 when disabled and an organization already exists", async () => {
+    const prev = process.env.ALLOW_PUBLIC_REGISTRATION;
+    process.env.ALLOW_PUBLIC_REGISTRATION = "false";
+    (prisma.organization.count as unknown as jest.Mock).mockResolvedValue(1);
+
+    try {
+      const res = await POST(request(signup));
+      expect(res.status).toBe(403);
+      expect(prisma.organization.create).not.toHaveBeenCalled();
+    } finally {
+      if (prev === undefined) delete process.env.ALLOW_PUBLIC_REGISTRATION;
+      else process.env.ALLOW_PUBLIC_REGISTRATION = prev;
+    }
+  });
+
+  it("allows first-organization bootstrap when zero organizations exist even if registration is disabled", async () => {
+    const prev = process.env.ALLOW_PUBLIC_REGISTRATION;
+    process.env.ALLOW_PUBLIC_REGISTRATION = "false";
+    (prisma.organization.count as unknown as jest.Mock).mockResolvedValue(0);
+
+    try {
+      const res = await POST(request(signup));
+      expect(res.status).toBe(201);
+      expect(prisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.objectContaining({ isolationLevel: "Serializable" }),
+      );
+    } finally {
+      if (prev === undefined) delete process.env.ALLOW_PUBLIC_REGISTRATION;
+      else process.env.ALLOW_PUBLIC_REGISTRATION = prev;
+    }
+  });
+
+  it("rejects concurrent first-org bootstrap serialization conflict (P2034) with 403", async () => {
+    const prev = process.env.ALLOW_PUBLIC_REGISTRATION;
+    process.env.ALLOW_PUBLIC_REGISTRATION = "false";
+    (prisma.organization.count as unknown as jest.Mock).mockResolvedValue(0);
+    (prisma.$transaction as unknown as jest.Mock).mockRejectedValueOnce({ code: "P2034" });
+
+    try {
+      const res = await POST(request(signup));
+      expect(res.status).toBe(403);
+    } finally {
+      if (prev === undefined) delete process.env.ALLOW_PUBLIC_REGISTRATION;
+      else process.env.ALLOW_PUBLIC_REGISTRATION = prev;
+    }
   });
 });

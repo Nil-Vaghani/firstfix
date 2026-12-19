@@ -4,11 +4,12 @@ import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { hashPassword, validatePasswordStrength, MAX_PASSWORD_LENGTH } from "@/lib/password";
+import { hashPassword, validatePasswordStrength, isPasswordBreached, MAX_PASSWORD_LENGTH } from "@/lib/password";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 
 function hashResetToken(token: string): string {
@@ -131,13 +132,24 @@ export async function PUT(request: NextRequest) {
         return NextResponse.json({ message: passwordValidation.errors.join(". ") }, { status: 400 });
       }
 
+      if (await isPasswordBreached(password)) {
+        return NextResponse.json(
+          { message: "This password has appeared in a known data breach. Please choose a different password." },
+          { status: 400 },
+        );
+      }
+
       const tokenHash = hashResetToken(token);
       const verificationToken = await prisma.verificationToken.findUnique({
         where: { token: tokenHash },
       });
 
       if (!verificationToken || verificationToken.expires < new Date()) {
-        return NextResponse.json({ message: "Invalid reset token" }, { status: 400 });
+        return problemResponse({
+          status: 400,
+          detail: "Invalid reset token",
+          instance: "/api/password-reset",
+        });
       }
 
       const user = await prisma.user.findUnique({
@@ -157,6 +169,7 @@ export async function PUT(request: NextRequest) {
             passwordHash,
             failedLoginAttempts: 0,
             lockedUntil: null,
+            tokenVersion: { increment: 1 },
           },
         }),
         prisma.verificationToken.delete({ where: { token: tokenHash } }),

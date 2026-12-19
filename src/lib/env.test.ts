@@ -1,4 +1,9 @@
-import { validateEnv } from "./env";
+import {
+  isEmailVerificationRequired,
+  isProduction,
+  isPublicRegistrationAllowed,
+  validateEnv,
+} from "./env";
 
 describe("validateEnv", () => {
   const originalDatabaseUrl = process.env.DATABASE_URL;
@@ -70,5 +75,58 @@ describe("validateEnv", () => {
     process.env.DIRECT_DATABASE_URL = "postgresql://user:pass@host:5432/firstfix";
     process.env.NEXT_PUBLIC_APP_URL = "https://firstfix.app";
     expect(() => validateEnv()).not.toThrow();
+  });
+
+  it("treats NODE_ENV=production as production even without VERCEL_ENV", () => {
+    delete process.env.VERCEL_ENV;
+    expect(isProduction({ NODE_ENV: "production" })).toBe(true);
+    expect(isProduction({ VERCEL_ENV: "production" })).toBe(true);
+    expect(isProduction({ NODE_ENV: "development" })).toBe(false);
+  });
+
+  it("enforces ALLOW_PUBLIC_REGISTRATION default-closed in production except first-org bootstrap", () => {
+    expect(isPublicRegistrationAllowed(0, { NODE_ENV: "production" })).toBe(true);
+    expect(isPublicRegistrationAllowed(1, { NODE_ENV: "production" })).toBe(false);
+    expect(isPublicRegistrationAllowed(5, { NODE_ENV: "production", ALLOW_PUBLIC_REGISTRATION: "true" })).toBe(true);
+    expect(isPublicRegistrationAllowed(1, { NODE_ENV: "development", ALLOW_PUBLIC_REGISTRATION: "false" })).toBe(false);
+    expect(isPublicRegistrationAllowed(0, { NODE_ENV: "development", ALLOW_PUBLIC_REGISTRATION: "false" })).toBe(true);
+  });
+
+  it("defaults REQUIRE_EMAIL_VERIFICATION to true when RESEND_API_KEY is set and false otherwise", () => {
+    expect(isEmailVerificationRequired({})).toBe(false);
+    expect(isEmailVerificationRequired({ RESEND_API_KEY: "re_123" })).toBe(true);
+    expect(isEmailVerificationRequired({ RESEND_API_KEY: "re_123", REQUIRE_EMAIL_VERIFICATION: "false" })).toBe(false);
+    expect(isEmailVerificationRequired({ REQUIRE_EMAIL_VERIFICATION: "true" })).toBe(true);
+  });
+
+  it("rejects malformed URLs and short production secrets without echoing values", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        DIRECT_DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        NEXT_PUBLIC_APP_URL: "not-a-valid-url",
+        NEXTAUTH_SECRET: "short-secret",
+      }),
+    ).toThrow(/Invalid environment configuration/);
+
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        DIRECT_DATABASE_URL: "postgresql://user:pass@host:5432/firstfix",
+        NEXT_PUBLIC_APP_URL: "https://firstfix.app",
+        NEXTAUTH_SECRET: "super-secret-value-less-than-32",
+      }),
+    ).toThrow(/at least 32 characters/);
+  });
+
+  it("skips strict validation during next build phase", () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        NEXT_PHASE: "phase-production-build",
+      }),
+    ).not.toThrow();
   });
 });

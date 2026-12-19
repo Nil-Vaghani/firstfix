@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { brand } from "@/lib/brand";
 
-export function LandingFooter({ contactEmail }: { contactEmail: string | null }) {
+export function LandingFooter({
+  contactEmail,
+  showPilotCta = true,
+}: {
+  contactEmail: string | null;
+  showPilotCta?: boolean;
+}) {
   return (
     <footer className="border-t border-border-hairline bg-surface-subtle text-body">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -18,7 +25,7 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                 <Check className="h-4 w-4" strokeWidth={3} />
               </span>
               <span className="font-heading text-base font-bold tracking-tight text-ink">
-                FirstFix
+                {brand.name}
               </span>
             </Link>
             <p className="mt-2 text-sm leading-relaxed text-body">
@@ -88,21 +95,23 @@ export function LandingFooter({ contactEmail }: { contactEmail: string | null })
                     FAQ
                   </a>
                 </li>
-                <li>
-                  <a
-                    href="#pilot"
-                    className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
-                  >
-                    Request a Pilot
-                  </a>
-                </li>
+                {showPilotCta && (
+                  <li>
+                    <a
+                      href="#pilot"
+                      className="ff-footer-nudge -mx-2 inline-flex min-h-11 items-center rounded-md px-2 py-1 text-slate-600 transition-colors duration-150 ease-out hover:bg-slate-100 hover:text-slate-900 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+                    >
+                      Request a Pilot
+                    </a>
+                  </li>
+                )}
               </ul>
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-hairline py-5 text-xs text-muted">
-          <p className="tabular-nums">© 2026 FirstFix. All rights reserved.</p>
+          <p className="tabular-nums">© 2026 {brand.name}. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-6">
             <Link
               href="/privacy"

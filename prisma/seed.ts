@@ -96,8 +96,12 @@ async function main() {
     },
   });
 
-  // Create demo users
-  const passwordHash = await hashPassword("DemoPass123!");
+  // Create demo users (never hardcode passwords in source)
+  const demoPassword = process.env.DEMO_PASSWORD?.trim();
+  if (!demoPassword) {
+    throw new Error("[seed] DEMO_PASSWORD environment variable is required to seed demo accounts.");
+  }
+  const passwordHash = await hashPassword(demoPassword);
 
   // Single source of truth for the live-installer demo identity: the OPEN
   // ASSIGNED demo jobs below must use this name, because the installer app
@@ -188,6 +192,7 @@ async function main() {
         type: opts.type,
         status: opts.status,
         scheduledDate: opts.scheduled,
+        installerId: opts.installer === DEMO_INSTALLER_NAME ? installerUser.id : null,
         installerName: opts.installer,
         organizationId: org.id,
         buildingId: b.id,

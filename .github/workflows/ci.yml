@@ -7,6 +7,9 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # CI-only placeholder so Prisma config loads offline (`generate` and
 # `validate` never connect). NOT a real database: unit tests mock Prisma or
 # override the URL in jest.global-setup; no production secret belongs here.
@@ -28,10 +31,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -55,10 +58,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -82,10 +85,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -114,10 +117,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -173,15 +176,16 @@ jobs:
       NEXTAUTH_URL: http://localhost:3000
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       E2E_BASE_URL: http://localhost:3000
+      DEMO_PASSWORD: DemoPass123!
       E2E_INSTALLER_EMAIL: installer@demo.firstfix.app
       E2E_INSTALLER_PASSWORD: DemoPass123!
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
           cache: "npm"
@@ -267,15 +271,157 @@ jobs:
         run: kill "$(cat /tmp/firstfix-app.pid)" 2> /dev/null || true
         working-directory: .
 
+  secret-scan:
+    name: Secret Scan (Gitleaks Full History)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-audit:
+    name: Production Dependency Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Audit production dependencies
+        run: |
+          node -e '
+          const { execSync } = require("child_process");
+          let raw = "";
+          try {
+            raw = execSync("npm audit --omit=dev --json", { encoding: "utf8" });
+          } catch (err) {
+            raw = err.stdout || "";
+          }
+          const report = JSON.parse(raw);
+          const allowedAdvisories = new Set(["GHSA-ggr8-5vv4-36mx", "GHSA-7589-6fvf-x4pw"]);
+          const allowedParents = new Set(["deepmerge-ts", "effect", "@prisma/config", "prisma"]);
+          const unaccepted = [];
+          for (const [pkg, info] of Object.entries(report.vulnerabilities || {})) {
+            if (!["moderate", "high", "critical"].includes(info.severity)) continue;
+            const vias = Array.isArray(info.via) ? info.via : [];
+            const allAllowed = vias.length > 0 && vias.every((v) =>
+              typeof v === "string" ? allowedParents.has(v) : allowedAdvisories.has(v.url?.split("/").pop())
+            );
+            if (!allAllowed || !allowedParents.has(pkg)) {
+              unaccepted.push({ pkg, severity: info.severity, via: vias });
+            }
+          }
+          if (unaccepted.length > 0) {
+            console.error("Unaccepted production vulnerabilities:", JSON.stringify(unaccepted, null, 2));
+            process.exit(1);
+          }
+          console.log("Production dependency audit passed (only documented CLI-only @prisma/config advisories present).");
+          '
+        working-directory: .
+
+  docker-smoke:
+    name: Docker Build & Compose Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [lint-and-typecheck, prisma-validate]
+    env:
+      POSTGRES_USER: firstfix
+      POSTGRES_PASSWORD: ci-smoke-postgres-password
+      POSTGRES_DB: firstfix
+      NEXTAUTH_SECRET: ci-smoke-nextauth-secret-at-least-32-chars
+      NEXTAUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      S3_ACCESS_KEY_ID: firstfixminio
+      S3_SECRET_ACCESS_KEY: ci-smoke-minio-secret-key
+      S3_BUCKET_NAME: firstfix-photos
+      CRON_SECRET: ci-smoke-cron-secret-value
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Start Postgres & MinIO and build app image
+        run: docker compose up -d --build
+
+      - name: Apply Prisma migrations to compose Postgres
+        run: |
+          NETWORK=$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{end}}' $(docker compose ps -q postgres))
+          docker run --rm --network "$NETWORK" \
+            -v "$(pwd)/prisma:/app/prisma" -w /app \
+            -e DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
+            -e DIRECT_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public" \
+            node:20.18.1-alpine npx --yes prisma@6.19.3 migrate deploy
+
+      - name: Wait for /api/readyz
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/readyz > /dev/null; then
+              echo "Compose app ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs app
+          exit 1
+
+      - name: Smoke test first-org registration
+        run: |
+          STATUS=$(curl -s -o /tmp/reg.json -w "%{http_code}" -X POST http://localhost:3000/api/register \
+            -H "Content-Type: application/json" \
+            -d '{"email":"admin@smoke.example","password":"SmokePassword123!","name":"Smoke Admin","organizationName":"Smoke Org","organizationSlug":"smoke-org"}')
+          echo "Register status: $STATUS"
+          test "$STATUS" -eq 201
+
+      - name: Tear down compose stack
+        if: always()
+        run: docker compose down -v
+
+  sbom:
+    name: Generate SBOM (SPDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+
   summary:
     name: CI Summary
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [lint-and-typecheck, prisma-validate, test, build]
+    needs: [lint-and-typecheck, prisma-validate, test, build, secret-scan, dependency-audit, docker-smoke, sbom]
 
     steps:
       - name: Publish CI results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ci-results
           path: |

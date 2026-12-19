@@ -25,36 +25,18 @@ export default async function InstallerList(props: InstallerListPageProps) {
   const searchParams = await props.searchParams;
   const pageNum = Math.max(1, parseInt(searchParams.page || "1"));
 
-  await requireServerInstallerOrAbove();
+  const session = await requireServerInstallerOrAbove();
   const userId = await getServerUserId();
   const orgId = await getServerOrgId();
 
-  // Get current user's name for filtering assigned jobs
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { name: true },
-  });
-
-  if (!user?.name) {
-    return (
-      <div className="mx-auto w-full max-w-md space-y-6 md:max-w-2xl">
-        <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-          {deInstaller.profileIncomplete}
-        </div>
-      </div>
-    );
-  }
-
   // Fetch paginated jobs assigned to this installer within their organization.
-  // Both predicates come from the authenticated Auth.js session (user.name +
-  // organizationId) — never from client input — so an installer only ever
-  // sees jobs in their own organization, even if another organization reuses
-  // the same installer display name.
+  // Both predicates come from the authenticated Auth.js session (user.id +
+  // organizationId) — never from client input or mutable display names.
   // Checks include only the photo id/status needed for the gate counts —
   // never storage object keys.
   const jobs = await prisma.job.findMany({
     where: {
-      installerName: user.name,
+      installerId: userId,
       organizationId: orgId,
     },
     include: { checks: { include: { photo: { select: { id: true, status: true } } } }, building: true },
@@ -65,7 +47,7 @@ export default async function InstallerList(props: InstallerListPageProps) {
 
   // Get total count for pagination
   const total = await prisma.job.count({
-    where: { installerName: user.name, organizationId: orgId },
+    where: { installerId: userId, organizationId: orgId },
   });
 
   // Open = editable per the authoritative rule; agrees with server enforcement.
@@ -77,9 +59,9 @@ export default async function InstallerList(props: InstallerListPageProps) {
   return (
     <div className="mx-auto w-full max-w-md space-y-6 md:max-w-2xl" lang="en">
       <div className="border-b border-border-hairline pb-4">
-        <h1 className="text-[32px] leading-[40px] font-bold tracking-tight text-ink">My Jobs</h1>
+        <h1 className="text-h1-mobile font-bold tracking-tight text-ink">My Jobs</h1>
         <p className="mt-1 text-sm text-body">
-          {user.name} · {deInstaller.listSubtitle}
+          {session.user.name ?? session.user.email} · {deInstaller.listSubtitle}
         </p>
       </div>
 

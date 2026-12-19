@@ -52,6 +52,7 @@ const mockCount = prisma.job.count as unknown as jest.Mock;
 const OWN = {
   id: "job-own",
   jobNumber: "JOB-OWN-001",
+  installerId: "user-installer-1",
   installerName: "Installer One",
   organizationId: "org-1",
   status: "ASSIGNED",
@@ -63,6 +64,7 @@ const OWN = {
 const OTHER_ORG = {
   id: "job-other",
   jobNumber: "JOB-OTHER-999",
+  installerId: "user-installer-2",
   installerName: "Installer One", // same display name, different organization
   organizationId: "org-2",
   status: "ASSIGNED",
@@ -98,7 +100,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetUserId.mockResolvedValue("user-installer-1");
   mockGetOrgId.mockResolvedValue("org-1");
-  mockRequire.mockResolvedValue(undefined);
+  mockRequire.mockResolvedValue({
+    user: { id: "user-installer-1", email: "installer@example.com", name: "Installer One", role: "INSTALLER", organizationId: "org-1", organizationSlug: "demo" },
+  });
   mockUserFind.mockResolvedValue({ name: "Installer One" });
 
   // Fake database that honestly applies the where predicate, including
@@ -129,12 +133,12 @@ describe("installer job-list organization isolation", () => {
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ installerName: "Installer One", organizationId: "org-1" }),
+        where: expect.objectContaining({ installerId: "user-installer-1", organizationId: "org-1" }),
       }),
     );
     expect(mockCount).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ installerName: "Installer One", organizationId: "org-1" }),
+        where: expect.objectContaining({ installerId: "user-installer-1", organizationId: "org-1" }),
       }),
     );
     // The organization comes from the Auth.js session helper — the page

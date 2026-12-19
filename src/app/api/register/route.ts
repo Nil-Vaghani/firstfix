@@ -1,13 +1,22 @@
 "use strict";
 
+import { Prisma } from "@prisma/client";
+import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { hashPassword, validatePasswordStrength, MAX_PASSWORD_LENGTH } from "@/lib/password";
+import { hashPassword, validatePasswordStrength, isPasswordBreached, MAX_PASSWORD_LENGTH } from "@/lib/password";
 import { setCsrfCookie } from "@/lib/csrf";
 import { logAnonymousAudit } from "@/lib/audit";
 import { withRateLimit } from "@/lib/rate-limit";
+import { problemResponse } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { sendVerificationEmail } from "@/lib/email";
+import {
+  isEmailVerificationRequired,
+  isPublicRegistrationAllowed,
+  isPublicRegistrationUnconditionallyOpen,
+} from "@/lib/env";
 
 const registerSchema = z.object({
   email: z
@@ -43,6 +52,18 @@ export async function POST(request: NextRequest) {
   // limiting (10/min).
   return withRateLimit("register", async (innerRequest: NextRequest) => {
     try {
+      const unconditionallyOpen = isPublicRegistrationUnconditionallyOpen();
+      if (!unconditionallyOpen) {
+        const orgCount = await prisma.organization.count();
+        if (!isPublicRegistrationAllowed(orgCount)) {
+          return problemResponse({
+            status: 403,
+            detail: "Public registration is disabled",
+            instance: "/api/register",
+          });
+        }
+      }
+
       let body: unknown;
       try {
         body = await innerRequest.json();
@@ -66,7 +87,15 @@ export async function POST(request: NextRequest) {
       const parsed = registerSchema.safeParse(raw);
       if (!parsed.success) {
         const message = parsed.error.issues[0]?.message || "Invalid request payload";
-        return NextResponse.json({ message }, { status: 400 });
+        return problemResponse({
+          status: 422,
+          detail: message,
+          instance: "/api/register",
+          errors: parsed.error.issues.map((i) => ({
+            field: i.path.join(".") || undefined,
+            message: i.message,
+          })),
+        });
       }
 
       const { email, password, name, organizationName, organizationSlug } = parsed.data;
@@ -74,6 +103,13 @@ export async function POST(request: NextRequest) {
       const passwordValidation = validatePasswordStrength(password);
       if (!passwordValidation.valid) {
         return NextResponse.json({ message: passwordValidation.errors.join(". ") }, { status: 400 });
+      }
+
+      if (await isPasswordBreached(password)) {
+        return NextResponse.json(
+          { message: "This password has appeared in a known data breach. Please choose a different password." },
+          { status: 400 },
+        );
       }
 
       const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -87,9 +123,21 @@ export async function POST(request: NextRequest) {
       }
 
       const passwordHash = await hashPassword(password);
+      const requireVerification = isEmailVerificationRequired();
+      const rawVerifyToken = requireVerification ? crypto.randomUUID() : null;
+      const verifyTokenHash = rawVerifyToken
+        ? createHash("sha256").update(rawVerifyToken).digest("hex")
+        : null;
 
       try {
         const { organization, user } = await prisma.$transaction(async (tx) => {
+          if (!unconditionallyOpen) {
+            const currentOrgCount = await tx.organization.count();
+            if (!isPublicRegistrationAllowed(currentOrgCount)) {
+              throw new Error("REGISTRATION_DISABLED");
+            }
+          }
+
           const org = await tx.organization.create({
             data: {
               name: organizationName,
@@ -104,13 +152,38 @@ export async function POST(request: NextRequest) {
               name,
               role: "ORG_ADMIN",
               organizationId: org.id,
-              status: "ACTIVE",
-              emailVerified: new Date(),
+              status: requireVerification ? "PENDING_VERIFICATION" : "ACTIVE",
+              emailVerified: requireVerification ? null : new Date(),
             },
           });
 
+          if (verifyTokenHash) {
+            await tx.verificationToken.deleteMany({
+              where: { identifier: `verify:${email}` },
+            });
+            await tx.verificationToken.create({
+              data: {
+                identifier: `verify:${email}`,
+                token: verifyTokenHash,
+                expires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+              },
+            });
+          }
+
           return { organization: org, user: usr };
-        });
+        },
+        !unconditionallyOpen
+          ? { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+          : undefined,
+        );
+
+        if (rawVerifyToken) {
+          try {
+            await sendVerificationEmail(user.email, rawVerifyToken, name);
+          } catch (emailError) {
+            logger.error("register.verification_email_failed", { error: emailError });
+          }
+        }
 
         // Security-event audit (best-effort, never fails signup; ids only —
         // no emails, passwords or secrets). Scoped to the created org/user.
@@ -124,27 +197,44 @@ export async function POST(request: NextRequest) {
         });
 
         return NextResponse.json(
-          { message: "Account created successfully", user: { id: user.id, email: user.email } },
+          {
+            message: requireVerification
+              ? "Account created. Please check your email to verify your address."
+              : "Account created successfully",
+            requiresVerification: requireVerification,
+            user: { id: user.id, email: user.email },
+          },
           { status: 201 }
         );
       } catch (createError: unknown) {
-        // Handle database-level unique constraint violation (race condition)
+        if (createError instanceof Error && createError.message === "REGISTRATION_DISABLED") {
+          return NextResponse.json({ message: "Public registration is disabled" }, { status: 403 });
+        }
+        // Handle database-level unique constraint / serialization conflict (race condition)
         if (
           typeof createError === "object" &&
           createError !== null &&
-          "code" in createError &&
-          ((createError as { code?: unknown }).code === "P2003" ||
-            (createError as { code?: unknown }).code === "P2002")
+          "code" in createError
         ) {
-          // P2002 = Unique constraint failed (email or organization slug already registered)
-          return NextResponse.json({ message: "Email or organization slug already registered" }, { status: 409 });
+          const code = (createError as { code?: unknown }).code;
+          if (code === "P2034" && !unconditionallyOpen) {
+            return NextResponse.json({ message: "Public registration is disabled" }, { status: 403 });
+          }
+          if (code === "P2003" || code === "P2002" || code === "P2034") {
+            // P2002 = Unique constraint failed (email or organization slug already registered)
+            return NextResponse.json({ message: "Email or organization slug already registered" }, { status: 409 });
+          }
         }
         // Re-throw unexpected errors
         throw createError;
       }
     } catch (error) {
       logger.error("register.failed", { error });
-      return NextResponse.json({ message: "Registration failed" }, { status: 500 });
+      return problemResponse({
+        status: 500,
+        detail: "Registration failed",
+        instance: "/api/register",
+      });
     }
   }, { limit: 10, failClosed: true })(request); // invoke the rate-limited handler with the incoming request
 }

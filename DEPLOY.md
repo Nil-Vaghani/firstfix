@@ -32,7 +32,8 @@ This guide covers the production-ready deployment workflow using Neon PostgreSQL
 | `NEXT_PUBLIC_APP_URL` | All | Same as `NEXTAUTH_URL` |
 | `RESEND_API_KEY` | Production | For password reset emails (optional) |
 | `FROM_EMAIL` | Production | Sender email for auth emails (optional) |
-| `NEXT_PUBLIC_ERROR_TRACKING_URL` | All | Sentry/other error tracking endpoint (optional) |
+| `NEXT_PUBLIC_ERROR_TRACKING_URL` | All | Optional JSON webhook endpoint (`POST { message, context, timestamp }`; use `ERROR_TRACKING_URL` for server-only) |
+| `ALLOW_PUBLIC_REGISTRATION` | All | Set `"true"` for public org sign-up; defaults to `"false"` in production (first-org bootstrap still allowed when 0 orgs exist) |
 
 **Never commit `.env` files.** Use Vercel's encrypted environment variable storage.
 
@@ -405,7 +406,7 @@ npm run db:migrate:deploy                    # Apply pending migrations
 ### Content Security Policy
 - Configured in `next.config.ts` with a narrow allowlist:
 - `default-src 'self'`
-- `script-src 'self' 'unsafe-inline' https://js.stripe.com`
+- `script-src 'self' 'unsafe-inline'`
 - `style-src 'self' 'unsafe-inline'`
 - `img-src 'self' data: https://<R2_ACCOUNT>.r2.cloudflarestorage.com`
 - `frame-ancestors 'none'` (via `X-Frame-Options: DENY`)

@@ -142,7 +142,7 @@ function photoCheck(overrides = {}) {
     jobId: "job-1",
     type: "PHOTO",
     photoId: null,
-    job: { id: "job-1", status: "IN_PROGRESS", organizationId: "org-1", installerName: "Installer One" },
+    job: { id: "job-1", status: "IN_PROGRESS", organizationId: "org-1", installerId: "user-1", installerName: "Installer One" },
     ...overrides,
   };
 }
@@ -161,7 +161,7 @@ function pendingAsset(overrides = {}) {
     checkItem: {
       id: "check-1",
       jobId: "job-1",
-      job: { id: "job-1", status: "IN_PROGRESS", organizationId: "org-1", installerName: "Installer One" },
+      job: { id: "job-1", status: "IN_PROGRESS", organizationId: "org-1", installerId: "user-1", installerName: "Installer One" },
     },
     ...overrides,
   };
@@ -319,7 +319,7 @@ describe("photo deletion responses", () => {
         checkItem: {
           id: "check-1",
           jobId: "job-1",
-          job: { id: "job-1", status: "REWORK", organizationId: "org-1", installerName: "Installer One" },
+          job: { id: "job-1", status: "REWORK", organizationId: "org-1", installerId: "user-1", installerName: "Installer One" },
         },
       }),
     );
@@ -422,6 +422,6 @@ describe("photo route RBAC enforcement", () => {
 
     const deleteRes = await removePhoto({} as NextRequest, { params: Promise.resolve({ id: "photo-1" }) });
     expect(deleteRes.status).toBe(403);
-    expect(await deleteRes.json()).toEqual({ error: "Forbidden" });
+    expect(await deleteRes.json()).toMatchObject({ status: 403, detail: "Forbidden", error: "Forbidden" });
   });
 });

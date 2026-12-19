@@ -66,7 +66,6 @@ async function auditRoute(page, route) {
 
     function getEffectiveBg(el) {
       let cur = el;
-      let r = 255, g = 255, b = 255, a = 1;
       const stack = [];
       while (cur && cur !== document.documentElement) {
         const bg = window.getComputedStyle(cur).backgroundColor;
@@ -187,7 +186,7 @@ async function auditRoute(page, route) {
   // 2. Axe-core color-contrast audit
   await page.evaluate(axeSource);
   const axeResults = await page.evaluate(async () => {
-    // @ts-ignore
+    // @ts-expect-error -- axe is injected into the page via axeSource above
     const results = await axe.run(document, {
       runOnly: {
         type: "rule",

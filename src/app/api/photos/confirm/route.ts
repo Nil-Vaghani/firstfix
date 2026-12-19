@@ -90,18 +90,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Job is locked and cannot be edited" }, { status: 422 });
       }
 
-      // Verify installer is assigned to this job
+      // Verify installer is assigned to this job (immutable installerId check)
       const userRole = session.user.role;
       if (userRole === "INSTALLER" || userRole === "SUBCONTRACTOR_MANAGER") {
-        let userName = session.user.name;
-        if (!userName) {
-          const user = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { name: true },
-          });
-          userName = user?.name ?? null;
-        }
-        if (!userName || photoAsset.checkItem?.job.installerName !== userName) {
+        if (!photoAsset.checkItem?.job.installerId || photoAsset.checkItem.job.installerId !== userId) {
           return NextResponse.json({ error: "You are not assigned to this job" }, { status: 403 });
         }
       }

@@ -165,7 +165,7 @@ export function OpsJobsTable({
         </div>
 
         {/* Server-backed Search Bar */}
-        <div className="relative min-w-[240px] sm:max-w-xs">
+        <div className="relative min-w-search-box sm:max-w-xs">
           <input
             type="text"
             value={searchQuery}
@@ -210,7 +210,7 @@ export function OpsJobsTable({
         />
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border-hairline bg-surface">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-table-ops text-sm">
             <thead className="bg-slate-50/90 text-left text-xs uppercase tracking-wider text-slate-600 border-b border-slate-200/80">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Job Number</th>

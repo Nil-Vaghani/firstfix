@@ -108,11 +108,10 @@ describe("installer organization isolation (mutations)", () => {
       jobId: "job-own",
       job: { id: "job-own", status: "ASSIGNED", organizationId: "org-1" },
     });
-    // Assignment lookup and transactional state re-read scoped to org-1.
-    // (The transactional re-read carries no installerName predicate.)
+    // Assignment lookup and transactional state re-read scoped to org-1 + installerId.
     mockJobFindFirst.mockImplementation(async (args: { where: Record<string, unknown> }) => {
       if (args.where.organizationId !== "org-1") return null;
-      if (args.where.installerName !== undefined && args.where.installerName !== "Installer One") {
+      if (args.where.installerId !== undefined && args.where.installerId !== "user-installer-1") {
         return null;
       }
       return { id: "job-own", status: "ASSIGNED" };
@@ -123,10 +122,10 @@ describe("installer organization isolation (mutations)", () => {
     const result = await updateCheck("check-1", { done: true }, "csrf-token");
 
     expect(result).toEqual({ success: true, data: null });
-    // The assignment lookup carried the session organization — never client input.
+    // The assignment lookup carried the session organization + immutable user.id.
     expect(mockJobFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ organizationId: "org-1", installerName: "Installer One" }),
+        where: expect.objectContaining({ organizationId: "org-1", installerId: "user-installer-1" }),
       }),
     );
     expect(mockLogAudit).toHaveBeenCalled();
@@ -155,6 +154,61 @@ describe("installer organization isolation (mutations)", () => {
         where: expect.objectContaining({ organizationId: "org-1" }),
       }),
     );
+  });
+
+  it("blocks two same-name installers in the same org from accessing or mutating each other's jobs", async () => {
+    // Job belongs to installer-2 (who also happens to be named "Installer One") in org-1
+    mockCheckFindFirst.mockResolvedValue({
+      id: "check-2",
+      jobId: "job-installer-2",
+      job: { id: "job-installer-2", status: "ASSIGNED", organizationId: "org-1", installerId: "user-installer-2", installerName: "Installer One" },
+    });
+    mockJobFindFirst.mockImplementation(async (args: { where: Record<string, unknown> }) => {
+      if (args.where.id === "job-installer-2" && args.where.installerId === "user-installer-2" && args.where.organizationId === "org-1") {
+        return { id: "job-installer-2", status: "ASSIGNED" };
+      }
+      return null;
+    });
+
+    const updateRes = await updateCheck("check-2", { done: true }, "csrf-token");
+    expect(updateRes.success).toBe(false);
+    if (!updateRes.success) expect(updateRes.error).toBe("FORBIDDEN");
+
+    const submitRes = await submitJob("job-installer-2", "csrf-token");
+    expect(submitRes.success).toBe(false);
+    if (!submitRes.success) expect(submitRes.error).toBe("FORBIDDEN");
+    expect(mockJobUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not orphan assigned jobs when an installer's display name is renamed", async () => {
+    // Session user has renamed their display name, but user.id remains "user-installer-1"
+    mockGetServerSession.mockResolvedValue({
+      user: {
+        id: "user-installer-1",
+        email: "installer@example.com",
+        name: "Renamed Installer",
+        role: "INSTALLER",
+        organizationId: "org-1",
+        organizationSlug: "demo",
+      },
+      expires: new Date(Date.now() + 3600_000).toISOString(),
+    });
+    mockCheckFindFirst.mockResolvedValue({
+      id: "check-1",
+      jobId: "job-own",
+      job: { id: "job-own", status: "ASSIGNED", organizationId: "org-1", installerId: "user-installer-1", installerName: "Installer One" },
+    });
+    mockJobFindFirst.mockImplementation(async (args: { where: Record<string, unknown> }) => {
+      if (args.where.organizationId !== "org-1") return null;
+      if (args.where.installerId !== undefined && args.where.installerId !== "user-installer-1") {
+        return null;
+      }
+      return { id: "job-own", status: "ASSIGNED" };
+    });
+    mockCheckUpdate.mockResolvedValue({ id: "check-1" });
+
+    const res = await updateCheck("check-1", { done: true }, "csrf-token");
+    expect(res).toEqual({ success: true, data: null });
   });
 
   it("rejects cross-org and unassigned same-org identically (no existence oracle)", async () => {

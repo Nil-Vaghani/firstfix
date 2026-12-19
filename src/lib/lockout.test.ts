@@ -78,28 +78,32 @@ describe("account lockout enforcement", () => {
   });
 
   it("re-locks on failures after expiry (sliding protection while attacked)", async () => {
-    mockFindUnique
-      .mockResolvedValueOnce(activeUser({ failedLoginAttempts: 5, lockedUntil: new Date(Date.now() - 1000) }))
-      .mockResolvedValueOnce(activeUser({ failedLoginAttempts: 5, lockedUntil: new Date(Date.now() - 1000) }));
+    mockFindUnique.mockResolvedValueOnce(
+      activeUser({ failedLoginAttempts: 5, lockedUntil: new Date(Date.now() - 1000) })
+    );
+    mockUpdate.mockResolvedValueOnce(activeUser({ failedLoginAttempts: 6 }));
 
     await expect(validateCredentials("user@example.com", "wrong-password")).resolves.toBeNull();
 
-    const update = mockUpdate.mock.calls[0][0];
-    expect(update.where).toEqual({ id: "user-1" });
-    expect(update.data.failedLoginAttempts).toBe(6);
-    expect(new Date(update.data.lockedUntil).getTime()).toBeGreaterThan(Date.now());
+    expect(mockUpdate.mock.calls[0][0]).toEqual({
+      where: { id: "user-1" },
+      data: { failedLoginAttempts: { increment: 1 } },
+      select: { failedLoginAttempts: true },
+    });
+    const lockUpdate = mockUpdate.mock.calls[1][0];
+    expect(lockUpdate.where).toEqual({ id: "user-1" });
+    expect(new Date(lockUpdate.data.lockedUntil).getTime()).toBeGreaterThan(Date.now());
   });
 
   it("locks the account on the fifth consecutive failure", async () => {
-    mockFindUnique
-      .mockResolvedValueOnce(activeUser({ failedLoginAttempts: 4, lockedUntil: null }))
-      .mockResolvedValueOnce(activeUser({ failedLoginAttempts: 4, lockedUntil: null }));
+    mockFindUnique.mockResolvedValueOnce(activeUser({ failedLoginAttempts: 4, lockedUntil: null }));
+    mockUpdate.mockResolvedValueOnce(activeUser({ failedLoginAttempts: 5 }));
 
     await expect(validateCredentials("user@example.com", "wrong-password")).resolves.toBeNull();
 
-    const update = mockUpdate.mock.calls[0][0];
-    expect(update.data.failedLoginAttempts).toBe(5);
-    expect(new Date(update.data.lockedUntil).getTime()).toBeGreaterThan(Date.now());
+    expect(mockUpdate.mock.calls[0][0].data.failedLoginAttempts).toEqual({ increment: 1 });
+    const lockUpdate = mockUpdate.mock.calls[1][0];
+    expect(new Date(lockUpdate.data.lockedUntil).getTime()).toBeGreaterThan(Date.now());
   });
 
   it("increments failedLoginAttempts by exactly +1 per failure and locks on the 5th attempt", async () => {
@@ -115,14 +119,17 @@ describe("account lockout enforcement", () => {
       )
     );
 
-    mockUpdate.mockImplementation(({ data }: { data: { failedLoginAttempts?: number; lockedUntil?: Date | null } }) => {
-      if (data.failedLoginAttempts !== undefined) {
-        currentAttempts = data.failedLoginAttempts;
-      }
-      if (data.lockedUntil !== undefined) {
-        currentLockedUntil = data.lockedUntil;
-      }
-      return Promise.resolve(
+    mockUpdate.mockImplementation(
+      ({ data }: { data: { failedLoginAttempts?: number | { increment: number }; lockedUntil?: Date | null } }) => {
+        if (typeof data.failedLoginAttempts === "number") {
+          currentAttempts = data.failedLoginAttempts;
+        } else if (data.failedLoginAttempts && typeof data.failedLoginAttempts.increment === "number") {
+          currentAttempts += data.failedLoginAttempts.increment;
+        }
+        if (data.lockedUntil !== undefined) {
+          currentLockedUntil = data.lockedUntil;
+        }
+        return Promise.resolve(
         activeUser({
           failedLoginAttempts: currentAttempts,
           lockedUntil: currentLockedUntil,

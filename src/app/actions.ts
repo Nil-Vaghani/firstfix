@@ -65,12 +65,12 @@ async function getUserOrgId(): Promise<string> {
   return session.user.organizationId;
 }
 
-async function getUserName(): Promise<string> {
+async function getUserId(): Promise<string> {
   const session = await getServerSession();
   if (!session) {
     throw new Error("Unauthorized");
   }
-  return session.user.name || "";
+  return session.user.id;
 }
 
 async function getUserRole(): Promise<string> {
@@ -86,28 +86,22 @@ async function getUserRole(): Promise<string> {
  * the job belongs to the authenticated user's organization.
  * OPS and above roles bypass this check (their mutations remain scoped by
  * the organization filter on the main query).
- * Cross-organization and unassigned jobs are both rejected with the same
- * generic ForbiddenError so job existence in another organization is not
- * leaked through distinct errors.
+ *
+ * Authorization uses the immutable `installerId` foreign key (`User.id`),
+ * never the mutable `installerName` display string. Legacy unlinked rows
+ * (`installerId IS NULL`) are fail-closed for installers.
  */
 async function verifyJobAssignment(jobId: string): Promise<void> {
   const role = await getUserRole();
-  if (role === "OPS" || role === "ORG_ADMIN" || role === "SUPER_ADMIN" || role === "SUBCONTRACTOR_MANAGER") {
+  if (role === "OPS" || role === "ORG_ADMIN" || role === "SUPER_ADMIN") {
     return; // Ops and admins can access all jobs in their org
   }
 
-  const userName = await getUserName();
-  if (!userName) {
-    throw new ForbiddenError("User profile incomplete");
-  }
-
-  // Organization comes exclusively from the Auth.js session — never from
-  // client input — so a matching installerName in another organization does
-  // not authorize access.
+  const userId = await getUserId();
   const orgId = await getUserOrgId();
 
   const job = await prisma.job.findFirst({
-    where: { id: jobId, installerName: userName, organizationId: orgId },
+    where: { id: jobId, installerId: userId, organizationId: orgId },
     select: { id: true },
   });
 
@@ -575,6 +569,7 @@ export type CreateJobInput = {
   jobNumber?: string;
   type: string;
   scheduledDate: string;
+  installerId?: string;
   installerName: string;
   subcontractorId: string;
   buildingStreet: string;
@@ -590,6 +585,7 @@ const createJobSchema = z.object({
   scheduledDate: z
     .string()
     .refine((v) => Boolean(v) && !isNaN(new Date(v).getTime()), "A valid scheduled date is required"),
+  installerId: z.string().trim().min(1).max(64).optional(),
   installerName: z
     .string()
     .trim()
@@ -681,6 +677,31 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
       });
     }
 
+    // Resolve immutable installerId within the caller's organization
+    let resolvedInstallerId: string | null = null;
+    let resolvedInstallerName = valid.installerName;
+    if (valid.installerId) {
+      const assignedUser = await prisma.user.findFirst({
+        where: { id: valid.installerId, organizationId: orgId, status: "ACTIVE" },
+        select: { id: true, name: true },
+      });
+      if (!assignedUser) {
+        throw new NotFoundError("Installer");
+      }
+      resolvedInstallerId = assignedUser.id;
+      resolvedInstallerName = assignedUser.name || valid.installerName;
+    } else if (typeof prisma.user?.findMany === "function") {
+      // Link unambiguously if exactly one active user in this org shares the name
+      const matches = await prisma.user.findMany({
+        where: { organizationId: orgId, name: valid.installerName, status: "ACTIVE" },
+        select: { id: true },
+        take: 2,
+      });
+      if (matches.length === 1) {
+        resolvedInstallerId = matches[0].id;
+      }
+    }
+
     const explicitJobNo = valid.jobNumber || null;
     const cityPrefix =
       valid.buildingCity
@@ -697,7 +718,8 @@ export async function createJob(input: CreateJobInput, csrfToken: string): Promi
           type: jobType,
           status: JobStatus.ASSIGNED,
           scheduledDate: new Date(valid.scheduledDate),
-          installerName: valid.installerName,
+          installerId: resolvedInstallerId,
+          installerName: resolvedInstallerName,
           organizationId: orgId,
           buildingId: building.id,
           subcontractorId: sub.id,

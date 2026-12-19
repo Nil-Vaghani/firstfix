@@ -1,0 +1,23 @@
+{
+  "name": "FirstFix DevContainer",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm",
+  "remoteUser": "node",
+  "forwardPorts": [3000, 5432, 8025, 9000],
+  "portsAttributes": {
+    "3000": { "label": "Next.js App" },
+    "5432": { "label": "PostgreSQL" },
+    "8025": { "label": "Mailpit UI" },
+    "9000": { "label": "S3 / SeaweedFS" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss",
+        "Prisma.prisma",
+        "ms-playwright.playwright"
+      ]
+    }
+  },
+  "postCreateCommand": "npm ci && npx prisma generate"
+}

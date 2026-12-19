@@ -143,7 +143,9 @@ describe("Demo-mode security enforcement", () => {
       );
       expect(response.status).toBe(403);
       const data = await response.json();
-      expect(data).toEqual({
+      expect(data).toMatchObject({
+        status: 403,
+        detail: "Demo mode is disabled",
         success: false,
         error: "Demo mode is disabled",
       });
@@ -178,19 +180,28 @@ describe("Demo-mode security enforcement", () => {
     });
   });
 
-  describe("When DEMO_MODE or NEXT_PUBLIC_DEMO_MODE is enabled", () => {
-    it("isDemoMode() evaluates to true when NEXT_PUBLIC_DEMO_MODE='true'", () => {
-      process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+  describe("When ENABLE_DEMO_MODE is enabled", () => {
+    it("isDemoMode() evaluates to true when ENABLE_DEMO_MODE='true' outside production", () => {
+      process.env.ENABLE_DEMO_MODE = "true";
       expect(isDemoMode()).toBe(true);
     });
 
-    it("isDemoMode() evaluates to true when DEMO_MODE='true'", () => {
+    it("falls back to legacy DEMO_MODE/NEXT_PUBLIC_DEMO_MODE when ENABLE_DEMO_MODE is unset, with ENABLE_DEMO_MODE preferred", () => {
+      delete process.env.ENABLE_DEMO_MODE;
       process.env.DEMO_MODE = "true";
       expect(isDemoMode()).toBe(true);
+
+      delete process.env.DEMO_MODE;
+      process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+      expect(isDemoMode()).toBe(true);
+
+      // Explicit ENABLE_DEMO_MODE="false" overrides legacy flags
+      process.env.ENABLE_DEMO_MODE = "false";
+      expect(isDemoMode()).toBe(false);
     });
 
     it("allows demo authorization when demo mode is enabled", async () => {
-      process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+      process.env.ENABLE_DEMO_MODE = "true";
       process.env.DEMO_OPS_EMAIL = "ops@demo.firstfix.app";
       process.env.DEMO_PASSWORD = "DemoPass123!";
       process.env.DEMO_ADMIN_EMAIL = "admin@demo.firstfix.app";
@@ -215,12 +226,13 @@ describe("Demo-mode security enforcement", () => {
       expect(result?.role).toBe("OPS");
     });
 
-    it("hard-disables demo mode, demoRole login, and /api/seed when VERCEL_ENV='production'", async () => {
+    it("hard-disables demo mode, demoRole login, and /api/seed when VERCEL_ENV='production' or NODE_ENV='production'", async () => {
       process.env.VERCEL_ENV = "production";
-      process.env.DEMO_MODE = "true";
-      process.env.NEXT_PUBLIC_DEMO_MODE = "true";
+      process.env.ENABLE_DEMO_MODE = "true";
 
       expect(isDemoMode()).toBe(false);
+      expect(isDemoMode({ NODE_ENV: "production", ENABLE_DEMO_MODE: "true" })).toBe(false);
+      expect(isDemoMode({ NODE_ENV: "production", ENABLE_DEMO_MODE: "true", ALLOW_DEMO_IN_PRODUCTION: "true" })).toBe(true);
 
       const provider = getCredentialsProvider();
       const authResult = await provider.authorize({ demoRole: "ops" }, {} as unknown);
@@ -234,7 +246,7 @@ describe("Demo-mode security enforcement", () => {
     });
 
     it("requires CSRF and admin auth on POST /api/seed even when demo mode is enabled", async () => {
-      process.env.DEMO_MODE = "true";
+      process.env.ENABLE_DEMO_MODE = "true";
       delete process.env.VERCEL_ENV;
       delete process.env.SEED_SECRET;
       delete process.env.VERCEL_CRON_SECRET;

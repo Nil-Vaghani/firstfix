@@ -27,7 +27,8 @@ Surfaces: `/install` (mobile field installer), `/ops` (desktop operations),
 - `npm run db:generate` — `prisma generate`
 
 Before touching code: read README.md for problem/solution, demo accounts, and
-security posture.
+security posture. See `docs/decisions/README.md` for Architecture Decision Records
+and `docs/reference/openapi.yaml` for REST API contracts.
 Before any UI work: read PRODUCT.md and DESIGN.md first. Reference engineering
 standards: `docs/Premium Frontend Engineering With AI.pdf` (local reference, not in the repo).
 

@@ -1,6 +1,6 @@
 export default function OpsLoading() {
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading operations dashboard">
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading operations dashboard">
       <div className="border-b border-border-hairline pb-5">
         <div className="h-8 w-64 rounded-lg bg-slate-200" />
         <div className="mt-2 h-4 w-96 max-w-full rounded bg-slate-200" />

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { getLegalConfig } from "@/lib/legal";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Privacy Policy | FirstFix",
@@ -7,6 +10,8 @@ export const metadata = {
 };
 
 export default function PrivacyPolicyPage() {
+  const legal = getLegalConfig();
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 py-4">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-slate-500">
@@ -39,7 +44,7 @@ export default function PrivacyPolicyPage() {
             <li><strong className="text-slate-800">Account & Authentication Data:</strong> User name, business email address, organization affiliation, role-based authorization scopes, and bcrypt-salted credential hashes.</li>
             <li><strong className="text-slate-800">Job & Property Records:</strong> Building addresses, heating circuit specifications, pipework metadata, unit counts, and assigned subcontractor partners.</li>
             <li><strong className="text-slate-800">Technical Quality Evidence:</strong> Manometer pressure readings, flow/return temperatures, hydraulic balancing confirmations, and equipment installation photographs.</li>
-            <li><strong className="text-slate-800">Security & Operational Logs:</strong> Obfuscated client IP addresses, session tokens (SameSite=Strict, Secure cookies), brute-force throttling counters, and sanitized audit trails.</li>
+            <li><strong className="text-slate-800">Security &amp; Operational Logs:</strong> Client IP addresses (resolved from trusted proxy headers), HTTP-only session cookies (<code className="rounded bg-slate-100 px-1 py-0.5 text-xs">SameSite=Lax</code> for Auth.js JWT sessions, <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">SameSite=Strict</code> for CSRF tokens; <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">Secure</code> in production), brute-force throttling counters, and minimized audit trails.</li>
           </ul>
         </section>
 
@@ -63,17 +68,33 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section className="space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700 leading-relaxed">
-          <h2 className="text-base font-bold text-slate-900">5. Data Retention & Tenant Isolation</h2>
+          <h2 className="text-base font-bold text-slate-900">5. Data Retention &amp; Tenant Isolation</h2>
           <p>
-            Every database query is strictly isolated by organization tenant keys. Stale drafts and abandoned photo uploads are systematically purged by automated maintenance reconcilers.
+            Every database query is strictly isolated by organization tenant keys. Abandoned pending uploads are purged by the scheduled cleanup job. Confirmed photos and audit logs are retained indefinitely unless the instance operator configures <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">PHOTO_RETENTION_DAYS</code> or <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">AUDIT_LOG_RETENTION_DAYS</code>.
           </p>
         </section>
 
         <section className="space-y-3 border-t border-slate-100 pt-5 text-sm text-slate-700 leading-relaxed">
           <h2 className="text-base font-bold text-slate-900">6. User Rights (Arts. 15–22 GDPR)</h2>
           <p>
-            Authorized users and property operators have the right to request access, rectification, erasure, or export of their data at any time. Inquiries may be directed to your organization administrator or our data protection contact at <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800">privacy@firstfix.internal</code>.
+            Authenticated users can export their account data (<code className="rounded bg-slate-100 px-1 py-0.5 text-xs">GET /api/account/export</code>) or request account erasure/anonymization (<code className="rounded bg-slate-100 px-1 py-0.5 text-xs">POST /api/account/delete</code>), and organization administrators can delete their organization (<code className="rounded bg-slate-100 px-1 py-0.5 text-xs">POST /api/organization/delete</code>).
           </p>
+          {legal.privacyEmail || legal.entityName ? (
+            <p>
+              Data protection inquiries{legal.entityName ? ` for ${legal.entityName}` : ""}:{" "}
+              {legal.privacyEmail ? (
+                <a href={`mailto:${legal.privacyEmail}`} className="font-semibold text-brand-navy underline">
+                  {legal.privacyEmail}
+                </a>
+              ) : (
+                "contact your organization administrator."
+              )}
+            </p>
+          ) : (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              Operator privacy contact details are not configured on this instance. Contact your organization or system administrator for data protection inquiries.
+            </p>
+          )}
         </section>
       </Card>
     </div>

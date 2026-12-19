@@ -1,0 +1,324 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { brand } from "@/lib/brand";
+
+export function RegisterForm() {
+  const router = useRouter();
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+    confirmPassword: "",
+    name: "",
+    organizationName: "",
+    organizationSlug: "",
+  });
+  const [isLoading, setIsLoading] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const validateField = (name: string, value: string): string | null => {
+    switch (name) {
+      case "email":
+        if (!value) return "Email is required";
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Invalid email address";
+        return null;
+      case "password":
+        if (!value) return "Password is required";
+        if (value.length < 10) return "Password must be at least 10 characters";
+        if (!/[A-Z]/.test(value)) return "Must contain at least one uppercase letter";
+        if (!/[a-z]/.test(value)) return "Must contain at least one lowercase letter";
+        if (!/[0-9]/.test(value)) return "Must contain at least one number";
+        if (!/[^A-Za-z0-9]/.test(value)) return "Must contain at least one special character";
+        return null;
+      case "confirmPassword":
+        if (!value) return "Please confirm your password";
+        if (value !== formData.password) return "Passwords do not match";
+        return null;
+      case "name":
+        if (!value) return "Name is required";
+        return null;
+      case "organizationName":
+        if (!value) return "Organization name is required";
+        return null;
+      case "organizationSlug":
+        if (!value) return "Organization slug is required";
+        if (value.length < 2) return "Slug must be at least 2 characters";
+        if (!/^[a-z0-9-]+$/.test(value)) return "Only lowercase letters, numbers, and hyphens";
+        return null;
+      default:
+        return null;
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    const error = validateField(name, value);
+    setFieldErrors((prev) => ({ ...prev, [name]: error || "" }));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+
+    const errors: Record<string, string> = {};
+    (Object.keys(formData) as Array<keyof typeof formData>).forEach((key) => {
+      const error = validateField(key, formData[key]);
+      if (error) errors[key] = error;
+    });
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setFormError(data.message || "Registration failed");
+        return;
+      }
+
+      router.push(data.requiresVerification ? "/login?registered=verify" : "/login?registered=success");
+      router.refresh();
+    } catch {
+      setFormError("An error occurred. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative mx-auto w-full max-w-md py-6 sm:py-12">
+      <div className="relative text-center mb-8">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-navy text-white">
+          <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Create an <span className="text-brand-navy">organization</span>
+        </h1>
+        <p className="mt-1.5 text-xs text-body max-w-xs mx-auto font-medium">
+          Set up your contractor workspace and manage field quality
+        </p>
+      </div>
+
+      <div className="relative overflow-hidden rounded-2xl border border-border-hairline bg-surface p-6 sm:p-8">
+        {/* Animated loading progress line */}
+        {isLoading && (
+          <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100 overflow-hidden">
+            <div className="h-full bg-brand-navy w-full" />
+          </div>
+        )}
+
+        {formError && (
+          <div className="mb-4 rounded-xl border border-danger-border bg-danger-bg p-3 text-xs font-semibold text-rework-rose">
+            {formError}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="name" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+              Full name
+            </label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              required
+              value={formData.name}
+              onChange={handleChange}
+              onBlur={(e) => {
+                const error = validateField(e.target.name, e.target.value);
+                setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+              }}
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                fieldErrors.name
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+              }`}
+              placeholder="Jane Doe"
+            />
+            {fieldErrors.name && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.name}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+              Email address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={formData.email}
+              onChange={handleChange}
+              onBlur={(e) => {
+                const error = validateField(e.target.name, e.target.value);
+                setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+              }}
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                fieldErrors.email
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+              }`}
+              placeholder="you@company.com"
+            />
+            {fieldErrors.email && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.email}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+              Password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={formData.password}
+              onChange={handleChange}
+              onBlur={(e) => {
+                const error = validateField(e.target.name, e.target.value);
+                setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+              }}
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                fieldErrors.password
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+              }`}
+              placeholder="••••••••"
+            />
+            {fieldErrors.password && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.password}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="confirmPassword" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+              Confirm password
+            </label>
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={formData.confirmPassword}
+              onChange={handleChange}
+              onBlur={(e) => {
+                const error = validateField(e.target.name, e.target.value);
+                setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+              }}
+              className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                fieldErrors.confirmPassword
+                  ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                  : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+              }`}
+              placeholder="••••••••"
+            />
+            {fieldErrors.confirmPassword && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.confirmPassword}</p>}
+          </div>
+
+          <div className="border-t border-border-hairline pt-4 mt-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink mb-3">Organization Details</h3>
+
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="organizationName" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+                  Organization name
+                </label>
+                <input
+                  id="organizationName"
+                  name="organizationName"
+                  type="text"
+                  required
+                  value={formData.organizationName}
+                  onChange={handleChange}
+                  onBlur={(e) => {
+                    const error = validateField(e.target.name, e.target.value);
+                    setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+                  }}
+                  className={`w-full min-h-11 rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                    fieldErrors.organizationName
+                      ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                      : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+                  }`}
+                  placeholder="Apex Climate Systems"
+                />
+                {fieldErrors.organizationName && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.organizationName}</p>}
+              </div>
+
+              <div>
+                <label htmlFor="organizationSlug" className="block text-xs font-bold uppercase tracking-wider text-body mb-1.5">
+                  Organization slug <span className="text-body font-normal lowercase">(for URL)</span>
+                </label>
+                <div className="flex">
+                  <span className="inline-flex items-center rounded-l-xl border border-r-0 border-border-hairline bg-surface-subtle px-3.5 py-2.5 text-xs font-mono font-medium text-body">
+                    {brand.domain}/
+                  </span>
+                  <input
+                    id="organizationSlug"
+                    name="organizationSlug"
+                    type="text"
+                    required
+                    value={formData.organizationSlug}
+                    onChange={handleChange}
+                    onBlur={(e) => {
+                      const error = validateField(e.target.name, e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, [e.target.name]: error || "" }));
+                    }}
+                    className={`flex-1 min-h-11 rounded-r-xl border bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none transition-[border-color,box-shadow] ${
+                      fieldErrors.organizationSlug
+                        ? "border-rework-rose focus:border-rework-rose focus:ring-2 focus:ring-rework-rose/20"
+                        : "border-border-hairline focus:border-brand-navy focus:ring-2 focus:ring-focus-ring/20"
+                    }`}
+                    placeholder="apex-climate"
+                  />
+                </div>
+                {fieldErrors.organizationSlug && <p className="mt-1 text-xs font-medium text-rework-rose">{fieldErrors.organizationSlug}</p>}
+                <p className="mt-1 text-xs text-body">Workspace URL: {brand.domain}/{formData.organizationSlug || "slug"}</p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full min-h-11 rounded-xl bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 active:scale-[0.985] transition-[background-color,transform] cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            {isLoading ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                <span>Creating organization...</span>
+              </span>
+            ) : (
+              "Create organization"
+            )}
+          </button>
+        </form>
+
+        <div className="mt-6 text-center text-xs text-body">
+          Already have an account?{" "}
+          <Link href="/login" className="font-bold text-brand-navy hover:underline">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
